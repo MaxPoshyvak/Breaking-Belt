@@ -33,7 +33,9 @@ const createProvider: Record<SignInProvider, (keys: Keys) => Provider> = {
         name: 'Telegram',
         type: 'oidc',
         issuer: 'https://oauth.telegram.org',
-        checks: ['pkce', 'state'],
+        // No `state`: the one of NextAuth is longer than Telegram accepts ("state too long").
+        // PKCE ties the answer to the browser that started the sign-in just as well.
+        checks: ['pkce'],
         // `telegram:bot_access` lets our bot write to the player.
         authorization: {
             url: 'https://oauth.telegram.org/auth',
