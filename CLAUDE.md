@@ -69,7 +69,7 @@ Before saying a task is done: lint, typecheck and tests must pass.
 - Plurals through ICU (`one` / `few` / `many` for Ukrainian). Never build sentences by joining strings. Numbers, dates and money through `Intl`.
 - Backend errors carry a `code`; the frontend translates it. Don't show the raw `error` text to users.
 - Event titles are never translated.
-- Fonts: Tiny5 (scene labels), Press Start 2P (logo, large headings, no all-caps Ukrainian), Onest (HUD, buttons, longer text). Don't add or swap fonts without asking. A new font must have the full Ukrainian alphabet, including Ґ Є І Ї Й.
+- Fonts: Galmuri9 (scene labels, digits and `$` drawn thick), Press Start 2P (logo, large headings, no all-caps Ukrainian), Onest (HUD, buttons, longer text). Don't add or swap fonts without asking. A new font must have the full Ukrainian alphabet, including Ґ Є І Ї Й.
 
 ## PixiJS scenes
 

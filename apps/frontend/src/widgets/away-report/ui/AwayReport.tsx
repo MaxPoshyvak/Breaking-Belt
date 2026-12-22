@@ -17,10 +17,7 @@ export const AwayReport = ({ isWaiting }: { isWaiting: boolean }) => {
     if (!report || isWaiting) return null;
     const { caught, valueCents, rare } = report;
     return (
-        <Dialog modal titleId={titleId} onClose={close} className="m-auto w-112 max-w-[calc(100vw-2rem)]">
-            <h2 id={titleId} className="text-2xl font-semibold">
-                {t('title')}
-            </h2>
+        <Dialog modal titleId={titleId} title={t('title')} onClose={close} className="m-auto w-112 max-w-[calc(100vw-2rem)]">
             <p>{t('caught', { count: caught })}</p>
             {valueCents > 0 && (
                 <p>

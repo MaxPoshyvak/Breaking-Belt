@@ -22,7 +22,8 @@ How the game looks. Measured from the pictures in `docs/design.pdf`, which are t
 | Empty slot | 60×48, dashed |
 | Furnace | 73×49, plus the chimney |
 | Rack in the warehouse | 3×2 bays, 122×77 each, in one frame. When the factory makes products: 3×4 bays, 122×38 each |
-| Sign with a label | 15 high, width follows the text |
+| Sign with a label | 16 high, width follows the text |
+| Letters on signs | 9 high, 1 pixel thick; digits and `$` 2 pixels thick |
 
 ## Light, outline, texture
 
@@ -97,6 +98,9 @@ Products of the combiner. The PDF has no pictures of them, these are our own:
 - Panels, buttons and signs are parts of the factory: dark steel plates with a 1 pixel outline, a lighter top edge and small rivets in the corners.
 - Text on plates is cream. Money, counters and the main action are yellow `#ffcc57`. A finished goal is green.
 - Sign-in buttons: Google orange, GitHub grey, Telegram blue, on a steel plate in a wooden frame.
+- The cross that closes a window is a steel button at the top right. It turns red under the mouse and in focus.
+- The sign with a price: the name in cream, the price in yellow, and under a thin line every step in grey, what a machine has added in green.
+- Pictures of machines in the picker are drawn by the same code as in the factory, on the same deck and belt.
 - Fonts and where they are used: `docs/spec.md` §4.
 - The screen stays calm. No glassmorphism, purple gradients, glow blobs, emoji icons or rounded SaaS cards.
 

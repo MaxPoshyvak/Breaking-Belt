@@ -9,7 +9,7 @@ import { LocaleProvider } from '@/shared/i18n/LocaleProvider';
 import { loadMessages } from '@/shared/i18n/messages';
 import { routing } from '@/shared/i18n/routing';
 import '../globals.css';
-import { onest, pressStart, tiny5 } from './fonts';
+import { onest, pressStart, galmuri } from './fonts';
 
 interface Props {
     params: Promise<{ locale: string }>;
@@ -49,7 +49,7 @@ const LocaleLayout = async ({ params, children }: Props & { children: ReactNode 
         // The language can change without a reload, so `lang` may differ from what the server sent.
         <html
             lang={locale}
-            className={`${onest.variable} ${pressStart.variable} ${tiny5.variable}`}
+            className={`${onest.variable} ${pressStart.variable} ${galmuri.variable}`}
             suppressHydrationWarning
         >
             <body>

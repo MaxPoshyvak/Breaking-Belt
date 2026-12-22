@@ -125,6 +125,8 @@ model Factory {
   moneyCents     BigInt
   warehouseLevel Int
   truckLevel     Int
+  /// Speed of all the lines of the player. Only for the eye.
+  lineBeltLevel  Int           @default(1)
   truckReadyAt   DateTime      @db.Timestamptz(3)
   /// The factory is calculated up to this moment.
   settledAt      DateTime      @db.Timestamptz(3)

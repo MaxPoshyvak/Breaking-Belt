@@ -21,8 +21,8 @@
     },
     "scene": {
         "label": "Factory belt. Up and down arrows pick a box, Enter opens it, the right arrow opens the warehouse.",
-        "picked": "{type}: {title}",
-        "line": "Line {position, number}: {filter}. Arm and filter",
+        "picked": "{type}, {price}: {title}",
+        "line": "Line {position, number}: {filter}. Arm, filter and belt speed",
         "emptySlot": "Line {position, number}, place {slot, number} is empty. Add a machine",
         "packerSlot": "Line {position, number}, place {slot, number}: packer",
         "newLine": "New line {cost}",
@@ -64,14 +64,12 @@
         "editors": "Different editors within an hour: {count, number}.",
         "seeEdit": "See what changed",
         "readArticle": "Read the article",
-        "openSource": "Open the source",
-        "close": "Close"
+        "openSource": "Open the source"
     },
     "settings": {
         "title": "Settings",
         "language": "Language",
         "sound": "Sound",
-        "close": "Close",
         "accounts": "Ways to sign in"
     },
     "language": {
@@ -145,11 +143,10 @@
         "applied": "Done, the arm knows"
     },
     "line": {
-        "title": "Arm of line {position, number}",
-        "close": "Close"
+        "title": "Line {position, number}"
     },
     "upgrade": {
-        "arm": "Speed",
+        "arm": "Arm speed",
         "armValue": "{rate, plural, one {# box} other {# boxes}} a minute",
         "filter": "Filter",
         "filterValue": "Level {level, number}",
@@ -166,7 +163,9 @@
         "missing": "{amount} short",
         "newLine": "New line",
         "newLineText": "One more arm and belt under the last line. It starts at level 1.",
-        "close": "Close"
+        "lineBelt": "Belt speed",
+        "lineBeltValue": "×{times, number}",
+        "lineBeltText": "All your lines at once. It is only for looks: it brings no more boxes or money, that is what the arm does."
     },
     "machine": {
         "title": "A machine for this place",
@@ -175,7 +174,6 @@
         "needsFilter": "This line needs filter level {level, number} first.",
         "allBought": "You own all of these machines. Press any of them to move or remove it.",
         "waiting": "{name}: waiting for a full pack, {count, number}/{boxes, number}.",
-        "close": "Close",
         "notifier": "Notifier",
         "notifierText": "Tells you in Telegram about boxes that fit the filter of this line. The boxes go on as usual.",
         "notifierLimits": "At most {max, number} messages a day, the rest come in one list at {time}. Edits, small and big, and new articles come right away only if the filter has words. Without words the list only counts them.",
@@ -200,7 +198,7 @@
         "empty": "Nothing inside.",
         "inTray": "{name}: {count, number} inside, one product takes {boxes, number}.",
         "stoppedFull": "Line {line, number} has stopped: the warehouse has no room.",
-        "stoppedWaiting": "Line {line, number} is waiting: the combiner has enough of its parts.",
+        "stoppedWaiting": "Line {line, number} is waiting: the combiner has enough of its parts, and the free places in the warehouse are kept for products.",
         "scannerBusy": "It has just scanned something and is resting.",
         "scannerFree": "Free, waiting for the next thing.",
         "behindPacker": "A packer stands further left, and the scanner doesn't take packs. Put the scanner before it.",
@@ -211,7 +209,18 @@
         "removeGoods": "Everything inside goes to the warehouse.",
         "removeSure": "Yes, remove it and get {refund}",
         "removeSureFree": "Yes, remove it",
-        "keep": "Keep it"
+        "keep": "Keep it",
+        "effect": {
+            "combiner": "{count, plural, one {# recipe} other {# recipes}}",
+            "price": "Price ×{times, number}",
+            "notifier": "Telegram"
+        },
+        "short": {
+            "combiner": "Turns boxes from two neighbouring lines into a dearer product.",
+            "packer": "Puts {boxes, number} identical things into a pack. It takes one place in the warehouse.",
+            "scanner": "One thing every {seconds, number} seconds, the rest pass by. It doesn't take packs, so put it before the packer.",
+            "notifier": "Tells you about boxes that fit the filter of this line."
+        }
     },
     "warehouse": {
         "label": "Warehouse",
@@ -235,8 +244,7 @@
             "places": "Places in the truck: {used, number}/{total, number}",
             "sell": "Sell for {amount}",
             "empty": "The warehouse is empty. The arms will bring more soon.",
-            "done": "Done",
-            "cancel": "Close"
+            "done": "Done"
         },
         "guest": "The factory lives in this browser. If you clear its data, the factory is gone.",
         "region": "Warehouse. The left arrow goes back to the factory.",
@@ -356,11 +364,7 @@
         "openLine": "Open line {line, number}",
         "leaves": "The product always comes out on line {line, number}.",
         "swap": "Swap the lines",
-        "surplus": "When there is too much of one part",
-        "pass": "Take it to the warehouse",
-        "leave": "Leave it",
-        "passText": "The extra boxes ride on and are sold as usual. But over a night they can fill the warehouse.",
-        "leaveText": "The arm waits until the parts are needed. The warehouse stays free for products, which is good for a night.",
+        "surplus": "The machine keeps up to {places, number} parts of each kind. The extra ones ride on to the warehouse and are sold as usual. The last {percent, number}% of the warehouse is kept for products.",
         "traysOut": "{count, plural, one {# part of the old recipe goes} other {# parts of the old recipe go}} to the warehouse.",
         "apply": "Apply",
         "isCaught": "The arm already takes it",
@@ -377,6 +381,11 @@
     },
     "goods": {
         "scanned": "{name} with a barcode",
-        "pack": "{name}, pack of {boxes, number}"
+        "pack": "{name}, pack of {boxes, number}",
+        "parts": "Parts",
+        "boxes": "{count, plural, one {# box} other {# boxes}}"
+    },
+    "dialog": {
+        "close": "Close"
     }
 }
