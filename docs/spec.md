@@ -293,6 +293,7 @@ All three are one-button OAuth/OIDC redirects through NextAuth. The user picks a
 Telegram notes:
 
 - Standard OIDC with PKCE. Discovery: `https://oauth.telegram.org/.well-known/openid-configuration`. Client id, secret and redirect URLs are set in @BotFather.
+- Telegram refuses the long `state` that NextAuth makes, so this provider relies on PKCE alone. Google and GitHub use both.
 - There is no UserInfo endpoint; read claims from the `id_token`. NextAuth needs one in the discovery document, so the addresses are set by hand in our provider.
 - Scopes: `openid profile telegram:bot_access`. The last one lets our bot message the user, so no separate bot step is needed. Do not request the phone number.
 
