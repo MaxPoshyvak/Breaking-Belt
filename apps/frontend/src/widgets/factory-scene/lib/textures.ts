@@ -1,8 +1,9 @@
-import { createCanvas, fill, noise, INK, plate, SHADOW, type Context } from '@/shared/lib/pixi/pixel-art';
+import { drawLineRails, LINE_BELT_WITH_RAILS } from '@/entities/belt-event';
+import { createCanvas, drawPlanks, fill, noise, INK, plate, SHADOW, type Context } from '@/shared/lib/pixi/pixel-art';
 import { BELT, FURNACE, LINE_BELT, lineY, SIGN, SLOT_GAP, STRIP } from './layout';
 import { drawFurnace } from './furnace';
 import type { Area } from './plants';
-import { drawEdgeGrass, drawGrass, drawPlanks, drawWorn } from './scenery';
+import { drawEdgeGrass, drawGrass, drawWorn } from './scenery';
 
 const SHADE = 'rgb(20 34 18 / 0.35)';
 
@@ -28,19 +29,12 @@ const drawLine = (context: Context, y: number, width: number) => {
     fill(context, SHADE, left, y + top + height, width - left, 4);
     drawPlanks(context, left, y + top, width - left + 1, height, 10);
 
-    const belt = { x: LINE_BELT.left, y: y + LINE_BELT.top, width: width - LINE_BELT.left };
-    fill(context, SHADOW, belt.x, belt.y + LINE_BELT.height, belt.width, 4);
-    fill(context, INK, belt.x, belt.y, belt.width, LINE_BELT.height);
-    fill(context, '#969286', belt.x, belt.y + 1, belt.width, 3);
-    fill(context, '#6f6c62', belt.x, belt.y + LINE_BELT.height - 4, belt.width, 3);
-    for (let x = belt.x + 3; x < width; x += 24) {
-        fill(context, '#55544f', x, belt.y + 2, 1, 1);
-        fill(context, '#44423c', x, belt.y + LINE_BELT.height - 3, 1, 1);
-    }
+    const belt = { x: LINE_BELT.left, y: y + LINE_BELT.top };
+    drawLineRails(context, belt.x, belt.y, width - belt.x);
     // The drum at the start.
-    plate(context, '#77746a', belt.x - 4, belt.y + 1, 6, LINE_BELT.height - 2);
-    fill(context, '#a29e91', belt.x - 3, belt.y + 2, 1, LINE_BELT.height - 4);
-    fill(context, '#4c4a43', belt.x, belt.y + 2, 1, LINE_BELT.height - 4);
+    plate(context, '#77746a', belt.x - 4, belt.y + 1, 6, LINE_BELT_WITH_RAILS - 2);
+    fill(context, '#a29e91', belt.x - 3, belt.y + 2, 1, LINE_BELT_WITH_RAILS - 4);
+    fill(context, '#4c4a43', belt.x, belt.y + 2, 1, LINE_BELT_WITH_RAILS - 4);
 };
 
 /** Places where no plant may stand. */

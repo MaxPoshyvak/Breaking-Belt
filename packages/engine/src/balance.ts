@@ -61,6 +61,11 @@ export const ARM = { perMinute: [5, 6.5, 8, 10, 12], costs: [6_000, 50_000, 300_
 export const FILTER = { levels: 3, costs: [15_000, 400_000] } as const;
 export const WAREHOUSE = { slots: [100, 160, 250, 400, 600], costs: [12_000, 80_000, 400_000, 1_600_000] } as const;
 export const TRUCK = { slots: [20, 30, 45, 60], costs: [20_000, 150_000, 800_000], returnMinutes: 5 } as const;
+/**
+ * How fast the lines of the player move, all of them at once. It is only nicer to look at: what the arm has taken is
+ * counted at once, so a faster belt brings neither more boxes nor more money. The shared main belt never changes.
+ */
+export const LINE_BELT = { speedPercent: [100, 150, 200, 300], costs: [8_000, 40_000, 200_000] } as const;
 /** `costs[0]` is the second line, the first one is free. */
 export const LINES = { costs: [40_000, 800_000], machineSlots: 3 } as const;
 /** Each next packer costs more. */
@@ -68,8 +73,11 @@ export const PACKER = { costs: [100_000, 300_000, 900_000], boxes: 10, pricePerc
 
 /** The arm is faster than the scanner. What comes while it is busy goes on as it is. */
 export const SCANNER = { costs: [300_000, 1_500_000, 4_000_000], perMinute: 3, pricePercent: 150 } as const;
-/** Every tray has room for this many of its part. */
-export const COMBINER = { costs: [70_000, 2_000_000], trayPlaces: 10 } as const;
+/**
+ * Every tray has room for this many of its part. What does not fit is surplus and rides on to the warehouse, but the last
+ * places there are kept for products: an arm leaves surplus on the belt when no more than `keptPercent` is free.
+ */
+export const COMBINER = { costs: [70_000, 2_000_000], trayPlaces: 10, keptPercent: 50 } as const;
 
 export interface RecipePart {
     type: GoodsType;

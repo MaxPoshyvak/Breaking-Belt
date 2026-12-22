@@ -20,10 +20,7 @@ export const FirstVisit = () => {
     // The dialog itself would give the focus to the first language.
     useEffect(() => play.current?.focus(), []);
     return (
-        <Dialog modal framed titleId={titleId} onClose={confirmSound} className="m-auto w-112 max-w-[calc(100vw-2rem)]">
-            <h2 id={titleId} className="font-logo text-xl text-money">
-                {tMeta('title')}
-            </h2>
+        <Dialog modal framed titleId={titleId} title={tMeta('title')} titleClass="font-logo text-xl text-money" onClose={confirmSound} className="m-auto w-112 max-w-[calc(100vw-2rem)]">
             <p>{t('text')}</p>
             <div className="mt-2 grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-3">
                 <p id={languageId}>{tSettings('language')}</p>

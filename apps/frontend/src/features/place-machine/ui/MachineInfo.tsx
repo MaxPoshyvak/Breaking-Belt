@@ -1,8 +1,8 @@
 'use client';
 
-import { goodsInside, hasMachine, lineStop, PACKER, placesOf, recipeOf } from '@my-app/engine';
+import { goodsInside, hasMachine, lineStop, NOTIFIER, PACKER, placesOf, recipeOf } from '@my-app/engine';
 import type { FactoryMachine, FactoryState, Stack } from '@my-app/types';
-import { useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 import { GoodsIcon } from '@/entities/belt-event';
 import { useGoodsName } from '@/entities/factory';
 import { Button } from '@/shared/ui/Button';
@@ -24,7 +24,9 @@ export const MachineInfo = ({ machine, factory, isConnected, onConnect }: Machin
     const t = useTranslations('machine');
     const textOf = useMachineText();
     const nameOf = useGoodsName();
+    const format = useFormatter();
     const { kind } = machine;
+    const time = format.dateTime(Date.UTC(2000, 0, 1, NOTIFIER.digestHour), { timeStyle: 'short', timeZone: 'UTC' });
     const inside = goodsInside(factory, machine);
     const stops = placesOf(machine).flatMap(({ line }) => {
         const under = factory.lines.find(({ position }) => position === line);
@@ -34,6 +36,7 @@ export const MachineInfo = ({ machine, factory, isConnected, onConnect }: Machin
     return (
         <>
             <p>{textOf(kind)}</p>
+            {kind === 'notifier' && <p className="text-sm">{t('notifierLimits', { max: NOTIFIER.instantPerDay, time })}</p>}
             <div className="flex flex-col gap-2 bg-steel-shade p-3">
                 <h3 className="font-semibold">{t('now')}</h3>
                 {stops.map(({ line, reason }) => (

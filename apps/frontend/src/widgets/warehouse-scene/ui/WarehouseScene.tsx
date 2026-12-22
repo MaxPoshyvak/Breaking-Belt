@@ -15,6 +15,7 @@ import {
     takeOut,
     type Load,
 } from '@/features/sell-boxes';
+import { LABEL } from '@/shared/lib/pixi/pixel-art';
 import type { Viewport } from '@/shared/lib/pixi/viewport';
 import { Button } from '@/shared/ui/Button';
 import type { BoxRef, Thing, WarehouseScene as Scene, Zone } from '../lib/createWarehouseScene';
@@ -80,7 +81,7 @@ const Content = ({ timeline, viewport, labelFont, isPaused, onOpenBox, snapshot 
     const create = useEffectEvent(async (element: HTMLDivElement) => {
         const [{ createWarehouseScene }] = await Promise.all([
             import('../lib/createWarehouseScene'),
-            document.fonts.load(`8px ${labelFont}`, 'AaҐґЇї').catch(() => []),
+            document.fonts.load(`${LABEL.size}px ${labelFont}`, 'AaҐґЇї').catch(() => []),
         ]);
         return createWarehouseScene({
             host: element,

@@ -3,7 +3,7 @@ import { ARM, HISTORY_DAYS, LINE_GAP_SLOTS, LINES } from './balance';
 import { SLOT_MS, slotStart } from './belt';
 import { filterLets, isRare, type KeywordMatches } from './filter';
 import { travel, type Goods, type Step } from './travel';
-import { changeStack, freeSlots, hasSafePlace, isLineStopped } from './warehouse';
+import { changeStack, freeSlots, hasSafePlace, isLineStopped, keptSlots } from './warehouse';
 
 const DAY_MS = 86_400_000;
 
@@ -50,8 +50,9 @@ const settleStart = (state: FactoryState, now: number) => Math.max(state.settled
 
 /** True when no line can take an ordinary box any more. Only a sale or a change by the player can start them again. */
 export const areLinesStopped = (state: FactoryState): boolean => {
-    // While there is room, only a combiner that leaves the surplus can say no. This is asked after every box.
-    const canRefuse = freeSlots(state) <= 0 || state.machines.some((one) => one.kind === 'combiner' && one.leavesSurplus);
+    // While there is enough room, nothing can say no. This is asked after every box.
+    const kept = state.machines.some(({ kind }) => kind === 'combiner') ? keptSlots(state) : 0;
+    const canRefuse = freeSlots(state) <= kept;
     return canRefuse && state.lines.every((line) => isLineStopped(state, line));
 };
 

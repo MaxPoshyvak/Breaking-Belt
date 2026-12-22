@@ -11,7 +11,7 @@ import type {
     Stack,
     UpgradeRequest,
 } from '@my-app/types';
-import { ARM, COMBINER, FILTER, LINES, NOTIFIER, PACKER, REFUND_PERCENT, SCANNER, STARTER_STACKS, TRUCK, WAREHOUSE } from './balance';
+import { ARM, COMBINER, FILTER, LINE_BELT, LINES, NOTIFIER, PACKER, REFUND_PERCENT, SCANNER, STARTER_STACKS, TRUCK, WAREHOUSE } from './balance';
 import { isFilterAllowed } from './filter';
 import { GameError } from './game-error';
 import { hasMachine, isSamePlace, machineAt, placesOf, recipeOf } from './machines';
@@ -32,6 +32,7 @@ export const createStarterFactory = (now: number): FactoryState => ({
     moneyCents: 0,
     warehouseLevel: 1,
     truckLevel: 1,
+    lineBeltLevel: 1,
     truckReadyAt: now,
     settledAt: now,
     takenSlots: [],
@@ -51,10 +52,13 @@ export const findLine = (state: FactoryState, position: number): FactoryLine => 
 export const upgradeCost = (state: FactoryState, upgrade: UpgradeRequest): number | null => {
     if (upgrade.kind === 'warehouse') return WAREHOUSE.costs[state.warehouseLevel - 1] ?? null;
     if (upgrade.kind === 'truck') return TRUCK.costs[state.truckLevel - 1] ?? null;
+    if (upgrade.kind === 'lineBelt') return LINE_BELT.costs[state.lineBeltLevel - 1] ?? null;
     const line = findLine(state, upgrade.line);
     if (upgrade.kind === 'arm') return ARM.costs[line.armLevel - 1] ?? null;
     return FILTER.costs[line.filterLevel - 1] ?? null;
 };
+/** Speed of the lines, in percent of what everybody starts with. */
+export const lineBeltPercent = (level: number): number => LINE_BELT.speedPercent[level - 1] ?? LINE_BELT.speedPercent[0];
 export const nextLineCost = (state: FactoryState): number | null => LINES.costs[state.lines.length - 1] ?? null;
 
 const MACHINE_COSTS: Record<MachineKind, readonly number[]> = {
@@ -91,6 +95,7 @@ export const buyUpgrade = (state: FactoryState, upgrade: UpgradeRequest): Factor
     const paid = pay(state, upgradeCost(state, upgrade));
     if (upgrade.kind === 'warehouse') return { ...paid, warehouseLevel: paid.warehouseLevel + 1 };
     if (upgrade.kind === 'truck') return { ...paid, truckLevel: paid.truckLevel + 1 };
+    if (upgrade.kind === 'lineBelt') return { ...paid, lineBeltLevel: paid.lineBeltLevel + 1 };
     const line = findLine(paid, upgrade.line);
     if (upgrade.kind === 'arm') return withLine(paid, { ...line, armLevel: line.armLevel + 1 });
     return withLine(paid, { ...line, filterLevel: line.filterLevel + 1 });

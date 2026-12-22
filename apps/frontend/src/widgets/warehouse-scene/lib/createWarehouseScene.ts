@@ -1,7 +1,7 @@
 import type { Goods } from '@my-app/engine';
 import type { GoodsType } from '@my-app/types';
 import { Container, Sprite, Texture, TilingSprite } from 'pixi.js';
-import { drawLineBeltTile, goodsKey, GoodsTextures, LINE_ARROW_GAP, LINE_BELT_HEIGHT, LINE_SPEED } from '@/entities/belt-event';
+import { drawLineBeltTile, goodsKey, GoodsTextures, LINE_ARROW_GAP, LINE_BELT_HEIGHT } from '@/entities/belt-event';
 import { createPixiApp, resizePixiApp } from '@/shared/lib/pixi/createPixiApp';
 import { Highlight } from '@/shared/lib/pixi/highlight';
 import { drawSign } from '@/shared/lib/pixi/pixel-art';
@@ -42,6 +42,8 @@ export interface BoxRef extends Goods {
  * another picture of the warehouse can be put in its place without touching the rest of the game.
  */
 export interface WarehouseModel {
+    /** Speed of the belt from the factory, in art pixels a second. */
+    lineSpeed: number;
     /** A bay without a type has empty texts. More than 6 bays are lower, see `layout.ts`. */
     shelves: { label: string; count: string; boxes: BoxRef[] }[];
     safe: { label: string; isFull: boolean };
@@ -86,8 +88,8 @@ interface Options {
     calm: boolean;
 }
 
-/** A box needs this long to leave the factory on its line. */
-const LINE_RIDE_MS = 30_000;
+/** A box rides this far in the factory before it is seen here, in art pixels. */
+const LINE_WAY = 480;
 export const TRUCK_BOXES = TRAILER.perRow * TRAILER.rows;
 export const MARKET_BOXES = MARKET.places;
 const PIPE_LIGHT_MS = 900;
@@ -294,17 +296,18 @@ export const createWarehouseScene = async (options: Options): Promise<WarehouseS
     const drawIntake = (clock: number) => {
         const now = options.now();
         if (now === null) return;
-        const way = (from: number) => Math.round(((now - from) / 1000) * LINE_SPEED);
+        const { lineSpeed } = model;
+        const way = (from: number) => Math.round(((now - from) / 1000) * lineSpeed);
         intake.tilePosition.x = way(0) % LINE_ARROW_GAP;
         /** Boxes that were taken before this moment have come to the end of the belt. */
-        const inside = now - LINE_RIDE_MS - ((SORTER.x + 8) / LINE_SPEED) * 1000;
+        const inside = now - ((LINE_WAY + SORTER.x + 8) / lineSpeed) * 1000;
         for (const { at, ...goods } of options.arrivals()) {
             // The first frame after a pause: these boxes came while nobody was looking.
             if (at <= inside && arrivedUntil !== null && at > arrivedUntil && inside - arrivedUntil < 1_000) {
                 inPipe.push({ type: goods.type, start: clock });
                 sound('pull', SORTER.x);
             }
-            const x = way(at + LINE_RIDE_MS);
+            const x = way(at) - LINE_WAY;
             if (x < -10 || at <= inside) continue;
             const texture = goodsTextures.get(goods);
             pool.next(texture).position.set(x - Math.floor(texture.width / 2), INTAKE.y + 11 - Math.floor(texture.height / 2));

@@ -23,10 +23,7 @@ export const SaleDialog = ({ via, snapshot, load, places, onChange, onClose }: P
     const t = useTranslations('warehouse.sale');
     const titleId = useId();
     return (
-        <Dialog modal titleId={titleId} onClose={onClose} className="m-auto w-140 max-w-[calc(100vw-2rem)]">
-            <h2 id={titleId} className="text-2xl font-semibold">
-                {t(via === 'truck' ? 'truckTitle' : 'marketTitle')}
-            </h2>
+        <Dialog modal titleId={titleId} title={t(via === 'truck' ? 'truckTitle' : 'marketTitle')} onClose={onClose} className="m-auto w-140 max-w-[calc(100vw-2rem)]">
             {via === 'truck' && <p>{t('places', { used: loadSlots(load), total: places })}</p>}
             <LoadPicker snapshot={snapshot} load={load} places={places} onChange={onChange} />
             <Button className="mt-2 self-end" onClick={onClose}>

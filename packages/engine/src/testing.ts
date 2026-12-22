@@ -58,7 +58,6 @@ export const randomMachines = (random: () => number, lines: number): FactoryMach
             if (roll < 0.45 && line < lines && isFree(line + 1, slot)) {
                 machines.push(makeCombiner(line, slot, PRODUCT_TYPES[Math.floor(random() * PRODUCT_TYPES.length)]!, {
                     isFlipped: random() < 0.5,
-                    leavesSurplus: random() < 0.5,
                 }));
             } else if (roll < 0.65 && !has('scanner')) machines.push({ kind: 'scanner', line, slot, readyAt: 0 });
             else if (roll < 0.85 && !has('packer')) machines.push({ kind: 'packer', line, slot });
@@ -72,4 +71,4 @@ export const makeCombiner = (
     slot: number,
     recipe: ProductType,
     extra: Partial<Extract<FactoryMachine, { kind: 'combiner' }>> = {},
-) => ({ kind: 'combiner' as const, line, slot, recipe, isFlipped: false, leavesSurplus: false, trays: [0, 0] as [number, number], ...extra });
+) => ({ kind: 'combiner' as const, line, slot, recipe, isFlipped: false, trays: [0, 0] as [number, number], ...extra });

@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'bun:test';
 import { EVENT_TYPES, PRODUCT_TYPES, type FactoryState, type LineFilter, type Stack } from '@my-app/types';
-import { ARM, COMBINER, EXPECTED_PER_DAY, FILTER, LINES, PACKER, PRICE_CHANGE, SCANNER, TRUCK, WAREHOUSE } from './balance';
+import { ARM, COMBINER, EXPECTED_PER_DAY, FILTER, LINE_BELT, LINES, PACKER, PRICE_CHANGE, SCANNER, TRUCK, WAREHOUSE } from './balance';
 import { buyLine, buyMachine, buyUpgrade, createStarterFactory, moveMachine, nextMachineCost, setFilter } from './build';
 import { isFilterAllowed, matchesKeywords } from './filter';
-import { BASE_MULTIPLIERS, nextMultiplier, partsValue, stackValue } from './prices';
+import { BASE_MULTIPLIERS, nextMultiplier, partsValue, priceSteps, stackValue } from './prices';
 import { pickBest, sell } from './sale';
 import { makeFactory, makeLine, START } from './testing';
 
@@ -11,13 +11,13 @@ const EDITS: LineFilter = { kind: 'type', type: 'edit' };
 const stack = (count: number, packed = false) => ({ type: 'edit' as const, scanned: false, packed, count });
 const rich = (extra: Partial<FactoryState> = {}) => makeFactory({ moneyCents: 100_000_000, ...extra });
 
-test('all upgrades cost $189,850 together', () => {
+test('all upgrades cost $192,330 together', () => {
     const sum = (costs: readonly number[]) => costs.reduce((total, cost) => total + cost, 0);
     const lines = LINES.costs.length + 1;
     const total =
         (sum(ARM.costs) + sum(FILTER.costs)) * lines +
-        [WAREHOUSE.costs, TRUCK.costs, LINES.costs, PACKER.costs, SCANNER.costs, COMBINER.costs].reduce((all, costs) => all + sum(costs), 0);
-    expect(total).toBe(18_985_000);
+        [WAREHOUSE.costs, TRUCK.costs, LINE_BELT.costs, LINES.costs, PACKER.costs, SCANNER.costs, COMBINER.costs].reduce((all, costs) => all + sum(costs), 0);
+    expect(total).toBe(19_233_000);
 });
 
 test('the starter stock brings $42 by truck', () => {
@@ -47,6 +47,27 @@ describe('prices', () => {
         const top = Object.fromEntries(EVENT_TYPES.map((type) => [type, PRICE_CHANGE.max])) as typeof BASE_MULTIPLIERS;
         const exact = (BigInt(most) * 50_000n * 2n * 13n * 7n) / 10n;
         expect(BigInt(stackValue({ type: 'ai_release', scanned: false, packed: true, count: most }, top, 'black_market'))).toBe(exact);
+    });
+
+    test('the steps of a price say what each machine has added', () => {
+        const steps = (type: Stack['type'], scanned = false, packed = false) =>
+            priceSteps({ type, scanned, packed }, BASE_MULTIPLIERS).map(({ from, cents }) => [from, cents]);
+        expect(steps('new_article')).toEqual([['boxes', 800]]);
+        expect(steps('new_article', true)).toEqual([['boxes', 800], ['scanner', 400]]);
+        expect(steps('edit', false, true)).toEqual([['boxes', 2000], ['packer', 600]]);
+        expect(steps('digest', true)).toEqual([['boxes', 1100], ['combiner', 1650], ['scanner', 1375]]);
+    });
+
+    test('the steps always make the price of the thing, also with odd prices of the day', () => {
+        const odd = Object.fromEntries(EVENT_TYPES.map((type, index) => [type, 1003 + index * 77])) as typeof BASE_MULTIPLIERS;
+        for (const type of [...EVENT_TYPES, ...PRODUCT_TYPES]) {
+            for (const [scanned, packed] of [[false, false], [true, false], [false, true], [true, true]] as const) {
+                const steps = priceSteps({ type, scanned, packed }, odd);
+                const total = steps.reduce((sum, { cents }) => sum + cents, 0);
+                expect(total).toBe(stackValue({ type, scanned, packed, count: 1 }, odd, 'truck'));
+                expect(steps.every(({ cents }) => cents > 0)).toBe(true);
+            }
+        }
     });
 
     test('a product costs its boxes at the prices of today times the recipe', () => {

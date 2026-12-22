@@ -1,8 +1,9 @@
 'use client';
 
-import { isProduct, isRare, isTruckHere, PAY_PERCENT, SAFE_PLACES, truckSlots } from '@my-app/engine';
+import { isProduct, isRare, isTruckHere, lineBeltPercent, PAY_PERCENT, SAFE_PLACES, truckSlots } from '@my-app/engine';
 import { EVENT_TYPES, GOODS_TYPES, type FactoryState, type GoodsType } from '@my-app/types';
 import { useTranslations } from 'next-intl';
+import { lineSpeed } from '@/entities/belt-event';
 import { useGoodsName } from '@/entities/factory';
 import { countIn, loadSlots, takeOut, type Load } from '@/features/sell-boxes';
 import { MARKET_BOXES, TRUCK_BOXES, type BoxRef, type WarehouseModel } from '../lib/createWarehouseScene';
@@ -51,6 +52,7 @@ export const useWarehouseModel = (factory: FactoryState, truck: Load, market: Lo
         return { label: nameOf({ type }), count: String(counts.reduce((sum, count) => sum + count, 0)), boxes };
     };
     return {
+        lineSpeed: lineSpeed(lineBeltPercent(factory.lineBeltLevel)),
         shelves: types.map(shelf),
         safe: { label: `${t('safe')} ${left.safe.length}/${SAFE_PLACES}`, isFull: left.safe.length > 0 },
         upgradesLabel: t('upgrades'),

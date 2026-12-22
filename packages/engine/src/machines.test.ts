@@ -7,7 +7,7 @@ import type { KeywordMatches } from './filter';
 import { bestFlip, partProblems } from './machines';
 import { areLinesStopped, settle } from './settle';
 import { makeBelt, makeCombiner, makeFactory, makeLine, START } from './testing';
-import { countSlots, isLineStopped, lineStop } from './warehouse';
+import { countSlots, isLineStopped, keptSlots, lineStop } from './warehouse';
 
 const NONE: KeywordMatches = new Map();
 const only = (type: FilterType): LineFilter => ({ kind: 'type', type });
@@ -46,22 +46,34 @@ describe('combiner', () => {
         expect(run(flipped, boxes).state.stacks).toEqual([plain('digest', 1)]);
     });
 
-    test('surplus rides on to the warehouse, or stays on the belt', () => {
+    test('surplus rides on to the warehouse until only the places for products are left', () => {
         const edits = Array.from({ length: COMBINER.trayPlaces + 4 }, () => 'edit' as const);
-        const passed = run(digest(), edits).state;
-        expect(traysOf(passed)).toEqual([[COMBINER.trayPlaces, 0]]);
-        expect(passed.stacks).toEqual([plain('edit', 4)]);
-        expect(lineStop(passed, passed.lines[0]!)).toBeNull();
-
-        const left = run(digest({}, { leavesSurplus: true }), edits);
-        expect(left.catches).toHaveLength(COMBINER.trayPlaces);
-        expect(left.state.stacks).toEqual([]);
-        expect(lineStop(left.state, left.state.lines[0]!)).toBe('waiting');
-        expect(areLinesStopped(left.state)).toBe(false);
-        // The missing part comes, and the line goes on.
-        const next = settle(left.state, makeBelt(['big_edit'], left.state.settledAt + SLOT_MS), NONE, left.state.settledAt + 60_000).state;
-        expect(next.stacks).toEqual([plain('digest', 1)]);
+        const kept = keptSlots(digest());
+        const almost = { stacks: [plain('hot_topic', WAREHOUSE.slots[0] - kept - 3)] };
+        const { state, catches } = run(digest(almost), edits);
+        expect(catches).toHaveLength(COMBINER.trayPlaces + 3);
+        expect(traysOf(state)).toEqual([[COMBINER.trayPlaces, 0]]);
+        expect(state.stacks).toEqual([plain('edit', 3), ...almost.stacks]);
+        expect(lineStop(state, state.lines[0]!)).toBe('waiting');
+        expect(areLinesStopped(state)).toBe(false);
+        // The missing part comes: the product takes a kept place, and the line has room for parts again.
+        const next = settle(state, makeBelt(['big_edit'], state.settledAt + SLOT_MS), NONE, state.settledAt + 60_000).state;
+        expect(next.stacks).toContainEqual(plain('digest', 1));
         expect(lineStop(next, next.lines[0]!)).toBeNull();
+    });
+
+    test('surplus is scanned and packed on its way like any other box', () => {
+        const state = factory(
+            [only('edit'), only('big_edit')],
+            [makeCombiner(1, 1, 'digest', { trays: [COMBINER.trayPlaces, 0] }), { kind: 'scanner', line: 1, slot: 2, readyAt: 0 }],
+        );
+        expect(run(state, ['edit']).state.stacks).toEqual([{ ...plain('edit', 1), scanned: true }]);
+    });
+
+    test('the places for products are kept only from surplus', () => {
+        const state = digest({ stacks: [plain('hot_topic', WAREHOUSE.slots[0] - 1)] });
+        const other = { ...state, lines: [{ ...state.lines[0]!, filter: only('new_article') }, state.lines[1]!] };
+        expect(run(other, ['new_article']).state.stacks).toContainEqual(plain('new_article', 1));
     });
 
     test('in a full warehouse the trays fill up, and the last part of a product is not taken', () => {
@@ -147,7 +159,7 @@ describe('scanner', () => {
 describe('buying and moving', () => {
     const rich = (machines: FactoryMachine[] = [], extra: Partial<FactoryState> = {}) =>
         factory([only('edit'), only('big_edit'), only('hot_topic')], machines, { moneyCents: 100_000_000, ...extra });
-    const order = { kind: 'combiner', recipe: 'digest', isFlipped: false, leavesSurplus: false } as const;
+    const order = { kind: 'combiner', recipe: 'digest', isFlipped: false } as const;
 
     test('a combiner needs the same free place on two lines', () => {
         const state = buyMachine(rich(), { ...order, line: 1, slot: 2 });
@@ -179,10 +191,10 @@ describe('buying and moving', () => {
 
     test('a new recipe sends the old parts to the warehouse', () => {
         const state = rich([makeCombiner(1, 1, 'digest', { trays: [5, 1] })]);
-        const settings = { recipe: 'report', isFlipped: true, leavesSurplus: true } as const;
+        const settings = { recipe: 'report', isFlipped: true } as const;
         const place = { line: 1, slot: 1 };
         const next = setCombiner(state, place, settings);
-        expect(next.machines).toEqual([makeCombiner(1, 1, 'report', { isFlipped: true, leavesSurplus: true })]);
+        expect(next.machines).toEqual([makeCombiner(1, 1, 'report', { isFlipped: true })]);
         expect(next.stacks).toEqual([plain('edit', 5), plain('big_edit', 1)]);
         expect(traysOf(setCombiner(state, place, { ...settings, recipe: 'digest' }))).toEqual([[5, 1]]);
         expect(() => setCombiner({ ...state, stacks: full }, place, settings)).toThrow('WAREHOUSE_FULL');

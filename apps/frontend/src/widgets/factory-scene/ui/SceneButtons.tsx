@@ -3,6 +3,7 @@
 import type { MachinePlace } from '@my-app/types';
 import { useTranslations } from 'next-intl';
 import type { FocusEvent } from 'react';
+import { SIGN_HEIGHT } from '@/shared/lib/pixi/pixel-art';
 import type { SceneModel, SceneTarget } from '../lib/createFactoryScene';
 import { ARM_BASE, LINE_GAP, lineY, MACHINE, machineX, newLineY, SIGN } from '../lib/layout';
 import { sceneArea } from './scene-area';
@@ -74,7 +75,7 @@ export const SceneButtons = ({ model, onOpenLine, onOpenPlace, onOpenNewLine, on
                     aria-label={model.newLineLabel}
                     aria-haspopup="dialog"
                     className={STYLE}
-                    style={sceneArea(SIGN.left, newLineY(model.lines.length), 110, 15)}
+                    style={sceneArea(SIGN.left, newLineY(model.lines.length), 124, SIGN_HEIGHT)}
                     {...highlight({ kind: 'newLine' })}
                     onClick={onOpenNewLine}
                 />

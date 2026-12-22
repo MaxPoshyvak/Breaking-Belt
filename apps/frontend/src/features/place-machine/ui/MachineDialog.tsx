@@ -18,6 +18,8 @@ import { RemoveMachine } from './RemoveMachine';
 
 type Props = Pick<MachineProps, 'place' | 'onConnect' | 'onOpenLine' | 'onMove' | 'onClose'>;
 
+const WIDTH = { choice: 'w-200', combiner: 'w-160', packer: 'w-112', scanner: 'w-112', notifier: 'w-112' } as const;
+
 /** Opens for one place on a line: offers machines for it, or shows the one that stands there. */
 export const MachineDialog = (props: Props) => {
     const t = useTranslations('machine');
@@ -36,12 +38,10 @@ export const MachineDialog = (props: Props) => {
         <Dialog
             modal
             titleId={titleId}
+            title={t(kind ?? 'title')}
             onClose={props.onClose}
-            className={`m-auto max-w-[calc(100vw-2rem)] ${kind === 'combiner' ? 'w-160' : 'w-112'}`}
+            className={`m-auto max-w-[calc(100vw-2rem)] ${WIDTH[kind ?? 'choice']}`}
         >
-            <h2 id={titleId} className="text-2xl font-semibold">
-                {t(kind ?? 'title')}
-            </h2>
             {machine && (
                 <>
                     <MachineInfo {...content} machine={machine} />
@@ -57,10 +57,11 @@ export const MachineDialog = (props: Props) => {
                 kind === null && <MachineOffers {...content} onChooseCombiner={() => setIsCombinerChosen(true)} />
             )}
             <ErrorText code={actions.errorCode} />
-            <div className="mt-2 flex gap-2">
-                <Button onClick={props.onClose}>{t('close')}</Button>
-                {!machine && isCombinerChosen && <Button onClick={() => setIsCombinerChosen(false)}>{t('back')}</Button>}
-            </div>
+            {!machine && isCombinerChosen && (
+                <Button className="self-start" onClick={() => setIsCombinerChosen(false)}>
+                    {t('back')}
+                </Button>
+            )}
         </Dialog>
     );
 };

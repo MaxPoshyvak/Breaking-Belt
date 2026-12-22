@@ -72,6 +72,29 @@ export const noise = (
     }
 };
 
+/** Planks with nails. `isTall`: the planks go across a vertical belt. */
+export const drawPlanks = (context: Context, x: number, y: number, width: number, height: number, plank: number) => {
+    const random = createRandom(x * 13 + y * 7 + 5);
+    const colors = ['#8b6240', '#83593a', '#916846', '#7c5436'];
+    fill(context, INK, x, y, width, height);
+    for (let top = y + 1; top < y + height - 1; top += plank) {
+        const rows = Math.min(plank - 1, y + height - 1 - top);
+        for (let left = x + 1 - Math.floor(random() * 50); left < x + width - 1; ) {
+            const length = 46 + Math.floor(random() * 40);
+            const from = Math.max(left, x + 1);
+            const to = Math.min(left + length - 1, x + width - 1);
+            left += length;
+            if (to <= from) continue;
+            fill(context, colors[Math.floor(random() * colors.length)]!, from, top, to - from, rows);
+            fill(context, 'rgb(255 214 160 / 0.16)', from, top, to - from, 1);
+            fill(context, 'rgb(40 20 8 / 0.22)', from + 6, top + Math.floor(rows / 2), Math.max(0, Math.min(18, to - from - 12)), 1);
+            fill(context, '#4a3020', from + 1, top + 1, 1, 1);
+            fill(context, '#4a3020', to - 2, top + 1, 1, 1);
+        }
+        fill(context, '#5a3c26', x + 1, top + rows, width - 2, 1);
+    }
+};
+
 /** A line of one pixel around everything that is drawn. The picture grows by one pixel on each side. */
 export const withOutline = (source: HTMLCanvasElement, color: string = INK): HTMLCanvasElement => {
     const { canvas, context } = createCanvas(source.width + 2, source.height + 2);
@@ -94,25 +117,47 @@ export const lean = (source: HTMLCanvasElement, pixels: number): HTMLCanvasEleme
     return canvas;
 };
 
-/** Size at which one pixel of the Tiny5 font is exactly one art pixel. */
-const LABEL_FONT_PX = 8;
+/** The font of the signs. At this size one of its pixels is exactly one art pixel. */
+export const LABEL = { size: 10, /** Rows above the line that the letters stand on. */ baseline: 11, /** With the tail of `р`. */ height: 12 };
 
-/** Text in the Tiny5 font, 10 pixels high with the baseline at 8. */
+/** Text for a sign, `LABEL.height` pixels high. */
 export const drawText = (text: string, fontFamily: string, color: string = CREAM): HTMLCanvasElement => {
-    const font = `${LABEL_FONT_PX}px ${fontFamily}`;
+    const font = `${LABEL.size}px ${fontFamily}`;
     const probe = createCanvas(1, 1).context;
     probe.font = font;
-    const { canvas, context } = createCanvas(Math.max(1, Math.ceil(probe.measureText(text).width)), 11);
+    // Digits are twice as thick, one by one, so that prices are seen first. Thick letters would run together.
+    let width = 0;
+    const parts = (text.match(/[\d$%]|[^\d$%]+/g) ?? []).map((part) => {
+        const isBold = /[\d$%]/.test(part);
+        const x = width;
+        width += Math.ceil(probe.measureText(part).width) + (isBold ? 1 : 0);
+        return { part, x, isBold };
+    });
+    const { canvas, context } = createCanvas(Math.max(1, width), LABEL.height);
     context.font = font;
     context.fillStyle = color;
     context.textBaseline = 'alphabetic';
-    context.fillText(text, 0, 8);
+    for (const { part, x, isBold } of parts) {
+        context.fillText(part, x, LABEL.baseline);
+        if (isBold) context.fillText(part, x + 1, LABEL.baseline);
+    }
     // The browser smooths letters. Keep only full pixels, so they stay as sharp as the sprites.
     const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
     for (let i = 3; i < pixels.data.length; i += 4) pixels.data[i] = pixels.data[i]! > 127 ? 255 : 0;
     context.putImageData(pixels, 0, 0);
     return canvas;
 };
+
+/** Numbers on a dark screen, small enough for the side of a machine. */
+export const drawCounter = (text: string, fontFamily: string): HTMLCanvasElement => {
+    const label = drawText(text, fontFamily, YELLOW);
+    const { canvas, context } = createCanvas(label.width + 5, LABEL.height + 2);
+    plate(context, '#242422', 0, 0, canvas.width, canvas.height);
+    context.drawImage(label, 3, 0);
+    return canvas;
+};
+
+export const SIGN_HEIGHT = LABEL.height + 4;
 
 interface SignOptions {
     /** Yellow text at the right end. */
@@ -127,7 +172,7 @@ interface SignOptions {
 export const drawSign = (
     text: string,
     fontFamily: string,
-    { value = '', minWidth = 0, height = 15, color = '#31312f' }: SignOptions = {},
+    { value = '', minWidth = 0, height = SIGN_HEIGHT, color = '#31312f' }: SignOptions = {},
 ): HTMLCanvasElement => {
     const label = drawText(text, fontFamily);
     const number = value ? drawText(value, fontFamily, YELLOW) : null;
@@ -136,7 +181,7 @@ export const drawSign = (
     plate(context, color, 0, 0, width, height);
     fill(context, 'rgb(255 255 255 / 0.15)', 1, 1, width - 2, 1);
     fill(context, 'rgb(0 0 0 / 0.25)', 1, height - 2, width - 2, 1);
-    const top = Math.floor((height - 11) / 2);
+    const top = Math.floor((height - LABEL.height) / 2);
     context.drawImage(label, 6, top);
     if (number) context.drawImage(number, width - 5 - number.width, top);
     return canvas;

@@ -28,10 +28,7 @@ export const SignInDialog = ({ reason, onClose }: Props) => {
     const providers = useSignInProviders().filter((provider) => reason === 'save' || provider === 'telegram');
     const { signIn, isPending, errorCode } = useSignIn();
     return (
-        <Dialog modal framed titleId={titleId} onClose={onClose} className="m-auto w-112 max-w-[calc(100vw-2rem)]">
-            <h2 id={titleId} className="text-2xl font-semibold">
-                {t(`${reason}.title`)}
-            </h2>
+        <Dialog modal framed titleId={titleId} title={t(`${reason}.title`)} onClose={onClose} className="m-auto w-112 max-w-[calc(100vw-2rem)]">
             <p>{t(`${reason}.text`)}</p>
             <div className="my-2 flex flex-col gap-2">
                 {providers.map((provider) => (

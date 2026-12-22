@@ -278,10 +278,10 @@ export const drawBay = (label: string, count: string, font: string, bays: number
     fill(context, '#3d5471', 1, 1, width - 1, beam - 1);
     fill(context, '#5a7ba3', 1, 1, width - 1, 1);
     fill(context, '#2b3d54', 1, beam - 2, width - 1, 1);
-    context.drawImage(drawText(label, font), 7, 1);
+    context.drawImage(drawText(label, font), 4, 1);
     if (count) {
         const number = drawText(count, font, YELLOW);
-        context.drawImage(number, width - 6 - number.width, 1);
+        context.drawImage(number, width - 3 - number.width, 1);
     }
     for (const y of boards) {
         fill(context, '#ffb04d', 4, y, width - 7, 1);

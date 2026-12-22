@@ -1,5 +1,5 @@
 import { createCanvas, fill, noise, INK, plate, SHADOW, YELLOW, type Context } from '@/shared/lib/pixi/pixel-art';
-import { LINE_GAP, MACHINE } from './layout';
+import { LINE_GAP, MACHINE } from '@/shared/lib/pixi/machine-size';
 
 /** The hopper and the antenna stand above the body, so the picture starts higher than the machine. */
 export const MACHINE_RISE = 22;
@@ -169,7 +169,7 @@ export const drawBeam = (): HTMLCanvasElement => {
 export const BEAM = { x: 15, y: 21 };
 
 /** Where things are drawn on the combiner, from the corner of the machine. */
-export const COMBINER = { rows: [54, 74], icon: 13, count: 24, gear: { x: 42, y: 52 }, product: { x: 29, y: 95 } } as const;
+export const COMBINER_ART = { rows: [54, 74], icon: 13, count: 23, gear: { x: 43, y: 52 }, product: { x: 29, y: 95 } } as const;
 
 /** Stands on two lines at once: two windows, and between them a dark board that shows the recipe. */
 export const drawCombiner = (lamp: string): HTMLCanvasElement => {
