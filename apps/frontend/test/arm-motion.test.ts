@@ -4,7 +4,7 @@ import { armTarget, stepArm, SWING_MS } from '../src/widgets/factory-scene/lib/a
 
 const COOLDOWN = 12_000;
 const FRAME = 250;
-const caught = (at: number): Catch => ({ slotAt: at, at, line: 1, eventId: 1, type: 'edit', to: 'warehouse' });
+const caught = (at: number): Catch => ({ slotAt: at, at, line: 1, eventId: 1, type: 'edit', to: 'warehouse', steps: [], stored: null });
 
 test('the arm never stands still between two boxes, and is at the belt when the next one comes', () => {
     const last = caught(0);

@@ -17,9 +17,11 @@ How the game looks. Measured from the pictures in `docs/design.pdf`, which are t
 | Wooden deck under a line | 60 high |
 | Distance between lines | 84, exactly three places on the main belt |
 | Machine | 58×48, the antenna and the hopper stick out above |
+| Combiner | one body over two lines, as wide as a machine |
+| Product | about as big as a box |
 | Empty slot | 60×48, dashed |
 | Furnace | 73×49, plus the chimney |
-| Rack in the warehouse | 3×2 bays, 122×77 each, in one frame |
+| Rack in the warehouse | 3×2 bays, 122×77 each, in one frame. When the factory makes products: 3×4 bays, 122×38 each |
 | Sign with a label | 15 high, width follows the text |
 
 ## Light, outline, texture
@@ -54,6 +56,7 @@ Median colors of each surface. Shades for light and dark edges are built around 
 | Packer | `#c49638` with black hazard stripes |
 | Notifier | `#687896` |
 | Scanner | `#537d81` |
+| Combiner | brick red with vents, a dark board with the recipe and a grey gear |
 | Working light | `#5cca62` |
 | Warehouse floor | `#656665` |
 | Road | `#484848` |
@@ -75,7 +78,19 @@ Each type is recognised by shape and color together, never by color alone.
 | `ai_news` | a teal chip with cream pins | `#2d6561`, pins `#c8b87c` |
 | `ai_release` | a gold gift with a ribbon and a glow | `#e4ac30`, ribbon `#976317` |
 | pack | a cardboard box with tape and a small label | light brown |
+| scanned | the same thing with a small barcode | black on white |
 | `earthquake` (later) | a grey box with a crack | `#7f7973` |
+
+Products of the combiner. The PDF has no pictures of them, these are our own:
+
+| Product | Look |
+|---|---|
+| `digest` | a bundle of small pages with a blue ribbon |
+| `checked_article` | a page with a round green seal and a tick |
+| `report` | a red folder with a photo of a fire |
+| `exclusive` | a dark teal case with a gold star |
+| `front_page` | a newspaper with a thick headline and a red picture |
+| `sensation` | a loud yellow burst with an exclamation mark |
 
 ## Interface
 
@@ -90,7 +105,7 @@ Each type is recognised by shape and color together, never by color alone.
 - Boxes move at a steady speed. The arm swings, grips and puts the box down. It is old and rusty: it never stands still between two boxes, it creeps back so slowly that the way back takes the whole cooldown. This changes only the look, not how often it takes a box. Fire has a few frames.
 - With `prefers-reduced-motion` only the movement needed to understand the game stays.
 
-- What happens in the game is also seen: a box flares up in the furnace, the packer shakes and presses, the notifier sends waves, coins fly after a sale, the truck closes its door and drives away.
+- What happens in the game is also seen: a box flares up in the furnace, the packer shakes and presses, the scanner runs a beam over the box, the gear of the combiner turns and the product drops out on the lower line, the notifier sends waves, coins fly after a sale, the truck closes its door and drives away.
 - Small life around it goes on slowly: smoke, wind in the grass, shadows of clouds, the cat. All of it stops with `prefers-reduced-motion`.
 
 ## Upgrades

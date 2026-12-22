@@ -1,0 +1,100 @@
+import type { Combiner, FactoryState, GoodsType, PackKey, Stack } from '@my-app/types';
+import { COMBINER, LINES, PACKER, SCANNER } from './balance';
+import { machineAt, partLine, recipeOf } from './machines';
+import { freeSlots } from './warehouse';
+
+/** One thing in the warehouse, or on its way there. */
+export type Goods = Omit<Stack, 'count'>;
+
+/** What a machine did with a box. `tray` and `buffer`: the box waits inside for others. */
+export interface Step {
+    did: 'scan' | 'tray' | 'combine' | 'buffer' | 'pack';
+    line: number;
+    slot: number;
+    /** What leaves the machine, or what stays in it. */
+    goods: Goods;
+}
+
+/** The way of one box from the arm. The factory does not change until `apply` is called. */
+export interface Trip {
+    steps: Step[];
+    /** What comes to the warehouse, or null when the box has stayed in a machine. */
+    stored: Goods | null;
+    apply: () => Pick<FactoryState, 'machines' | 'lines'>;
+}
+
+export const scanCooldownMs = Math.round(60_000 / SCANNER.perMinute);
+export const packKeyOf = ({ type, scanned }: Pick<Goods, 'type' | 'scanned'>): PackKey => (scanned ? `${type}:scanned` : type);
+
+const NO_STEPS: Step[] = [];
+
+/**
+ * Takes a box through the machines of its line, from left to right. Null when it has nowhere to go: the warehouse is
+ * full, or a combiner does not want more of it. `isReady` says whether the scanner of a line can work now.
+ */
+export const travel = (
+    state: FactoryState,
+    position: number,
+    type: GoodsType,
+    at: number,
+    isReady = (readyAt: number) => readyAt <= at,
+): Trip | null => {
+    if (state.machines.length === 0) {
+        const stored = { type, scanned: false, packed: false };
+        return freeSlots(state) > 0 ? { steps: NO_STEPS, stored, apply: () => state } : null;
+    }
+    const steps: Step[] = [];
+    let { machines, lines } = state;
+    const change = (old: FactoryState['machines'][number], next: typeof old) => {
+        machines = machines.map((one) => (one === old ? next : one));
+    };
+    let goods: Goods = { type, scanned: false, packed: false };
+    let line = position;
+    let isInside = false;
+
+    for (let slot = 1; slot <= LINES.machineSlots && !isInside; slot++) {
+        const machine = machineAt(state, { line, slot });
+        const add = (did: Step['did']) => steps.push({ did, line, slot, goods });
+        if (machine?.kind === 'scanner' && !goods.scanned && !goods.packed && isReady(machine.readyAt)) {
+            change(machine, { ...machine, readyAt: at + scanCooldownMs });
+            goods = { ...goods, scanned: true };
+            add('scan');
+        } else if (machine?.kind === 'combiner' && !goods.scanned && !goods.packed) {
+            const part = partOf(machine, goods.type, line);
+            if (part === null) continue;
+            const { parts } = recipeOf(machine.recipe);
+            const trays: Combiner['trays'] = [...machine.trays];
+            trays[part] += 1;
+            if (trays[0] >= parts[0].count && trays[1] >= parts[1].count) {
+                change(machine, { ...machine, trays: [trays[0] - parts[0].count, trays[1] - parts[1].count] });
+                goods = { type: machine.recipe, scanned: false, packed: false };
+                // The product always leaves on the lower line.
+                line = machine.line + 1;
+                add('combine');
+            } else if (trays[part] <= COMBINER.trayPlaces) {
+                change(machine, { ...machine, trays });
+                isInside = true;
+                add('tray');
+            } else if (machine.leavesSurplus) return null;
+        } else if (machine?.kind === 'packer' && !goods.packed) {
+            const key = packKeyOf(goods);
+            const packLine = line;
+            const { [key]: old = 0, ...others } = lines.find((one) => one.position === packLine)!.packBuffer;
+            const isFull = old + 1 >= PACKER.boxes;
+            const packBuffer = isFull ? others : { ...others, [key]: old + 1 };
+            lines = lines.map((one) => (one.position === packLine ? { ...one, packBuffer } : one));
+            isInside = !isFull;
+            if (isFull) goods = { ...goods, packed: true };
+            add(isFull ? 'pack' : 'buffer');
+        }
+    }
+    if (!isInside && freeSlots(state) <= 0) return null;
+    return { steps, stored: isInside ? null : goods, apply: () => ({ machines, lines }) };
+};
+
+/** Which part of the recipe this is, or null when the combiner lets it pass. */
+const partOf = (combiner: Combiner, type: GoodsType, line: number): 0 | 1 | null => {
+    const { parts } = recipeOf(combiner.recipe);
+    if (parts[0].type === type && partLine(combiner, 0) === line) return 0;
+    return parts[1].type === type && partLine(combiner, 1) === line ? 1 : null;
+};

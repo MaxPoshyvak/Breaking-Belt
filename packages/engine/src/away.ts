@@ -8,7 +8,7 @@ import { changeStack } from './warehouse';
 const MINUTE_MS = 60_000;
 
 export interface AwaySummary {
-    /** Every box the arms took, also the ones that still wait for the packer. */
+    /** Every box the arms took, also the ones that still wait in a machine. */
     caught: number;
     /** What the new boxes in the warehouse and in the safe would bring by truck. */
     valueCents: number;
@@ -21,8 +21,8 @@ export const wasAway = (lastSeenAt: number, now: number): boolean => now - lastS
 export const summarizeCatches = (catches: readonly Catch[], multipliers: PriceMultipliers): AwaySummary | null => {
     if (catches.length === 0) return null;
     const gained = catches
-        .filter(({ to }) => to !== 'buffer')
-        .reduce((stacks, { type, to }) => changeStack(stacks, { type, packed: to === 'pack', count: 1 }), [] as Stack[]);
+        .flatMap(({ stored }) => stored ?? [])
+        .reduce((stacks, goods) => changeStack(stacks, { ...goods, count: 1 }), [] as Stack[]);
     return {
         caught: catches.length,
         valueCents: totalValue(gained, multipliers, 'truck'),

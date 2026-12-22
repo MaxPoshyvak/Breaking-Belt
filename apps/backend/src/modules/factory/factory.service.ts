@@ -6,7 +6,9 @@ import {
     buyUpgrade,
     GameError,
     moveMachine,
+    removeMachine,
     sell,
+    setCombiner,
     setFilter,
     summarizeCatches,
     wasAway,
@@ -20,9 +22,11 @@ import {
     type FactoryState,
     type FactoryView,
     type LineFilter,
+    type MachinePlace,
     type MoveMachineRequest,
     type PriceMultipliers,
     type SaleRequest,
+    type SetCombinerRequest,
     type UpgradeRequest,
 } from '@my-app/types';
 import { apiError } from '../../common/api-error';
@@ -65,6 +69,12 @@ export class FactoryService {
 
     moveMachine = (userId: string, key: string, { from, to }: MoveMachineRequest) =>
         this.change(userId, key, (state) => moveMachine(state, from, to));
+
+    removeMachine = (userId: string, key: string, place: MachinePlace) =>
+        this.change(userId, key, (state) => removeMachine(state, place));
+
+    setCombiner = (userId: string, key: string, { place, settings }: SetCombinerRequest) =>
+        this.change(userId, key, (state) => setCombiner(state, place, settings));
 
     sell = (userId: string, key: string, request: SaleRequest) =>
         this.change(userId, key, (state, now, multipliers) => sell(state, request, multipliers, now));
@@ -148,7 +158,7 @@ export class FactoryService {
         away: AwayReport | null,
         now: number,
     ) {
-        const { lines, stacks, ...columns } = toRows(after);
+        const { lines, machines, stacks, ...columns } = toRows(after);
         await tx.factory.update({
             where: { id: factoryId },
             data: {
@@ -172,7 +182,7 @@ export class FactoryService {
         }
         if (before.machines !== after.machines) {
             await tx.lineMachine.deleteMany({ where: { factoryId } });
-            await tx.lineMachine.createMany({ data: after.machines.map((machine) => ({ ...machine, factoryId })) });
+            await tx.lineMachine.createMany({ data: machines.map((machine) => ({ ...machine, factoryId })) });
         }
     }
 

@@ -1,16 +1,23 @@
-import { Body, Controller, Get, Header, HttpCode, Param, Patch, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Header, HttpCode, Param, Patch, Post, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiHeader, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
-import { upgradeRequestSchema, type FactoryView, type UpgradeRequest } from '@my-app/types';
+import {
+    buyMachineRequestSchema,
+    upgradeRequestSchema,
+    type BuyMachineRequest,
+    type FactoryView,
+    type UpgradeRequest,
+} from '@my-app/types';
 import { ZodValidationPipe } from 'nestjs-zod';
 import { FACTORY_LIMIT, LimitGuard } from '../../common/limits';
 import { AccessGuard, UserId } from '../auth/access.guard';
 import {
-    BuyMachineRequestDto,
     FactoryViewDto,
     LinePositionParamDto,
+    MachinePlaceParamDto,
     MoveMachineRequestDto,
     SaleRequestDto,
+    SetCombinerRequestDto,
     SetFilterRequestDto,
 } from './dto/factory.dto';
 import { FactoryService } from './factory.service';
@@ -62,7 +69,11 @@ export class FactoryController {
     @Post('machines')
     @HttpCode(200)
     @ApiHeader(KEY_HEADER)
-    buyMachine(@UserId() userId: string, @IdempotencyKey() key: string, @Body() body: BuyMachineRequestDto) {
+    buyMachine(
+        @UserId() userId: string,
+        @IdempotencyKey() key: string,
+        @Body(new ZodValidationPipe(buyMachineRequestSchema)) body: BuyMachineRequest,
+    ) {
         return this.factory.buyMachine(userId, key, body);
     }
 
@@ -70,6 +81,20 @@ export class FactoryController {
     @ApiHeader(KEY_HEADER)
     moveMachine(@UserId() userId: string, @IdempotencyKey() key: string, @Body() body: MoveMachineRequestDto) {
         return this.factory.moveMachine(userId, key, body);
+    }
+
+    /** Gives back a part of the price. */
+    @Delete('machines/:line/:slot')
+    @ApiHeader(KEY_HEADER)
+    removeMachine(@UserId() userId: string, @IdempotencyKey() key: string, @Param() { line, slot }: MachinePlaceParamDto) {
+        return this.factory.removeMachine(userId, key, { line, slot });
+    }
+
+    /** The recipe of a combiner that is already bought, and how it works. */
+    @Patch('combiners')
+    @ApiHeader(KEY_HEADER)
+    setCombiner(@UserId() userId: string, @IdempotencyKey() key: string, @Body() body: SetCombinerRequestDto) {
+        return this.factory.setCombiner(userId, key, body);
     }
 
     @Post('sales')

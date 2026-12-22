@@ -2,9 +2,10 @@ import { describe, expect, test } from 'bun:test';
 import { EVENT_TYPES, type EventType, type FactoryState, type LineFilter } from '@my-app/types';
 import { ARM, PACKER, SAFE_PLACES, WAREHOUSE } from './balance';
 import { SLOT_MS } from './belt';
-import type { KeywordMatches } from './filter';
-import { armPerMinute, lineDelayMs, MAX_LINES, settle } from './settle';
-import { createRandom, makeBelt, makeFactory, makeLine, START } from './testing';
+import { typesOf, type KeywordMatches } from './filter';
+import { areLinesStopped, armPerMinute, lineDelayMs, MAX_LINES, settle } from './settle';
+import { createRandom, makeBelt, makeFactory, makeLine, randomMachines, START } from './testing';
+import { travel } from './travel';
 import { countSlots, isLineStopped } from './warehouse';
 
 const WIKI: LineFilter = { kind: 'source', source: 'wikipedia' };
@@ -12,7 +13,7 @@ const AI: LineFilter = { kind: 'source', source: 'ai' };
 const EDITS: LineFilter = { kind: 'type', type: 'edit' };
 const NONE: KeywordMatches = new Map();
 const HOUR = 3_600_000;
-const full = { stacks: [{ type: 'hot_topic', packed: false, count: WAREHOUSE.slots[0] }] } satisfies Partial<FactoryState>;
+const full = { stacks: [{ type: 'hot_topic', scanned: false, packed: false, count: WAREHOUSE.slots[0] }] } satisfies Partial<FactoryState>;
 const fill = (type: EventType, slots: number) => makeBelt(Array.from({ length: slots }, () => type));
 /** Late enough for every box of the belt to pass every line. */
 const after = (slots: number) => START + slots * SLOT_MS + HOUR;
@@ -131,10 +132,10 @@ describe('warehouse and packer', () => {
         const { state: end, catches } = settle(state, fill('edit', 300), NONE, after(300));
         const packs = Math.floor(catches.length / PACKER.boxes);
         expect(packs).toBeGreaterThan(3);
-        expect(end.stacks).toEqual([{ type: 'edit', packed: true, count: packs }]);
+        expect(end.stacks).toEqual([{ type: 'edit', scanned: false, packed: true, count: packs }]);
         expect(end.lines[0]!.packBuffer.edit ?? 0).toBe(catches.length % PACKER.boxes);
-        expect(catches[PACKER.boxes - 1]!.to).toBe('pack');
-        expect(catches[0]!.to).toBe('buffer');
+        expect(catches[PACKER.boxes - 1]!.stored).toEqual({ type: 'edit', scanned: false, packed: true });
+        expect(catches[0]).toMatchObject({ to: 'machine', stored: null, steps: [{ did: 'buffer', line: 1, slot: 2 }] });
     });
 
     test('types wait for the packer apart from each other', () => {
@@ -178,7 +179,7 @@ describe('a long absence', () => {
     test('a line with a packer goes on in a full warehouse until its buffer is full', () => {
         const start = makeFactory({ ...full, lines, machines });
         const { catches } = settle(start, makeBelt(week), NONE, after(week.length));
-        expect(catches.filter(({ to }) => to === 'buffer')).toHaveLength(PACKER.boxes - 1);
+        expect(catches.filter(({ to }) => to === 'machine')).toHaveLength(PACKER.boxes - 1);
     });
 
     test('the lowest line with the right source gets a rare box after the stop too', () => {
@@ -206,7 +207,8 @@ describe('time', () => {
     });
 
     test('A to C gives the same as A to B and then B to C', () => {
-        for (let seed = 1; seed <= 150; seed++) {
+        let stops = 0;
+        for (let seed = 1; seed <= 400; seed++) {
             const random = createRandom(seed);
             const pick = <T>(items: readonly T[]): T => items[Math.floor(random() * items.length)]!;
             const slots = 900;
@@ -221,6 +223,7 @@ describe('time', () => {
                 EDITS,
                 { kind: 'type', type: 'ai_news' },
                 { kind: 'custom', types: ['big_edit', 'ai_news'], keywords: ['x'] },
+                { kind: 'custom', types: ['edit', 'new_article', 'hot_topic'], keywords: [] },
             ];
             const lines = Array.from({ length: 1 + Math.floor(random() * MAX_LINES) }, (_, i) =>
                 makeLine(i + 1, pick(filters), { armLevel: 1 + Math.floor(random() * 5) }),
@@ -233,8 +236,8 @@ describe('time', () => {
             );
             const start = makeFactory({
                 lines,
-                machines: random() < 0.5 ? [{ kind: 'packer', line: 1, slot: 1 }] : [],
-                stacks: random() < 0.5 ? [{ type: 'edit', packed: false, count: 60 + Math.floor(random() * 40) }] : [],
+                machines: randomMachines(random, lines.length),
+                stacks: random() < 0.5 ? [{ type: 'edit', scanned: false, packed: false, count: 60 + Math.floor(random() * 40) }] : [],
             });
             const end = START + slots * SLOT_MS + 20_000;
             const once = settle(start, belt, matches, end);
@@ -248,7 +251,16 @@ describe('time', () => {
                 catches.push(...part.catches);
             }
             expect(state, `seed ${seed}`).toEqual(once.state);
+            // `settle` does not look at ordinary boxes after a stop, so nothing may fit any more, at any time.
+            if (areLinesStopped(state)) {
+                const tries = state.lines.flatMap(({ position, filter }) =>
+                    [end, end + HOUR].flatMap((at) => typesOf(filter).map((type) => travel(state, position, type, at))),
+                );
+                expect(tries.filter(Boolean), `seed ${seed}`).toEqual([]);
+                stops++;
+            }
             expect(catches, `seed ${seed}`).toEqual(once.catches);
         }
+        expect(stops).toBeGreaterThan(10);
     });
 });

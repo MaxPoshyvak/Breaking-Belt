@@ -1,23 +1,23 @@
 import { describe, expect, test } from 'bun:test';
-import { EVENT_TYPES, type FactoryState, type LineFilter } from '@my-app/types';
-import { ARM, EXPECTED_PER_DAY, FILTER, LINES, PACKER, PRICE_CHANGE, TRUCK, WAREHOUSE } from './balance';
-import { buyLine, buyMachine, buyUpgrade, createStarterFactory, moveMachine, nextPackerCost, setFilter } from './build';
+import { EVENT_TYPES, PRODUCT_TYPES, type FactoryState, type LineFilter, type Stack } from '@my-app/types';
+import { ARM, COMBINER, EXPECTED_PER_DAY, FILTER, LINES, PACKER, PRICE_CHANGE, SCANNER, TRUCK, WAREHOUSE } from './balance';
+import { buyLine, buyMachine, buyUpgrade, createStarterFactory, moveMachine, nextMachineCost, setFilter } from './build';
 import { isFilterAllowed, matchesKeywords } from './filter';
-import { BASE_MULTIPLIERS, nextMultiplier, stackValue } from './prices';
+import { BASE_MULTIPLIERS, nextMultiplier, partsValue, stackValue } from './prices';
 import { pickBest, sell } from './sale';
 import { makeFactory, makeLine, START } from './testing';
 
 const EDITS: LineFilter = { kind: 'type', type: 'edit' };
-const stack = (count: number, packed = false) => ({ type: 'edit' as const, packed, count });
+const stack = (count: number, packed = false) => ({ type: 'edit' as const, scanned: false, packed, count });
 const rich = (extra: Partial<FactoryState> = {}) => makeFactory({ moneyCents: 100_000_000, ...extra });
 
-test('all upgrades cost $111,150 together', () => {
+test('all upgrades cost $189,850 together', () => {
     const sum = (costs: readonly number[]) => costs.reduce((total, cost) => total + cost, 0);
     const lines = LINES.costs.length + 1;
     const total =
         (sum(ARM.costs) + sum(FILTER.costs)) * lines +
-        [WAREHOUSE.costs, TRUCK.costs, LINES.costs, PACKER.costs].reduce((all, costs) => all + sum(costs), 0);
-    expect(total).toBe(11_115_000);
+        [WAREHOUSE.costs, TRUCK.costs, LINES.costs, PACKER.costs, SCANNER.costs, COMBINER.costs].reduce((all, costs) => all + sum(costs), 0);
+    expect(total).toBe(18_985_000);
 });
 
 test('the starter stock brings $42 by truck', () => {
@@ -46,7 +46,29 @@ describe('prices', () => {
         const most = Math.max(...WAREHOUSE.slots);
         const top = Object.fromEntries(EVENT_TYPES.map((type) => [type, PRICE_CHANGE.max])) as typeof BASE_MULTIPLIERS;
         const exact = (BigInt(most) * 50_000n * 2n * 13n * 7n) / 10n;
-        expect(BigInt(stackValue({ type: 'ai_release', packed: true, count: most }, top, 'black_market'))).toBe(exact);
+        expect(BigInt(stackValue({ type: 'ai_release', scanned: false, packed: true, count: most }, top, 'black_market'))).toBe(exact);
+    });
+
+    test('a product costs its boxes at the prices of today times the recipe', () => {
+        const price = (type: Stack['type'], extra: Partial<Stack> = {}, prices = BASE_MULTIPLIERS) =>
+            stackValue({ type, scanned: false, packed: false, count: 1, ...extra }, prices, 'truck');
+        expect(PRODUCT_TYPES.map((type) => [type, partsValue(type, BASE_MULTIPLIERS), price(type)])).toEqual([
+            ['digest', 1100, 2750],
+            ['checked_article', 1400, 2800],
+            ['report', 3500, 6300],
+            ['exclusive', 6000, 30_000],
+            ['front_page', 3900, 11_700],
+            ['sensation', 5100, 12_750],
+        ]);
+        expect(price('front_page', {}, { ...BASE_MULTIPLIERS, hot_topic: 2000 })).toBe((1400 + 5000) * 3);
+        expect(price('digest', { scanned: true })).toBe(4125);
+        expect(price('digest', { scanned: true, packed: true })).toBe(2750 * 1.5 * 13);
+    });
+
+    test('the dearest full warehouse is still an exact number', () => {
+        const top = Object.fromEntries(EVENT_TYPES.map((type) => [type, PRICE_CHANGE.max])) as typeof BASE_MULTIPLIERS;
+        const stack = { type: 'exclusive', scanned: true, packed: true, count: Math.max(...WAREHOUSE.slots) } as const;
+        expect(stackValue(stack, top, 'black_market')).toBe(491_400_000);
     });
 
     test('a type gets dearer when it is rare, slowly and within limits', () => {
@@ -68,13 +90,13 @@ describe('prices', () => {
 
 describe('selling', () => {
     const stock = makeFactory({
-        stacks: [stack(30), stack(4, true), { type: 'new_article', packed: false, count: 3 }],
+        stacks: [stack(30), stack(4, true), { type: 'new_article', scanned: false, packed: false, count: 3 }],
         safe: [{ eventId: 7, type: 'ai_release', caughtAt: START }],
     });
 
     test('"best" fills the truck with the most valuable boxes', () => {
         const best = pickBest(stock, BASE_MULTIPLIERS, 'truck');
-        expect(best).toEqual([stack(4, true), { type: 'new_article', packed: false, count: 3 }, stack(13)]);
+        expect(best).toEqual([stack(4, true), { type: 'new_article', scanned: false, packed: false, count: 3 }, stack(13)]);
     });
 
     test('the truck leaves and is back in 5 minutes', () => {
@@ -150,7 +172,7 @@ describe('building', () => {
     test('packers need filter level 2, a free place and a line of their own', () => {
         const state = buyMachine(twoLines, { kind: 'packer', line: 1, slot: 1 });
         expect(state.moneyCents).toBe(twoLines.moneyCents - PACKER.costs[0]);
-        expect(nextPackerCost(state)).toBe(PACKER.costs[1]);
+        expect(nextMachineCost(state, 'packer')).toBe(PACKER.costs[1]);
         expect(() => buyMachine(state, { kind: 'packer', line: 1, slot: 1 })).toThrow('SLOT_TAKEN');
         expect(() => buyMachine(state, { kind: 'packer', line: 1, slot: 2 })).toThrow('PACKER_ON_LINE');
         expect(() => buyMachine(state, { kind: 'packer', line: 3, slot: 1 })).toThrow('FILTER_LEVEL_TOO_LOW');

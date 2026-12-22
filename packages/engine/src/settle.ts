@@ -1,8 +1,9 @@
-import type { EventType, FactoryLine, FactoryState } from '@my-app/types';
-import { ARM, HISTORY_DAYS, LINE_GAP_SLOTS, LINES, PACKER } from './balance';
+import type { EventType, FactoryState } from '@my-app/types';
+import { ARM, HISTORY_DAYS, LINE_GAP_SLOTS, LINES } from './balance';
 import { SLOT_MS, slotStart } from './belt';
 import { filterLets, isRare, type KeywordMatches } from './filter';
-import { changeStack, freeSlots, hasPacker, hasRoom, hasSafePlace, isLineStopped } from './warehouse';
+import { travel, type Goods, type Step } from './travel';
+import { changeStack, freeSlots, hasSafePlace, isLineStopped } from './warehouse';
 
 const DAY_MS = 86_400_000;
 
@@ -19,8 +20,12 @@ export interface Catch extends SettleBox {
     /** When the arm took the box. */
     at: number;
     line: number;
-    /** `pack`: this box completed a pack. `buffer`: it waits for the packer. */
-    to: 'warehouse' | 'safe' | 'buffer' | 'pack';
+    /** `machine`: it waits in a machine for others. */
+    to: 'warehouse' | 'safe' | 'machine';
+    /** What the machines did with it, from left to right. */
+    steps: readonly Step[];
+    /** What has come to the warehouse because of this box: itself, a product or a pack. */
+    stored: Goods | null;
 }
 
 export interface Settled {
@@ -44,7 +49,11 @@ export const firstNeededSlot = (state: FactoryState, now: number): number =>
 const settleStart = (state: FactoryState, now: number) => Math.max(state.settledAt, now - HISTORY_DAYS * DAY_MS);
 
 /** True when no line can take an ordinary box any more. Only a sale or a change by the player can start them again. */
-export const areLinesStopped = (state: FactoryState): boolean => state.lines.every((line) => isLineStopped(state, line));
+export const areLinesStopped = (state: FactoryState): boolean => {
+    // While there is room, only a combiner that leaves the surplus can say no. This is asked after every box.
+    const canRefuse = freeSlots(state) <= 0 || state.machines.some((one) => one.kind === 'combiner' && one.leavesSurplus);
+    return canRefuse && state.lines.every((line) => isLineStopped(state, line));
+};
 
 /**
  * Calculates the factory up to `now` from what was on the belt. Pure: the server and the browser get the same answer,
@@ -62,10 +71,10 @@ export const settle = (start: FactoryState, boxes: SettleBoxes, matches: Keyword
 
     const pass = (position: number, slotAt: number, box: SettleBox, at: number) => {
         if (taken.has(slotAt)) return;
-        const to = offer(state, position, box, matches, at);
-        if (!to) return;
+        const result = offer(state, position, box, matches, at);
+        if (!result) return;
         taken.add(slotAt);
-        catches.push({ ...box, slotAt, at, line: position, to });
+        catches.push({ ...box, slotAt, at, line: position, ...result });
         isStopped = areLinesStopped(state);
     };
 
@@ -99,7 +108,7 @@ const offer = (
     { type, eventId }: SettleBox,
     matches: KeywordMatches,
     at: number,
-): Catch['to'] | null => {
+): Pick<Catch, 'to' | 'steps' | 'stored'> | null => {
     const line = state.lines.find((one) => one.position === position)!;
     const isRareBox = isRare(type);
     // The cheapest question first: a long absence asks it a million times.
@@ -109,34 +118,21 @@ const offer = (
     if (isRareBox) {
         if (hasSafePlace(state)) {
             state.safe = [...state.safe, { eventId, type, caughtAt: at }];
-            return 'safe';
+            return { to: 'safe', steps: [], stored: { type, scanned: false, packed: false } };
         }
         if (freeSlots(state) <= 0) return null;
-        state.stacks = changeStack(state.stacks, { type, packed: false, count: 1 });
-        return 'warehouse';
+        const stored = { type, scanned: false, packed: false };
+        state.stacks = changeStack(state.stacks, { ...stored, count: 1 });
+        return { to: 'warehouse', steps: [], stored };
     }
 
-    if (!hasRoom(state, line, type)) return null;
+    const trip = travel(state, position, type, at);
+    if (!trip) return null;
+    const { machines, lines } = trip.apply();
     // Counting from one slot back keeps the average rate exact on the 2-second grid.
     const armReadyAt = Math.max(line.armReadyAt, at - SLOT_MS) + armCooldownMs(line.armLevel);
-
-    if (!hasPacker(state, position)) {
-        state.stacks = changeStack(state.stacks, { type, packed: false, count: 1 });
-        changeLine(state, { ...line, armReadyAt });
-        return 'warehouse';
-    }
-    const waiting = (line.packBuffer[type] ?? 0) + 1;
-    const others = { ...line.packBuffer };
-    delete others[type];
-    if (waiting < PACKER.boxes) {
-        changeLine(state, { ...line, armReadyAt, packBuffer: { ...others, [type]: waiting } });
-        return 'buffer';
-    }
-    state.stacks = changeStack(state.stacks, { type, packed: true, count: 1 });
-    changeLine(state, { ...line, armReadyAt, packBuffer: others });
-    return 'pack';
-};
-
-const changeLine = (state: FactoryState, line: FactoryLine) => {
-    state.lines = state.lines.map((one) => (one.position === line.position ? line : one));
+    state.machines = machines;
+    state.lines = lines.map((one) => (one.position === position ? { ...one, armReadyAt } : one));
+    if (trip.stored) state.stacks = changeStack(state.stacks, { ...trip.stored, count: 1 });
+    return { to: trip.stored ? 'warehouse' : 'machine', steps: trip.steps, stored: trip.stored };
 };

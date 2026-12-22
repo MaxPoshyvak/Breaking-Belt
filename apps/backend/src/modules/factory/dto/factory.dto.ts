@@ -1,9 +1,10 @@
 import {
-    buyMachineRequestSchema,
     factoryViewSchema,
     linePositionParamSchema,
+    machinePlaceParamSchema,
     moveMachineRequestSchema,
     saleRequestSchema,
+    setCombinerRequestSchema,
     setFilterRequestSchema,
 } from '@my-app/types';
 import { createZodDto } from 'nestjs-zod';
@@ -11,6 +12,7 @@ import { createZodDto } from 'nestjs-zod';
 export class FactoryViewDto extends createZodDto(factoryViewSchema) {}
 export class LinePositionParamDto extends createZodDto(linePositionParamSchema) {}
 export class SetFilterRequestDto extends createZodDto(setFilterRequestSchema) {}
-export class BuyMachineRequestDto extends createZodDto(buyMachineRequestSchema) {}
+export class MachinePlaceParamDto extends createZodDto(machinePlaceParamSchema) {}
 export class MoveMachineRequestDto extends createZodDto(moveMachineRequestSchema) {}
+export class SetCombinerRequestDto extends createZodDto(setCombinerRequestSchema) {}
 export class SaleRequestDto extends createZodDto(saleRequestSchema) {}

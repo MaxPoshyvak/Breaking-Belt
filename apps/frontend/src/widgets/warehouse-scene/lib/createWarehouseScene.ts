@@ -1,10 +1,10 @@
-import type { EventType } from '@my-app/types';
-import { EVENT_TYPES } from '@my-app/types';
+import type { Goods } from '@my-app/engine';
+import type { GoodsType } from '@my-app/types';
 import { Container, Sprite, Texture, TilingSprite } from 'pixi.js';
-import { BOX_ART, drawLineBeltTile, LINE_ARROW_GAP, LINE_BELT_HEIGHT, LINE_SPEED, PACK_ART } from '@/entities/belt-event';
+import { drawLineBeltTile, goodsKey, GoodsTextures, LINE_ARROW_GAP, LINE_BELT_HEIGHT, LINE_SPEED } from '@/entities/belt-event';
 import { createPixiApp, resizePixiApp } from '@/shared/lib/pixi/createPixiApp';
 import { Highlight } from '@/shared/lib/pixi/highlight';
-import { drawRows, drawSign } from '@/shared/lib/pixi/pixel-art';
+import { drawSign } from '@/shared/lib/pixi/pixel-art';
 import { createParticleTextures, Particles } from '@/shared/lib/pixi/particles';
 import { SpritePool } from '@/shared/lib/pixi/sprite-pool';
 import { TextureCache, toTexture } from '@/shared/lib/pixi/texture';
@@ -13,8 +13,8 @@ import { playSound, type SoundName } from '@/shared/lib/sound';
 import { findFlights, flightAt, type Flight, type Placed } from './flights';
 import { drawBay, drawEyes, drawMarket, drawMouse, drawPipeLight, drawSafe, drawSorter, drawWorkbench, drawYard, EYES } from './furniture';
 import {
-    BAY,
     bayAt,
+    bayBoxes,
     boxInBay,
     boxOnCounter,
     INTAKE,
@@ -32,10 +32,8 @@ import {
 import { TruckView } from './truck-view';
 
 /** One box that can be pressed or dragged. `eventId` is set for a box from the safe. */
-export interface BoxRef {
+export interface BoxRef extends Goods {
     from: 'shelf' | 'truck' | 'market';
-    type: EventType;
-    packed: boolean;
     eventId?: number;
 }
 
@@ -44,7 +42,7 @@ export interface BoxRef {
  * another picture of the warehouse can be put in its place without touching the rest of the game.
  */
 export interface WarehouseModel {
-    /** A bay without a type has empty texts. */
+    /** A bay without a type has empty texts. More than 6 bays are lower, see `layout.ts`. */
     shelves: { label: string; count: string; boxes: BoxRef[] }[];
     safe: { label: string; isFull: boolean };
     upgradesLabel: string;
@@ -72,9 +70,7 @@ export interface WarehouseScene {
 }
 
 /** A box that comes from the factory. `at` is the belt time when its arm took it. */
-export interface Arrival {
-    type: EventType;
-    packed: boolean;
+export interface Arrival extends Goods {
     at: number;
 }
 
@@ -92,7 +88,6 @@ interface Options {
 
 /** A box needs this long to leave the factory on its line. */
 const LINE_RIDE_MS = 30_000;
-export const BAY_BOXES = BAY.perRow * BAY.rows;
 export const TRUCK_BOXES = TRAILER.perRow * TRAILER.rows;
 export const MARKET_BOXES = MARKET.places;
 const PIPE_LIGHT_MS = 900;
@@ -116,10 +111,7 @@ export const createWarehouseScene = async (options: Options): Promise<WarehouseS
     const { host, labelFont, calm } = options;
     let { viewport, model } = options;
     const app = await createPixiApp(host, viewport);
-    const boxTextures = Object.fromEntries(
-        EVENT_TYPES.map((type) => [type, toTexture(drawRows(BOX_ART[type].rows, BOX_ART[type].palette))]),
-    ) as Record<EventType, Texture>;
-    const pack = toTexture(drawRows(PACK_ART.rows, PACK_ART.palette));
+    const goodsTextures = new GoodsTextures();
     const sorterTextures = [false, true].map((isBusy) => toTexture(drawSorter(isBusy)));
     const pipeLight = toTexture(drawPipeLight());
     const eyesTexture = toTexture(drawEyes());
@@ -133,12 +125,7 @@ export const createWarehouseScene = async (options: Options): Promise<WarehouseS
     intake.y = INTAKE.y + 4;
     const safeTextures = [false, true].map((isFull) => toTexture(drawSafe(isFull)));
     const benchTexture = toTexture(drawWorkbench());
-    const bays = Array.from(EVENT_TYPES, (_, index) => {
-        const sprite = new Sprite();
-        const { x, y } = bayAt(index);
-        sprite.position.set(x, y);
-        return sprite;
-    });
+    const rack = new Container();
     const safe = new Sprite(safeTextures[0]);
     safe.position.set(SAFE.x, SAFE.y);
     const safeSign = new Sprite();
@@ -187,7 +174,7 @@ export const createWarehouseScene = async (options: Options): Promise<WarehouseS
     truckSign.position.set(TRUCK_SIGN.x, TRUCK_SIGN.y);
     const boxes = new Container();
     const pool = new SpritePool(boxes);
-    app.stage.addChild(yard, mouse, intake, ...bays, safe, safeSign, bench, benchSign, market, eyes, truck.back, truckSign, boxes, truck.front, sorter, lights, smokeLayer);
+    app.stage.addChild(yard, mouse, intake, rack, safe, safeSign, bench, benchSign, market, eyes, truck.back, truckSign, boxes, truck.front, sorter, lights, smokeLayer);
     const highlight = new Highlight(app.stage);
     const dragged = new Sprite();
     const draggedCount = new Sprite();
@@ -203,21 +190,21 @@ export const createWarehouseScene = async (options: Options): Promise<WarehouseS
     /** Where the player let a box go. It flies from there and not from its shelf. */
     let droppedAt: { x: number; y: number; at: number } | null = null;
     /** Boxes in the pipe: when each one started and what it is. */
-    let inPipe: { type: EventType; start: number }[] = [];
+    let inPipe: { type: GoodsType; start: number }[] = [];
     let arrivedUntil: number | null = null;
-    const falls = new Map<EventType, number>();
+    const falls = new Map<GoodsType, number>();
 
-    const textureOf = (box: BoxRef) => (box.packed ? pack : boxTextures[box.type]);
+    const textureOf = ({ type, scanned, packed }: Goods) => goodsTextures.get({ type, scanned, packed });
 
-    const kindOf = ({ type, packed, eventId }: BoxRef) => (eventId === undefined ? `${type}-${packed}` : `event-${eventId}`);
+    const kindOf = (box: BoxRef) => (box.eventId === undefined ? goodsKey(box) : `event-${box.eventId}`);
 
     /** Every box that is seen in the shelves, in the truck and on the counter, with the middle of its place. */
     const placesOf = ({ shelves, truck: load, market: counter }: WarehouseModel): (Placed & { box: BoxRef })[] => [
         ...shelves.flatMap((shelf, bay) =>
             shelf.boxes.map((box, at) => {
-                const place = bayAt(bay);
-                const { x, y } = boxInBay(at);
-                return { box, zone: 'shelf', kind: kindOf(box), index: bay * BAY_BOXES + at, x: place.x + x, y: place.y + y };
+                const place = bayAt(bay, shelves.length);
+                const { x, y } = boxInBay(at, shelves.length);
+                return { box, zone: 'shelf', kind: kindOf(box), index: bay * bayBoxes(shelves.length) + at, x: place.x + x, y: place.y + y };
             }),
         ),
         ...counter.boxes.map((box, index) => {
@@ -255,9 +242,14 @@ export const createWarehouseScene = async (options: Options): Promise<WarehouseS
         if (next.truck.isHere) sent = [];
         model = next;
         truck.setHere(next.truck.isHere);
+        const bays = next.shelves.length;
+        while (rack.children.length > bays) rack.children.at(-1)!.destroy();
+        while (rack.children.length < bays) rack.addChild(new Sprite());
         next.shelves.forEach(({ label, count }, index) => {
-            const sprite = bays[index];
-            if (sprite) sprite.texture = texts.get(`bay ${label} ${count}`, () => drawBay(label, count, labelFont));
+            const sprite = rack.children[index] as Sprite;
+            const { x, y } = bayAt(index, bays);
+            sprite.position.set(x, y);
+            sprite.texture = texts.get(`bay ${bays} ${label} ${count}`, () => drawBay(label, count, labelFont, bays));
         });
         const signUnder = (sprite: Sprite, label: string, thing: typeof SAFE) => {
             sprite.texture = texts.get(`sign ${label}`, () => drawSign(label, labelFont));
@@ -306,15 +298,15 @@ export const createWarehouseScene = async (options: Options): Promise<WarehouseS
         intake.tilePosition.x = way(0) % LINE_ARROW_GAP;
         /** Boxes that were taken before this moment have come to the end of the belt. */
         const inside = now - LINE_RIDE_MS - ((SORTER.x + 8) / LINE_SPEED) * 1000;
-        for (const { type, packed, at } of options.arrivals()) {
+        for (const { at, ...goods } of options.arrivals()) {
             // The first frame after a pause: these boxes came while nobody was looking.
             if (at <= inside && arrivedUntil !== null && at > arrivedUntil && inside - arrivedUntil < 1_000) {
-                inPipe.push({ type, start: clock });
+                inPipe.push({ type: goods.type, start: clock });
                 sound('pull', SORTER.x);
             }
             const x = way(at + LINE_RIDE_MS);
             if (x < -10 || at <= inside) continue;
-            const texture = packed ? pack : boxTextures[type];
+            const texture = goodsTextures.get(goods);
             pool.next(texture).position.set(x - Math.floor(texture.width / 2), INTAKE.y + 11 - Math.floor(texture.height / 2));
         }
         arrivedUntil = inside;
@@ -339,6 +331,7 @@ export const createWarehouseScene = async (options: Options): Promise<WarehouseS
     };
 
     const drawBoxes = (clock: number) => {
+        const places = bayBoxes(model.shelves.length);
         const flying: (() => void)[] = [];
         for (const { box, zone, index, x, y } of placesOf(model)) {
             // Boxes ride with the truck, see below.
@@ -354,8 +347,8 @@ export const createWarehouseScene = async (options: Options): Promise<WarehouseS
                 flights.splice(flights.indexOf(flight), 1);
                 sound('load', x);
             }
-            const shelf = zone === 'shelf' ? model.shelves[Math.floor(index / BAY_BOXES)]! : null;
-            const fallen = shelf && shelf.boxes.length - 1 === index % BAY_BOXES ? clock - (falls.get(box.type) ?? -Infinity) : Infinity;
+            const shelf = zone === 'shelf' ? model.shelves[Math.floor(index / places)]! : null;
+            const fallen = shelf && shelf.boxes.length - 1 === index % places ? clock - (falls.get(box.type) ?? -Infinity) : Infinity;
             draw(box, x, y - (fallen < FALL.long && !calm ? Math.round((1 - (fallen / FALL.long) ** 2) * FALL.height) : 0));
         }
         for (const show of flying) show();
@@ -477,13 +470,14 @@ export const createWarehouseScene = async (options: Options): Promise<WarehouseS
         },
         destroy: () => {
             texts.clear();
+            goodsTextures.clear();
             highlight.clear();
             truck.destroy();
             const textures = [
-                ...[boxTextures, ...Object.values(particleTextures)].flatMap((group) => Object.values<Texture>(group)),
+                ...Object.values(particleTextures).flatMap((group) => Object.values<Texture>(group)),
                 ...[safeTextures, sorterTextures, mouseFrames].flat(),
             ];
-            for (const texture of [...textures, benchTexture, pack, pipeLight, eyesTexture, beltTile, yard.texture]) texture.destroy(true);
+            for (const texture of [...textures, benchTexture, pipeLight, eyesTexture, beltTile, yard.texture]) texture.destroy(true);
             app.destroy({ removeView: true }, { children: true });
         },
     };

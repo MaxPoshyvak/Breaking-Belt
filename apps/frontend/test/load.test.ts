@@ -3,7 +3,7 @@ import { createStarterFactory } from '@my-app/engine';
 import type { FactoryState } from '@my-app/types';
 import { countIn, EMPTY_LOAD, keepInStock, loadSlots, setCount, setSafeItem, takeOut } from '../src/features/sell-boxes/model/load';
 
-const EDIT = { type: 'edit', packed: false } as const;
+const EDIT = { type: 'edit', scanned: false, packed: false } as const;
 const FACTORY: FactoryState = {
     ...createStarterFactory(0),
     stacks: [{ ...EDIT, count: 30 }],

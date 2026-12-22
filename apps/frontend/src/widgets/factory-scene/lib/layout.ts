@@ -14,7 +14,7 @@ const SPEED = SLOT_GAP / SLOT_MS;
 export const BURN_Y = 91;
 
 /** Lines stand exactly as far apart as a box rides between two arms. */
-const LINE_GAP = LINE_GAP_SLOTS * SLOT_GAP;
+export const LINE_GAP = LINE_GAP_SLOTS * SLOT_GAP;
 const FIRST_LINE_Y = 150;
 /** Center of the belt of a line. */
 export const lineY = (position: number): number => FIRST_LINE_Y + (position - 1) * LINE_GAP;

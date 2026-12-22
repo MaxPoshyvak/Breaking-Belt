@@ -1,9 +1,9 @@
-import type { Catch } from '@my-app/engine';
-import { EVENT_TYPES, type EventType } from '@my-app/types';
+import type { Catch, Goods } from '@my-app/engine';
+import type { GoodsType, MachinePlace } from '@my-app/types';
 import { Container, Sprite, Texture, TilingSprite } from 'pixi.js';
-import { BOX_ART, drawLineBeltTile, PACK_ART, type BeltTimeline, type TimelineBox } from '@/entities/belt-event';
+import { drawLineBeltTile, goodsKey, GoodsTextures, type BeltTimeline, type TimelineBox } from '@/entities/belt-event';
 import { createPixiApp, resizePixiApp } from '@/shared/lib/pixi/createPixiApp';
-import { drawRows, drawSign } from '@/shared/lib/pixi/pixel-art';
+import { drawSign } from '@/shared/lib/pixi/pixel-art';
 import { Highlight } from '@/shared/lib/pixi/highlight';
 import { SpritePool } from '@/shared/lib/pixi/sprite-pool';
 import { createParticleTextures, Particles } from '@/shared/lib/pixi/particles';
@@ -11,11 +11,26 @@ import { TextureCache, toTexture } from '@/shared/lib/pixi/texture';
 import type { Viewport } from '@/shared/lib/pixi/viewport';
 import { playSound } from '@/shared/lib/sound';
 import { drawClaw } from './arm';
+import { Carried, type Move } from './carried';
 import { drawFireLight, drawFlames, FIRE_LIGHT, FLAME } from './furnace';
-import { BELT, BURN_Y, CAT, CHIMNEY, FURNACE, MOUTH, newLineY, SIGN, SLOT_GAP, slotY, worldHeight } from './layout';
+import { BELT, BURN_Y, CAT, CHIMNEY, FURNACE, LINE_GAP, MOUTH, newLineY, SIGN, SLOT_GAP, slotY, worldHeight } from './layout';
 import { ArmTextureCache, LineView, type LineEvents, type LineModel } from './line-view';
-import { drawEmptySlot, drawHopper, drawNotifier, drawPacker, drawPress, drawWaves, LAMP } from './machines';
+import {
+    drawBeam,
+    drawCombiner,
+    drawEmptySlot,
+    drawGears,
+    drawHopper,
+    drawNotifier,
+    drawPacker,
+    drawPress,
+    drawScanner,
+    drawTargetSlot,
+    drawWaves,
+    LAMP,
+} from './machines';
 import { Meadow } from './meadow';
+import { Riders, type WorkEvents } from './riders';
 import { drawButterfly, drawCat, drawCloudShade } from './scenery';
 import { drawBackground, drawBeltTile, drawRareGlow, takenAreas } from './textures';
 
@@ -24,7 +39,8 @@ export interface SceneModel {
     lines: LineModel[];
     /** The sign under the last line, or null when there are no more lines to buy. */
     newLineLabel: string | null;
-    typeLabels: Record<EventType, string>;
+    /** Names of goods, by `goodsKey`. */
+    goodsLabels: Record<string, string>;
 }
 
 /** What the arms took and will take. The scene reads it in every frame. */
@@ -63,6 +79,10 @@ export interface FactoryScene {
     setModel: (model: SceneModel) => void;
     /** Shows which thing is under the mouse or in focus. */
     setActive: (target: SceneTarget | null) => void;
+    /** Takes a machine from its place, or puts it back with null. It follows the mouse until then. */
+    setMove: (move: Move | null) => void;
+    /** The place where the carried machine would stand now. */
+    setMoveOver: (place: MachinePlace | null) => void;
     /** Scrolled distance in art pixels. */
     setScroll: (top: number) => void;
     /** Mouse position in the window, in CSS pixels. Null when the mouse has left. */
@@ -100,7 +120,7 @@ const BUTTERFLIES = [
 /** A box that was drawn in the last frame, for the mouse and the keyboard. */
 interface Drawn {
     eventId: number;
-    type: EventType;
+    goods: Goods;
     x: number;
     y: number;
     texture: Texture;
@@ -113,15 +133,13 @@ export const createFactoryScene = async (options: Options): Promise<FactoryScene
     let { viewport, model } = options;
     const app = await createPixiApp(host, viewport);
 
-    const boxTextures = Object.fromEntries(
-        EVENT_TYPES.map((type) => [type, toTexture(drawRows(BOX_ART[type].rows, BOX_ART[type].palette))]),
-    ) as Record<EventType, Texture>;
-    const pack = toTexture(drawRows(PACK_ART.rows, PACK_ART.palette));
+    const goodsTextures = new GoodsTextures();
     const flames = drawFlames(FLAME_FRAMES, 0.72).map(toTexture);
     const highFlames = drawFlames(FLAME_FRAMES, 1).map(toTexture);
     const fireLights = [0, 3].map((grow) => toTexture(drawFireLight(grow)));
     const particleTextures = createParticleTextures();
     const glow = toTexture(drawRareGlow());
+    const targetSlot = toTexture(drawTargetSlot());
     const beltTile = toTexture(drawBeltTile());
     const lineTextures = {
         belt: toTexture(drawLineBeltTile()),
@@ -138,6 +156,16 @@ export const createFactoryScene = async (options: Options): Promise<FactoryScene
         notifierWrites: toTexture(drawNotifier(LAMP.working, true)),
         notifierOff: toTexture(drawNotifier(LAMP.stopped)),
         waves: drawWaves().map(toTexture),
+        scanner: toTexture(drawScanner(true)),
+        scannerRests: toTexture(drawScanner(false)),
+        beam: toTexture(drawBeam()),
+        combiner: {
+            working: toTexture(drawCombiner(LAMP.working)),
+            busy: toTexture(drawCombiner('#a8f0a0')),
+            waiting: toTexture(drawCombiner(LAMP.busy)),
+            stopped: toTexture(drawCombiner(LAMP.stopped)),
+        },
+        gears: drawGears().map(toTexture),
     };
     const arms = new ArmTextureCache();
     const texts = new TextureCache();
@@ -182,6 +210,8 @@ export const createFactoryScene = async (options: Options): Promise<FactoryScene
     let scroll = 0;
     let pointer: Point | null = null;
     let active: SceneTarget | null = null;
+    let carried: Carried | null = null;
+    let moveOver: MachinePlace | null = null;
     let pickedSlot: number | null = null;
     let burntUntil = 0;
     let drawn: Drawn[] = [];
@@ -207,6 +237,8 @@ export const createFactoryScene = async (options: Options): Promise<FactoryScene
             });
         }
     };
+    const plain = (type: GoodsType): Goods => ({ type, scanned: false, packed: false });
+    const iconOf = (type: GoodsType) => goodsTextures.get(plain(type));
     const lineEvents: LineEvents = {
         onGrab: ({ type }, x, y) => {
             sound(type === 'ai_release' ? 'rare' : 'grab', x, y);
@@ -216,21 +248,33 @@ export const createFactoryScene = async (options: Options): Promise<FactoryScene
             sound('drop', x, y);
             burst(x, y + 8, 4, particleTextures.dust, 0xb8a58a, 14);
         },
-        onPacker: (_, x, y) => sound('pull', x, y),
+        onNotify: (x, y) => sound('notify', x, y),
+    };
+    /** Steam goes out of the top of a machine. */
+    const steam = (x: number, y: number) => {
+        if (calm) return;
+        for (let i = 0; i < 4; i++) {
+            air.emit({
+                frames: particleTextures.smoke, alpha: 0.75, delay: i * 0.09,
+                x: x + i * 5, y, dx: 4 + i * 2, dy: -13, life: 0.9,
+            });
+        }
+    };
+    const workEvents: WorkEvents = {
+        onPull: (x, y) => sound('pull', x, y),
         onPress: (x, y) => {
             sound('press', x, y);
             burst(x, y + 6, 8, particleTextures.dust, 0xd9cdb8, 34);
-            if (calm) return;
-            // Steam goes out of the hopper.
-            for (let i = 0; i < 4; i++) {
-                air.emit({
-                    frames: particleTextures.smoke, alpha: 0.75, delay: i * 0.09,
-                    x: x - 8 + i * 5, y: y - 42, dx: 4 + i * 2, dy: -13, life: 0.9,
-                });
-            }
+            steam(x - 8, y - 42);
         },
-        onNotify: (x, y) => sound('notify', x, y),
+        onScan: (x, y) => sound('scan', x, y),
+        onCombine: (x, y) => {
+            sound('combine', x, y);
+            burst(x, y + 4, 8, particleTextures.twinkle, 0xffffff, 34);
+            steam(x - 20, y - LINE_GAP - 60);
+        },
     };
+    const riders = new Riders(workEvents, calm);
 
     /** Lays the ground again when the window or the number of lines has changed. */
     const layout = () => {
@@ -253,7 +297,7 @@ export const createFactoryScene = async (options: Options): Promise<FactoryScene
         model.lines.forEach((line, index) => {
             const view = lines[index];
             if (view) return view.setModel(line);
-            const created = new LineView(line, lineTextures, arms, texts, labelFont, lineEvents, calm);
+            const created = new LineView(line, lineTextures, arms, texts, labelFont, iconOf, lineEvents, calm);
             created.resize(viewport.width);
             lines = [...lines, created];
             lineBacks.addChild(created.back);
@@ -340,10 +384,11 @@ export const createFactoryScene = async (options: Options): Promise<FactoryScene
         });
     };
 
-    const drawBox = (type: EventType, texture: Texture, x: number, y: number) => {
+    const drawGoods = (goods: Goods, eventId: number, x: number, y: number, box: TimelineBox | null = null) => {
+        const texture = goodsTextures.get(goods);
         const left = x - Math.floor(texture.width / 2);
         const top = y - Math.floor(texture.height / 2);
-        if (type === 'ai_release') {
+        if (goods.type === 'ai_release') {
             const light = pool.next(glow);
             light.position.set(x - 14, y - 14);
             light.tint = 0xffffff;
@@ -358,6 +403,7 @@ export const createFactoryScene = async (options: Options): Promise<FactoryScene
         sprite.position.set(left, top);
         sprite.tint = 0xffffff;
         sprite.alpha = 1;
+        drawn.push({ eventId, goods, x, y, texture, box });
     };
 
     const drawBeltBoxes = (now: number) => {
@@ -367,28 +413,26 @@ export const createFactoryScene = async (options: Options): Promise<FactoryScene
             const y = slotY(box.slotAt, now);
             if (y <= BURN_Y) burn(box, y);
             if (y <= BURN_Y || y > belt.height + BELT.top + 12) continue;
-            const texture = boxTextures[box.type];
-            drawBox(box.type, texture, BELT.center, y);
-            drawn.push({ eventId: box.eventId, type: box.type, x: BELT.center, y, texture, box });
+            drawGoods(plain(box.type), box.eventId, BELT.center, y, box);
         }
     };
 
+    let linesDrawnAt: number | null = null;
     const drawLines = (now: number) => {
         const catches = [...source.catches.values()].filter(({ at }) => at <= now).sort((a, b) => a.at - b.at);
-        lines.forEach((line, index) => {
-            const position = index + 1;
+        const seconds = linesDrawnAt === null ? 0 : Math.max(0, now - linesDrawnAt) / 1000;
+        linesDrawnAt = now;
+        // The boxes go first: they tell the machines what to show.
+        riders.draw(catches, lines, now, seconds, viewport.width, drawGoods);
+        for (const line of lines) {
+            const { position } = line;
             line.draw(
-                catches.filter((one) => one.line === position),
+                catches.findLast((one) => one.line === position) ?? null,
                 source.upcoming.find((one) => one.line === position && one.at > now) ?? null,
                 now,
-                viewport.width,
-                ({ eventId, type }, x, y, isPack) => {
-                    const texture = isPack ? pack : boxTextures[type];
-                    drawBox(type, texture, x, y);
-                    drawn.push({ eventId, type, x, y, texture, box: null });
-                },
+                ({ eventId, type }, x, y) => drawGoods(plain(type), eventId, x, y),
             );
-        });
+        }
     };
 
     const showActive = (target: SceneTarget) => {
@@ -402,6 +446,12 @@ export const createFactoryScene = async (options: Options): Promise<FactoryScene
     /** The outline of the thing under the mouse or the keyboard mark, and the name of a box. */
     const drawMark = () => {
         highlight.hide();
+        if (carried) {
+            sign.visible = false;
+            const hand = pointer && { x: pointer.x / viewport.unit, y: pointer.y / viewport.unit + scroll };
+            carried.draw(moveOver, hand, calm ? 0 : Date.now(), highlight);
+            return;
+        }
         const marked = pointer ? boxUnder(pointer) : drawn.find(({ box }) => box && box.slotAt === pickedSlot);
         sign.visible = Boolean(marked);
         if (!marked) {
@@ -411,7 +461,7 @@ export const createFactoryScene = async (options: Options): Promise<FactoryScene
         const { texture, x, y } = marked;
         const left = x - Math.floor(texture.width / 2);
         highlight.show(`box ${texture.uid}`, [{ texture, x: left, y: y - Math.floor(texture.height / 2) }]);
-        const label = model.typeLabels[marked.type];
+        const label = model.goodsLabels[goodsKey(marked.goods)] ?? '';
         sign.texture = texts.get(`type ${label}`, () => drawSign(label, labelFont));
         sign.position.set(x + 14, Math.min(y - 7, scroll + viewport.height - 16));
     };
@@ -469,6 +519,22 @@ export const createFactoryScene = async (options: Options): Promise<FactoryScene
             for (const line of lines) line.setActiveSlot(null);
             if (target?.kind === 'slot') lines[target.position - 1]?.setActiveSlot(target.slot);
         },
+        setMove: (move) => {
+            carried?.destroy();
+            carried = null;
+            moveOver = null;
+            pointer = null;
+            for (const line of lines) line.setLiftedSlot(null);
+            const line = move && lines[move.from.line - 1];
+            const machine = line?.machine(move!.from.slot);
+            if (!move || !line || !machine) return;
+            carried = new Carried(app, machine.group, move, targetSlot);
+            line.setLiftedSlot(move.from.slot);
+            world.addChildAt(carried.container, world.getChildIndex(sparkLayer));
+        },
+        setMoveOver: (place) => {
+            moveOver = place;
+        },
         setScroll: (top) => {
             scroll = Math.round(top);
             world.y = -scroll;
@@ -495,16 +561,18 @@ export const createFactoryScene = async (options: Options): Promise<FactoryScene
             else app.ticker.start();
         },
         destroy: () => {
+            carried?.destroy();
             texts.clear();
             highlight.clear();
             arms.clear();
             meadow.clear();
-            const { waves, ...single } = lineTextures;
+            const { waves, combiner, gears, ...single } = lineTextures;
+            goodsTextures.clear();
             const textures = [
-                ...[boxTextures, single, ...Object.values(particleTextures)].flatMap((group) => Object.values<Texture>(group)),
-                ...[waves, flames, highFlames, fireLights, catFrames, butterflyFrames].flat(),
+                ...[combiner, single, ...Object.values(particleTextures)].flatMap((group) => Object.values<Texture>(group)),
+                ...[waves, gears, flames, highFlames, fireLights, catFrames, butterflyFrames].flat(),
             ];
-            for (const texture of [...textures, catTwitch, cloudShade, pack, glow, beltTile, background.texture]) texture.destroy(true);
+            for (const texture of [...textures, catTwitch, cloudShade, glow, targetSlot, beltTile, background.texture]) texture.destroy(true);
             app.destroy({ removeView: true }, { children: true });
         },
     };

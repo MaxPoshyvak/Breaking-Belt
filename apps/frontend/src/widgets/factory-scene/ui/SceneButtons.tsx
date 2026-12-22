@@ -2,9 +2,10 @@
 
 import type { MachinePlace } from '@my-app/types';
 import { useTranslations } from 'next-intl';
-import type { CSSProperties, FocusEvent } from 'react';
+import type { FocusEvent } from 'react';
 import type { SceneModel, SceneTarget } from '../lib/createFactoryScene';
-import { ARM_BASE, lineY, MACHINE, machineX, newLineY, SIGN } from '../lib/layout';
+import { ARM_BASE, LINE_GAP, lineY, MACHINE, machineX, newLineY, SIGN } from '../lib/layout';
+import { sceneArea } from './scene-area';
 
 interface Props {
     model: SceneModel;
@@ -15,19 +16,12 @@ interface Props {
     onActive: (target: SceneTarget | null) => void;
 }
 
-/** A place in the scene, in art pixels. */
-const at = (left: number, top: number, width: number, height: number): CSSProperties => ({
-    left: `calc(var(--u) * ${left})`,
-    top: `calc(var(--u) * ${top})`,
-    width: `calc(var(--u) * ${width})`,
-    height: `calc(var(--u) * ${height})`,
-});
-
 const STYLE = 'absolute cursor-pointer outline-none';
 
 /** Real buttons over the parts of the picture that can be pressed, so the keyboard reaches them too. */
 export const SceneButtons = ({ model, onOpenLine, onOpenPlace, onOpenNewLine, onActive }: Props) => {
     const t = useTranslations('scene');
+    const tProduct = useTranslations('product');
     const highlight = (target: SceneTarget) => ({
         onPointerEnter: () => onActive(target),
         onPointerLeave: () => onActive(null),
@@ -45,20 +39,27 @@ export const SceneButtons = ({ model, onOpenLine, onOpenPlace, onOpenNewLine, on
                             aria-label={t('line', { position, filter: label })}
                             aria-haspopup="dialog"
                             className={STYLE}
-                            style={at(ARM_BASE.left, y + ARM_BASE.top, 105, SIGN.top - ARM_BASE.top + 16)}
+                            style={sceneArea(ARM_BASE.left, y + ARM_BASE.top, 105, SIGN.top - ARM_BASE.top + 16)}
                             {...highlight({ kind: 'line', position })}
                             onClick={() => onOpenLine(position)}
                         />
                         {slots.map((machine, index) => {
                             const slot = index + 1;
+                            const isCombiner = machine?.kind === 'combiner';
+                            // One tall button for both lines.
+                            if (isCombiner && machine.isLower) return null;
                             return (
                                 <button
                                     key={slot}
                                     type="button"
-                                    aria-label={t(machine ? `${machine.kind}Slot` : 'emptySlot', { position, slot })}
+                                    aria-label={
+                                        isCombiner
+                                            ? t('combinerSlot', { position, lower: position + 1, slot, product: tProduct(machine.product) })
+                                            : t(machine ? `${machine.kind}Slot` : 'emptySlot', { position, slot })
+                                    }
                                     aria-haspopup="dialog"
                                     className={STYLE}
-                                    style={at(machineX(slot), y + MACHINE.top, MACHINE.width, MACHINE.height)}
+                                    style={sceneArea(machineX(slot), y + MACHINE.top, MACHINE.width, MACHINE.height + (isCombiner ? LINE_GAP : 0))}
                                     {...highlight({ kind: 'slot', position, slot })}
                                     onClick={() => onOpenPlace({ line: position, slot })}
                                 />
@@ -73,7 +74,7 @@ export const SceneButtons = ({ model, onOpenLine, onOpenPlace, onOpenNewLine, on
                     aria-label={model.newLineLabel}
                     aria-haspopup="dialog"
                     className={STYLE}
-                    style={at(SIGN.left, newLineY(model.lines.length), 110, 15)}
+                    style={sceneArea(SIGN.left, newLineY(model.lines.length), 110, 15)}
                     {...highlight({ kind: 'newLine' })}
                     onClick={onOpenNewLine}
                 />

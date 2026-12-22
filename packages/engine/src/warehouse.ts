@@ -1,6 +1,7 @@
-import { EVENT_TYPES, type EventType, type FactoryLine, type FactoryState, type MachineKind, type Stack } from '@my-app/types';
-import { PACKER, SAFE_PLACES, TRUCK, WAREHOUSE } from './balance';
+import { GOODS_TYPES, type FactoryLine, type FactoryState, type FilterType, type Stack } from '@my-app/types';
+import { SAFE_PLACES, TRUCK, WAREHOUSE } from './balance';
 import { typesOf } from './filter';
+import { travel } from './travel';
 
 export const warehouseSlots = (state: FactoryState): number => WAREHOUSE.slots[state.warehouseLevel - 1] ?? 0;
 export const truckSlots = (state: FactoryState): number => TRUCK.slots[state.truckLevel - 1] ?? 0;
@@ -11,26 +12,43 @@ export const freeSlots = (state: FactoryState): number => warehouseSlots(state) 
 export const hasSafePlace = (state: FactoryState): boolean => state.safe.length < SAFE_PLACES;
 
 export const isSameStack = (a: Omit<Stack, 'count'>, b: Omit<Stack, 'count'>): boolean =>
-    a.type === b.type && a.packed === b.packed;
+    a.type === b.type && a.scanned === b.scanned && a.packed === b.packed;
 
-const byKind = (a: Stack, b: Stack) =>
-    EVENT_TYPES.indexOf(a.type) - EVENT_TYPES.indexOf(b.type) || Number(a.packed) - Number(b.packed);
+/** The one order of stacks, everywhere. */
+export const byKind = (a: Stack, b: Stack): number =>
+    GOODS_TYPES.indexOf(a.type) - GOODS_TYPES.indexOf(b.type) ||
+    Number(a.scanned) - Number(b.scanned) ||
+    Number(a.packed) - Number(b.packed);
 
 /** Adds boxes, or takes them away when `count` is below zero. The order of stacks is always the same. */
-export const changeStack = (stacks: readonly Stack[], { type, packed, count }: Stack): Stack[] => {
-    const old = stacks.find((stack) => isSameStack(stack, { type, packed }))?.count ?? 0;
-    const rest = stacks.filter((stack) => !isSameStack(stack, { type, packed }));
-    return (old + count > 0 ? [...rest, { type, packed, count: old + count }] : rest).sort(byKind);
+export const changeStack = (stacks: readonly Stack[], { type, scanned, packed, count }: Stack): Stack[] => {
+    const kind = { type, scanned, packed };
+    const old = stacks.find((stack) => isSameStack(stack, kind))?.count ?? 0;
+    const rest = stacks.filter((stack) => !isSameStack(stack, kind));
+    return (old + count > 0 ? [...rest, { ...kind, count: old + count }] : rest).sort(byKind);
 };
 
-export const hasMachine = (state: Pick<FactoryState, 'machines'>, kind: MachineKind, position: number): boolean =>
-    state.machines.some((machine) => machine.kind === kind && machine.line === position);
-export const hasPacker = (state: FactoryState, position: number): boolean => hasMachine(state, 'packer', position);
+/** No box can meet more scanners than this on its way: after the first one that works it is scanned. */
+const MOST_SCANNERS = 3;
 
-/** With a packer, a free slot is needed only for the box that completes a pack. */
-export const hasRoom = (state: FactoryState, line: FactoryLine, type: EventType): boolean =>
-    freeSlots(state) > 0 || (hasPacker(state, line.position) && (line.packBuffer[type] ?? 0) < PACKER.boxes - 1);
+/**
+ * Whether the line has a way for a box of this type, now or a little later. A scanner can be ready or busy when the box
+ * comes, and then the box ends up in a different pile, so every case is tried.
+ */
+const canTake = (state: FactoryState, { position }: FactoryLine, type: FilterType): boolean => {
+    for (let working = 0; working <= MOST_SCANNERS; working++) {
+        let met = 0;
+        if (travel(state, position, type, state.settledAt, () => met++ === working)) return true;
+    }
+    return false;
+};
 
-/** A line stops when there is no room for anything it could take. */
+/** A line stops when there is no way for anything it could take. */
 export const isLineStopped = (state: FactoryState, line: FactoryLine): boolean =>
-    typesOf(line.filter).every((type) => !hasRoom(state, line, type));
+    typesOf(line.filter).every((type) => !canTake(state, line, type));
+
+/** Why a line does not move. `waiting`: its combiner has enough of this part and waits for the other line. */
+export const lineStop = (state: FactoryState, line: FactoryLine): 'full' | 'waiting' | null => {
+    if (!isLineStopped(state, line)) return null;
+    return freeSlots(state) > 0 ? 'waiting' : 'full';
+};

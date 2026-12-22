@@ -4,9 +4,11 @@ import {
     type BuyMachineRequest,
     type FactoryView,
     type LineFilter,
+    type MachinePlace,
     type MoveMachineRequest,
     type Prices,
     type SaleRequest,
+    type SetCombinerRequest,
     type UpgradeRequest,
 } from '@my-app/types';
 import { apiClient } from '@/shared/api/apiClient';
@@ -18,9 +20,11 @@ export type FactoryAction =
     | { kind: 'addLine' }
     | { kind: 'setFilter'; line: number; filter: LineFilter }
     | { kind: 'buyMachine'; machine: BuyMachineRequest }
-    | { kind: 'moveMachine'; move: MoveMachineRequest };
+    | { kind: 'moveMachine'; move: MoveMachineRequest }
+    | { kind: 'removeMachine'; place: MachinePlace }
+    | { kind: 'setCombiner'; combiner: SetCombinerRequest };
 
-const toRequest = (action: FactoryAction): { method: 'POST' | 'PATCH'; path: string; body?: unknown } => {
+const toRequest = (action: FactoryAction): { method: 'POST' | 'PATCH' | 'DELETE'; path: string; body?: unknown } => {
     switch (action.kind) {
         case 'sell':
             return { method: 'POST', path: '/sales', body: action.sale };
@@ -34,6 +38,10 @@ const toRequest = (action: FactoryAction): { method: 'POST' | 'PATCH'; path: str
             return { method: 'POST', path: '/machines', body: action.machine };
         case 'moveMachine':
             return { method: 'PATCH', path: '/machines', body: action.move };
+        case 'removeMachine':
+            return { method: 'DELETE', path: `/machines/${action.place.line}/${action.place.slot}` };
+        case 'setCombiner':
+            return { method: 'PATCH', path: '/combiners', body: action.combiner };
     }
 };
 

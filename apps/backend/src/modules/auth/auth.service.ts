@@ -25,11 +25,12 @@ const isDuplicate = (error: unknown) => error instanceof Prisma.PrismaClientKnow
 const starterFactory = (openedAt: number): Prisma.UserCreateInput['factory'] => {
     const now = Date.now();
     const start = Math.min(now, Math.max(openedAt, now - KEEP_MS));
-    const { lines, stacks, ...factory } = toRows(createStarterFactory(start));
+    const { lines, machines, stacks, ...factory } = toRows(createStarterFactory(start));
     return {
         create: {
             ...factory,
             lines: { createMany: { data: lines } },
+            machines: { createMany: { data: machines } },
             stacks: { createMany: { data: stacks } },
         },
     };

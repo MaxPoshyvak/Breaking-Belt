@@ -45,6 +45,20 @@ const FACTORIES: Record<string, (start: FactoryState) => FactoryState> = {
         lines: lines(3, { kind: 'source', source: 'wikipedia' }),
         machines: [1, 2, 3].map((line) => ({ kind: 'packer', line, slot: 1 })),
     }),
+    // Everything goes through both combiners, a scanner and a packer.
+    '2 combiners in a row, a scanner and a packer': (start) => ({
+        ...start,
+        warehouseLevel: 5,
+        lines: (['edit', 'new_article', 'hot_topic'] as const).map((type, index) => ({
+            ...lines(3, { kind: 'type', type })[index]!,
+        })),
+        machines: [
+            { kind: 'combiner', line: 1, slot: 1, recipe: 'checked_article', isFlipped: false, leavesSurplus: true, trays: [0, 0] },
+            { kind: 'combiner', line: 2, slot: 2, recipe: 'front_page', isFlipped: false, leavesSurplus: true, trays: [0, 0] },
+            { kind: 'scanner', line: 1, slot: 3, readyAt: 0 },
+            { kind: 'packer', line: 3, slot: 3 },
+        ],
+    }),
     // The hardest one: the arms never stop, and the title of every box has to be read.
     '3 lines with keywords that never match': (start) => ({
         ...start,
@@ -85,7 +99,7 @@ const fillBelt = async (prisma: PrismaService, now: number) => {
 };
 
 const measure = async (prisma: PrismaService, service: FactoryService, state: FactoryState): Promise<number> => {
-    const { lines: lineRows, stacks, ...columns } = toRows(state);
+    const { lines: lineRows, machines, stacks, ...columns } = toRows(state);
     const { id } = await prisma.user.create({
         data: {
             factory: {
@@ -93,7 +107,7 @@ const measure = async (prisma: PrismaService, service: FactoryService, state: Fa
                     ...columns,
                     lines: { createMany: { data: lineRows } },
                     stacks: { createMany: { data: stacks } },
-                    machines: { createMany: { data: state.machines } },
+                    machines: { createMany: { data: machines } },
                 },
             },
         },

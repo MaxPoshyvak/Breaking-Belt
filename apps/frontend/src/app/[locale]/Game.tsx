@@ -24,6 +24,7 @@ type Open =
     | { kind: 'box'; eventId: number }
     | { kind: 'line'; position: number }
     | { kind: 'place'; place: MachinePlace }
+    | { kind: 'move'; from: MachinePlace }
     | { kind: 'newLine' }
     | { kind: 'signIn'; reason: SignInReason };
 
@@ -40,6 +41,7 @@ export const Game = () => {
     const isWarehouse = side === 'right';
     const isFirstVisit = !useSoundSetting().isChosen;
     useGameSounds(isWarehouse ? 'warehouse' : 'factory');
+    const isCarrying = open?.kind === 'move';
     const close = useCallback(() => setOpen(null), []);
     const openSignIn = useCallback((reason: SignInReason) => setOpen({ kind: 'signIn', reason }), []);
     const openBox = useCallback((eventId: number) => setOpen({ kind: 'box', eventId }), []);
@@ -53,13 +55,13 @@ export const Game = () => {
     );
     useEffect(() => {
         const onKeyDown = (event: KeyboardEvent) => {
-            if (event.altKey || event.ctrlKey || event.metaKey || isTyping(event.target)) return;
+            if (event.altKey || event.ctrlKey || event.metaKey || isCarrying || isTyping(event.target)) return;
             if (event.key === 'ArrowRight') look('right');
             if (event.key === 'ArrowLeft') look('left');
         };
         window.addEventListener('keydown', onKeyDown);
         return () => window.removeEventListener('keydown', onKeyDown);
-    }, [look]);
+    }, [look, isCarrying]);
 
     return (
         <FactoryProvider store={store}>
@@ -76,6 +78,8 @@ export const Game = () => {
                             labelFont={tiny5.style.fontFamily}
                             isAway={isWarehouse}
                             isPaused={isWarehouse && !isMoving}
+                            moving={open?.kind === 'move' ? open.from : null}
+                            onMoveEnd={close}
                             onOpenBox={openBox}
                             onOpenLine={(position) => setOpen({ kind: 'line', position })}
                             onOpenPlace={(place) => setOpen({ kind: 'place', place })}
@@ -105,7 +109,13 @@ export const Game = () => {
                 {open?.kind === 'box' && <EventCard key={open.eventId} id={open.eventId} onClose={close} />}
                 {open?.kind === 'line' && <LineDialog position={open.position} onClose={close} />}
                 {open?.kind === 'place' && (
-                    <MachineDialog place={open.place} onConnect={() => openSignIn('notifier')} onClose={close} />
+                    <MachineDialog
+                        place={open.place}
+                        onConnect={() => openSignIn('notifier')}
+                        onOpenLine={(position) => setOpen({ kind: 'line', position })}
+                        onMove={(from) => setOpen({ kind: 'move', from })}
+                        onClose={close}
+                    />
                 )}
                 {open?.kind === 'newLine' && <NewLineDialog onClose={close} />}
                 {open?.kind === 'signIn' && <SignInDialog reason={open.reason} onClose={close} />}

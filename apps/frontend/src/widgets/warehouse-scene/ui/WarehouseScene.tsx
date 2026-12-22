@@ -86,9 +86,7 @@ const Content = ({ timeline, viewport, labelFont, isPaused, onOpenBox, snapshot 
             host: element,
             now: () => timeline.now(Date.now()),
             arrivals: () =>
-                [...store.catches.values()]
-                    .filter(({ to }) => to === 'warehouse' || to === 'pack')
-                    .map(({ type, at, to }) => ({ type, at, packed: to === 'pack' })),
+                [...store.catches.values()].flatMap(({ at, to, stored }) => (to === 'warehouse' && stored ? { ...stored, at } : [])),
             viewport,
             model,
             labelFont,

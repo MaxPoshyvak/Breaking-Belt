@@ -156,11 +156,14 @@ model Line {
   @@id([factoryId, position])
 }
 
+/// A combiner stands on two lines, its place is the one on the upper line.
 model LineMachine {
   factoryId String  @db.Uuid
   line      Int
   slot      Int
   kind      String
+  /// What this kind of machine remembers: when a scanner is ready, or the recipe and the trays of a combiner.
+  state     Json    @default("{}")
   factory   Factory @relation(fields: [factoryId], references: [id], onDelete: Cascade)
 
   @@id([factoryId, line, slot])
@@ -168,12 +171,14 @@ model LineMachine {
 
 model Stack {
   factoryId String  @db.Uuid
+  /// An event or a product.
   type      String
+  scanned   Boolean @default(false)
   packed    Boolean
   count     Int
   factory   Factory @relation(fields: [factoryId], references: [id], onDelete: Cascade)
 
-  @@id([factoryId, type, packed])
+  @@id([factoryId, type, scanned, packed])
 }
 
 /// Title and link are copied, so a box in the safe outlives its event.

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { eventTypeSchema, sourceUrlSchema } from './event';
+import { GOODS_TYPES, goodsTypeSchema, productTypeSchema, type GoodsType } from './goods';
 
 /** Where a box comes from, as the filter of an arm sees it. */
 export const boxSourceSchema = z.enum(['wikipedia', 'ai']);
@@ -35,8 +36,12 @@ export const machineSlotSchema = z.number().int().min(1).max(100);
 const countSchema = z.number().int().min(0);
 const timeSchema = z.number().int();
 
-/** Boxes that wait for the packer of a line. */
-export const packBufferSchema = z.partialRecord(eventTypeSchema, countSchema);
+const scannedKey = <T extends GoodsType>(type: T) => `${type}:scanned` as const;
+/** Scanned goods never share a pack with the others, so they wait apart. */
+export const packKeySchema = z.enum([...GOODS_TYPES, ...GOODS_TYPES.map(scannedKey)]);
+export type PackKey = z.infer<typeof packKeySchema>;
+/** Goods that wait for the packer of a line. */
+export const packBufferSchema = z.partialRecord(packKeySchema, countSchema);
 export type PackBuffer = z.infer<typeof packBufferSchema>;
 
 export const factoryLineSchema = z.object({
@@ -49,15 +54,43 @@ export const factoryLineSchema = z.object({
 });
 export type FactoryLine = z.infer<typeof factoryLineSchema>;
 
-export const machineKindSchema = z.enum(['packer', 'notifier']);
+export const machineKindSchema = z.enum(['packer', 'notifier', 'scanner', 'combiner']);
 export type MachineKind = z.infer<typeof machineKindSchema>;
 
+/** A combiner stands on two lines. Its place is the one on the upper line. */
 export const machinePlaceSchema = z.object({ line: linePositionSchema, slot: machineSlotSchema });
 export type MachinePlace = z.infer<typeof machinePlaceSchema>;
-export const factoryMachineSchema = machinePlaceSchema.extend({ kind: machineKindSchema });
-export type FactoryMachine = z.infer<typeof factoryMachineSchema>;
 
-export const stackSchema = z.object({ type: eventTypeSchema, packed: z.boolean(), count: z.number().int().positive() });
+export const combinerSettingsSchema = z.object({
+    recipe: productTypeSchema,
+    /** Normally the first part of the recipe comes from the upper line. Flipped: from the lower one. */
+    isFlipped: z.boolean(),
+    /** What happens to a part that has no room in its tray. True: the arm leaves it on the belt. False: it rides on. */
+    leavesSurplus: z.boolean(),
+});
+export type CombinerSettings = z.infer<typeof combinerSettingsSchema>;
+
+export const factoryMachineSchema = z.discriminatedUnion('kind', [
+    machinePlaceSchema.extend({ kind: z.literal('packer') }),
+    machinePlaceSchema.extend({ kind: z.literal('notifier') }),
+    machinePlaceSchema.extend({ kind: z.literal('scanner'), readyAt: timeSchema }),
+    machinePlaceSchema.extend({
+        kind: z.literal('combiner'),
+        ...combinerSettingsSchema.shape,
+        /** How many of each part of the recipe wait in the trays, in the order of the recipe. */
+        trays: z.tuple([countSchema, countSchema]),
+    }),
+]);
+export type FactoryMachine = z.infer<typeof factoryMachineSchema>;
+export type Combiner = Extract<FactoryMachine, { kind: 'combiner' }>;
+
+/** Goods of one kind in the warehouse. */
+export const stackSchema = z.object({
+    type: goodsTypeSchema,
+    scanned: z.boolean().default(false),
+    packed: z.boolean(),
+    count: z.number().int().positive(),
+});
 export type Stack = z.infer<typeof stackSchema>;
 
 export const safeItemSchema = z.object({
@@ -128,10 +161,24 @@ export const linePositionParamSchema = z.object({ position: z.coerce.number().pi
 export const setFilterRequestSchema = z.object({ filter: lineFilterSchema });
 export type SetFilterRequest = z.infer<typeof setFilterRequestSchema>;
 
-export const buyMachineRequestSchema = factoryMachineSchema;
+export const buyMachineRequestSchema = z.discriminatedUnion('kind', [
+    machinePlaceSchema.extend({ kind: z.literal('packer') }),
+    machinePlaceSchema.extend({ kind: z.literal('notifier') }),
+    machinePlaceSchema.extend({ kind: z.literal('scanner') }),
+    machinePlaceSchema.extend({ kind: z.literal('combiner'), ...combinerSettingsSchema.shape }),
+]);
 export type BuyMachineRequest = z.infer<typeof buyMachineRequestSchema>;
 export const moveMachineRequestSchema = z.object({ from: machinePlaceSchema, to: machinePlaceSchema });
 export type MoveMachineRequest = z.infer<typeof moveMachineRequestSchema>;
+
+export const machinePlaceParamSchema = z.object({
+    line: z.coerce.number().pipe(linePositionSchema),
+    slot: z.coerce.number().pipe(machineSlotSchema),
+});
+
+/** Changes the recipe of the combiner that stands in this place, or how it works. */
+export const setCombinerRequestSchema = z.object({ place: machinePlaceSchema, settings: combinerSettingsSchema });
+export type SetCombinerRequest = z.infer<typeof setCombinerRequestSchema>;
 
 export const saleViaSchema = z.enum(['truck', 'black_market']);
 export type SaleVia = z.infer<typeof saleViaSchema>;

@@ -1,17 +1,22 @@
 import type {
-    EventType,
+    BuyMachineRequest,
+    CombinerSettings,
     FactoryLine,
     FactoryMachine,
     FactoryState,
     LineFilter,
     MachineKind,
     MachinePlace,
+    PackKey,
+    Stack,
     UpgradeRequest,
 } from '@my-app/types';
-import { ARM, FILTER, LINES, NOTIFIER, PACKER, STARTER_STACKS, TRUCK, WAREHOUSE } from './balance';
+import { ARM, COMBINER, FILTER, LINES, NOTIFIER, PACKER, REFUND_PERCENT, SCANNER, STARTER_STACKS, TRUCK, WAREHOUSE } from './balance';
 import { isFilterAllowed } from './filter';
 import { GameError } from './game-error';
-import { changeStack, countSlots, freeSlots, hasMachine } from './warehouse';
+import { hasMachine, isSamePlace, machineAt, placesOf, recipeOf } from './machines';
+import type { Goods } from './travel';
+import { changeStack, countSlots, freeSlots } from './warehouse';
 
 const newLine = (position: number, now: number): FactoryLine => ({
     position,
@@ -51,8 +56,25 @@ export const upgradeCost = (state: FactoryState, upgrade: UpgradeRequest): numbe
     return FILTER.costs[line.filterLevel - 1] ?? null;
 };
 export const nextLineCost = (state: FactoryState): number | null => LINES.costs[state.lines.length - 1] ?? null;
-export const nextPackerCost = (state: FactoryState): number | null => 
-    PACKER.costs[state.machines.filter(({ kind }) => kind === 'packer').length] ?? null;
+
+const MACHINE_COSTS: Record<MachineKind, readonly number[]> = {
+    packer: PACKER.costs,
+    scanner: SCANNER.costs,
+    combiner: COMBINER.costs,
+    notifier: [],
+};
+/** Price of the next machine of this kind, or null when all of them are bought. The notifier is free. */
+export const nextMachineCost = (state: FactoryState, kind: MachineKind): number | null =>
+    kind === 'notifier' ? 0 : (MACHINE_COSTS[kind][state.machines.filter((one) => one.kind === kind).length] ?? null);
+
+/**
+ * What the player gets back for a machine of this kind. It follows the price of the last one bought: buying it again
+ * costs exactly that, so a removal always loses the same share and can never earn.
+ */
+export const machineRefund = (state: FactoryState, kind: MachineKind): number => {
+    const last = MACHINE_COSTS[kind][state.machines.filter((one) => one.kind === kind).length - 1] ?? 0;
+    return Math.floor((last * REFUND_PERCENT) / 100);
+};
 
 const pay = (state: FactoryState, cost: number | null): FactoryState => {
     if (cost === null) throw new GameError('MAX_LEVEL');
@@ -86,39 +108,107 @@ export const setFilter = (state: FactoryState, position: number, filter: LineFil
     return withLine(state, { ...line, filter });
 };
 
-export const machineFilterLevel = (kind: MachineKind): number => (kind === 'packer' ? PACKER : NOTIFIER).filterLevel;
+/** The scanner and the combiner work with any filter: what they don't need rides on. */
+export const machineFilterLevel = (kind: MachineKind): number =>
+    ({ packer: PACKER.filterLevel, notifier: NOTIFIER.filterLevel, scanner: 1, combiner: 1 })[kind];
 
-const checkPlace = (state: FactoryState, { kind, line, slot }: FactoryMachine) => {
-    if (findLine(state, line).filterLevel < machineFilterLevel(kind)) throw new GameError('FILTER_LEVEL_TOO_LOW');
-    if (slot > LINES.machineSlots) throw new GameError('MACHINE_NOT_FOUND');
-    if (state.machines.some((one) => one.line === line && one.slot === slot)) throw new GameError('SLOT_TAKEN');
+const SECOND_ON_LINE = { packer: 'PACKER_ON_LINE', notifier: 'NOTIFIER_ON_LINE', scanner: 'SCANNER_ON_LINE' } as const;
+
+/** Why a machine of this kind can not stand here, or null when it can. */
+export const placeProblem = (state: FactoryState, kind: MachineKind, place: MachinePlace): GameError['code'] | null => {
+    if (place.slot > LINES.machineSlots) return 'MACHINE_NOT_FOUND';
+    for (const { line, slot } of placesOf({ kind, ...place })) {
+        const under = state.lines.find((one) => one.position === line);
+        if (!under) return line === place.line ? 'LINE_NOT_FOUND' : 'NO_LINE_BELOW';
+        if (under.filterLevel < machineFilterLevel(kind)) return 'FILTER_LEVEL_TOO_LOW';
+        if (machineAt(state, { line, slot })) return 'SLOT_TAKEN';
+    }
     // A second one on the same line would have nothing to do.
-    if (hasMachine(state, kind, line)) throw new GameError(kind === 'packer' ? 'PACKER_ON_LINE' : 'NOTIFIER_ON_LINE');
+    return kind !== 'combiner' && hasMachine(state, kind, place.line) ? SECOND_ON_LINE[kind] : null;
+};
+
+const checkPlace = (state: FactoryState, kind: MachineKind, place: MachinePlace) => {
+    const problem = placeProblem(state, kind, place);
+    if (problem) throw new GameError(problem);
+};
+
+/** Every place where a machine could stand, if it were taken away from where it is now. */
+export const freePlaces = (state: FactoryState, machine: FactoryMachine): MachinePlace[] => {
+    const without = { ...state, machines: state.machines.filter((one) => one !== machine) };
+    return state.lines
+        .flatMap(({ position }) => Array.from({ length: LINES.machineSlots }, (_, index) => ({ line: position, slot: index + 1 })))
+        .filter((place) => !isSamePlace(place, machine) && placeProblem(without, machine.kind, place) === null);
 };
 
 const sortMachines = (machines: FactoryMachine[]) => machines.sort((a, b) => a.line - b.line || a.slot - b.slot);
 
-export const buyMachine = (state: FactoryState, machine: FactoryMachine): FactoryState => {
-    checkPlace(state, machine);
-    const paid = machine.kind === 'packer' ? pay(state, nextPackerCost(state)) : state;
-    return { ...paid, machines: sortMachines([...paid.machines, machine]) };
+const newMachine = (request: BuyMachineRequest): FactoryMachine => {
+    if (request.kind === 'scanner') return { ...request, readyAt: 0 };
+    return request.kind === 'combiner' ? { ...request, trays: [0, 0] } : request;
 };
 
-/** Free. When a packer leaves its line, the boxes that waited in it go to the warehouse one by one. */
+export const buyMachine = (state: FactoryState, request: BuyMachineRequest): FactoryState => {
+    checkPlace(state, request.kind, request);
+    const paid = pay(state, nextMachineCost(state, request.kind));
+    return { ...paid, machines: sortMachines([...paid.machines, newMachine(request)]) };
+};
+
+/** Puts what waited in a machine on the shelves. */
+const store = (state: FactoryState, stacks: Stack[]): FactoryState => {
+    if (countSlots(stacks) > freeSlots(state)) throw new GameError('WAREHOUSE_FULL');
+    return { ...state, stacks: stacks.reduce(changeStack, state.stacks) };
+};
+
+const goodsOf = (key: PackKey): Goods => {
+    const [type, scanned] = key.split(':') as [Goods['type'], string?];
+    return { type, scanned: scanned !== undefined, packed: false };
+};
+
+/** Everything that waits in a machine for others. */
+export const goodsInside = ({ lines }: Pick<FactoryState, 'lines'>, machine: FactoryMachine): Stack[] => {
+    if (machine.kind === 'packer') {
+        const buffer = lines.find(({ position }) => position === machine.line)?.packBuffer ?? {};
+        return (Object.entries(buffer) as [PackKey, number][]).map(([key, count]) => ({ ...goodsOf(key), count }));
+    }
+    if (machine.kind !== 'combiner') return [];
+    return recipeOf(machine.recipe)
+        .parts.map(({ type }, index) => ({ type, scanned: false, packed: false, count: machine.trays[index]! }))
+        .filter(({ count }) => count > 0);
+};
+
+/** Free. When a packer leaves its line, the goods that waited in it go to the warehouse one by one. */
 export const moveMachine = (state: FactoryState, from: MachinePlace, to: MachinePlace): FactoryState => {
-    const machine = state.machines.find((one) => one.line === from.line && one.slot === from.slot);
+    const machine = machineAt(state, from);
     if (!machine) throw new GameError('MACHINE_NOT_FOUND');
     const without = { ...state, machines: state.machines.filter((one) => one !== machine) };
-    checkPlace(without, { ...machine, ...to });
+    checkPlace(without, machine.kind, to);
     const moved = { ...without, machines: sortMachines([...without.machines, { ...machine, ...to }]) };
-    if (machine.kind !== 'packer' || from.line === to.line) return moved;
+    if (machine.kind !== 'packer' || machine.line === to.line) return moved;
 
-    const line = findLine(state, from.line);
-    const waiting = Object.entries(line.packBuffer).map(([type, count]) => ({
-        type: type as EventType,
-        packed: false,
-        count,
-    }));
-    if (countSlots(waiting) > freeSlots(state)) throw new GameError('WAREHOUSE_FULL');
-    return { ...withLine(moved, { ...line, packBuffer: {} }), stacks: waiting.reduce(changeStack, moved.stacks) };
+    const line = findLine(state, machine.line);
+    return store(withLine(moved, { ...line, packBuffer: {} }), goodsInside(state, machine));
+};
+
+/** Gives back a part of the price. What waited in the machine goes to the warehouse, so there must be room for it. */
+export const removeMachine = (state: FactoryState, place: MachinePlace): FactoryState => {
+    const machine = machineAt(state, place);
+    if (!machine) throw new GameError('MACHINE_NOT_FOUND');
+    const without = {
+        ...state,
+        moneyCents: state.moneyCents + machineRefund(state, machine.kind),
+        machines: state.machines.filter((one) => one !== machine),
+    };
+    const isPacker = machine.kind === 'packer';
+    const emptied = isPacker ? withLine(without, { ...findLine(state, machine.line), packBuffer: {} }) : without;
+    return store(emptied, goodsInside(state, machine));
+};
+
+/** Free. With a new recipe the old parts leave the trays for the warehouse. */
+export const setCombiner = (state: FactoryState, place: MachinePlace, settings: CombinerSettings): FactoryState => {
+    const machine = machineAt(state, place);
+    if (machine?.kind !== 'combiner') throw new GameError('MACHINE_NOT_FOUND');
+    const isSameRecipe = machine.recipe === settings.recipe;
+    const next: FactoryMachine = { ...machine, ...settings, trays: isSameRecipe ? machine.trays : [0, 0] };
+    const changed = { ...state, machines: state.machines.map((one) => (one === machine ? next : one)) };
+    return isSameRecipe ? changed : store(changed, goodsInside(state, machine));
 };

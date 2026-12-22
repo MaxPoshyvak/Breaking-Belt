@@ -48,7 +48,7 @@ Line 1 with a level 1 arm and filter set to Wikipedia, three empty machine slots
 
 ### Warehouse (to the right of the factory, same page)
 
-- Goods are kept on the left: one rack with a bay for each event type, a small safe with 3 places and a workbench. The safe and the workbench open on a click; the upgrades of the warehouse and the truck are inside the workbench.
+- Goods are kept on the left: one rack with a bay for each event type and each product, a small safe with 3 places and a workbench. The safe and the workbench open on a click; the upgrades of the warehouse and the truck are inside the workbench.
 - Goods are sold on the right: the truck and the counter of the black market.
 - One click or one drag moves 1, 10 or all boxes of a kind; the player chooses how many. A click carries boxes to the truck, or to the black market while there is no truck. Nothing is sold before the player presses the button.
 - The truck can be loaded only while it is here.
@@ -163,7 +163,7 @@ The worker fills every slot 30 seconds ahead (`BELT_LEAD_SECONDS`). Everybody kn
 - v1: up to 3 lines. Later: up to 8.
 - A box passes the **lowest line first**, then the next one up. If two filters match, the lower line gets it.
 - Arm cooldown = `60 / rate` seconds. When an arm takes a box at time `t`: `readyAt = max(readyAt, t - 2) + cooldown`. This keeps the average exact on a 2-second grid (checked for all five rates).
-- An arm takes a box only if there is a free warehouse slot for it, counting the packer buffer (§7).
+- An arm takes a box only if there is a free warehouse slot for it, counting what the machines still hold (§7).
 
 Filter levels:
 
@@ -181,18 +181,48 @@ Changing a filter within its level is free.
 
 Three slots per line, processed left to right.
 
-| Machine | v1 | Effect |
-|---|---|---|
-| Packer | yes | 10 boxes of the same type become 1 pack: price ×1.3, takes 1 slot. Needs filter level 2+. Incomplete packs wait in a buffer on the line and take no warehouse space |
-| Notifier | yes, free | Sends a copy of matching events to Telegram. The box continues. Needs filter level 2+ |
-| Scanner | later | Price ×1.5, slow |
+| Machine | Effect |
+|---|---|
+| Combiner | Joins parts from two neighbouring lines into a product that costs more than the parts |
+| Scanner | Price ×1.5. One thing every 20 seconds, the rest rides past unscanned |
+| Packer | 10 identical things become 1 pack: price ×1.3, takes 1 slot. Needs filter level 2+ |
+| Notifier | Free. Sends a copy of matching events to Telegram. The box continues. Needs filter level 2+ |
 
-- With a packer, a line needs a free warehouse slot only when a pack is completed. If there is none, the line stops at 9 boxes in the buffer.
-- Machines can be moved between slots and lines for free. No refunds.
-- Rare boxes skip the packer.
-- One packer per line. When it moves to another line, the boxes that wait in it go to the warehouse, so there must be room for them.
+- Machines can be moved between slots and lines for free. "Move" in the window of the machine closes it, the machine follows the mouse and the places that fit light up. A click on one of them puts it there, Esc or a click elsewhere leaves it where it was. With the keyboard the same places are buttons.
+- A machine can be removed for 70% (`REFUND_PERCENT`) of what the last one of its kind cost. Buying it again costs that full price, so buying and removing never earns. What waits inside goes to the warehouse, so there must be room for it. Lines and upgrades are not given back.
+- Clicking a machine opens its window: what it does, how it is doing now, what waits inside, its settings, where it can move and what comes back for it.
+- One packer, one scanner and one notifier per line. At most 2 combiners with 3 lines.
+- Rare boxes skip all machines.
+- A line needs a free warehouse slot only for what really comes out of its machines. A part that stays in a tray and a box that waits in a packer take no slot. If there is no room for a finished pack or product, the arm leaves the box that would finish it on the belt.
 - The notifier is offered in the game from M4, when there is somebody to send to.
-- Maximum value of a $10 box with everything: `10 × 1.5 × 1.3 × 1.3 = $25.35`. Do not add more multipliers.
+
+### Combiner
+
+- It stands on two neighbouring lines and takes the same slot on both.
+- It has one recipe at a time. The first part comes from the upper line, the second from the lower one; a button swaps them. A part on the wrong line rides past, so the player has to plan which line catches what.
+- The product always leaves on the lower line and goes through the machines to the right of the combiner. The upper line goes on with everything that the combiner did not take.
+- It takes only plain boxes and plain products. Scanned things and packs ride past.
+- Each tray holds 10 of its part. For a part that has no room the player chooses: it rides on to the warehouse (the default), or the arm leaves it on the belt. The second way keeps the warehouse free during a long absence.
+- Changing the recipe is free. The old parts go to the warehouse, so there must be room for them. When the combiner moves, the parts stay inside.
+
+| Product | Code | Parts | Multiplier | Base price |
+|---|---|---|---|---|
+| Digest | `digest` | 3 `edit` + 1 `big_edit` | ×2.5 | $27.50 |
+| Checked article | `checked_article` | 3 `edit` + 1 `new_article` | ×2 | $28 |
+| Report | `report` | 2 `big_edit` + 1 `hot_topic` | ×1.8 | $63 |
+| Exclusive | `exclusive` | 1 `ai_news` + 4 `big_edit` | ×5 | $300 |
+| Front page | `front_page` | 1 `checked_article` + 1 `hot_topic` | ×3 | $117 |
+| Sensation | `sensation` | 1 `report` + 2 `new_article` | ×2.5 | $127.50 |
+
+The last two need two combiners in a row: the first one on lines 1 and 2, the second one on lines 2 and 3, further right. The multiplier counts once, on today's prices of all the boxes inside: the multiplier of the first product is not added.
+
+The game says what is missing: the window of the combiner lists first the recipes that the lines can already make, and shows which line has to catch what.
+
+### Scanner and packer
+
+- The scanner takes a plain box or product, once. It does not take packs, so it is useful only to the left of the packer.
+- The packer takes boxes, products and scanned things. Each kind waits separately, scanned and plain never share a pack. When it moves to another line, what waits in it goes to the warehouse, so there must be room for it.
+- Order of the multipliers: parts × recipe, then ×1.5 for the scanner, ×1.3 for the pack, and ×1.3 for an order (later). Do not add more multipliers.
 
 ### Notifier rules
 
@@ -216,7 +246,7 @@ Three slots per line, processed left to right.
 | Truck | 100% | 20 slots at level 1. It waits until sent; the next one comes 5 minutes after departure |
 | Order truck (later) | 130% | asks for a specific set the player's lines already catch; new one about every 30 min, valid 8 h, at most 3 open |
 
-- Stock is stored as stacks: `(type, packed, scanned) → count`.
+- Stock is stored as stacks: `(type, scanned, packed) → count`. The type is an event type or a product.
 - A rare box from the safe is sold like any other box: it takes one truck slot, or goes to the black market for 70%.
 - When the warehouse is full, lines stop and new boxes burn. The safe and the notifier keep working.
 - Money is stored as integer cents. Round down per stack.
@@ -231,10 +261,12 @@ Three slots per line, processed left to right.
 | Truck | 20 → 30 → 45 → 60 slots | $200, $1,500, $8,000 |
 | New line | 2nd, 3rd | $400, $8,000 |
 | Packer | 1st, 2nd, 3rd | $1,000, $3,000, $9,000 |
+| Combiner | 1st, 2nd | $700, $20,000 |
+| Scanner | 1st, 2nd, 3rd | $3,000, $15,000, $40,000 |
 
-Total: $111,150. All of these numbers live in `packages/engine/src/balance.ts` and nowhere else.
+Total: $189,850. All of these numbers live in `packages/engine/src/balance.ts` and nowhere else.
 
-Pace from a simple simulation (greedy player, no rare boxes or orders):
+Pace from a simple simulation (greedy player, no rare boxes or orders), made before the combiner and the scanner:
 
 | | 1 hour a day | 4 × 15 min a day |
 |---|---|---|
@@ -243,6 +275,10 @@ Pace from a simple simulation (greedy player, no rare boxes or orders):
 | 1st packer | 1 h 10 min | 45 min |
 | 3rd line | day 4 | day 2 |
 | Everything bought | day 7 | day 3 |
+
+A later model with the new machines buys the first combiner after about 45 minutes of play. Everything is bought about as fast as before, because the products bring what the new machines cost.
+
+The same model says that no layout is the best one always. While the player is here the best last machine on a line is mostly the scanner; over a night, when the warehouse fills up, it is mostly the packer. The best recipe depends on how many hot topics there are.
 
 ## 10. How the factory works while you are away
 
@@ -363,8 +399,8 @@ Identity      id, userId, provider, providerUserId, telegramId?, canMessage     
 UpgradeToken  userId (pk), tokenHash, expiresAt                                 works once, 10 minutes
 Factory       id, userId (unique), moneyCents, warehouseLevel, truckLevel, truckReadyAt, settledAt, takenSlots (json), away (json)?, version
 Line          factoryId, position, armLevel, filterLevel, filter (json), armReadyAt, packBuffer (json)   key(factoryId, position)
-LineMachine   factoryId, line, slot, kind                                        key(factoryId, line, slot)
-Stack         factoryId, type, packed, count                                     key(factoryId, type, packed)
+LineMachine   factoryId, line, slot, kind, state (json)                          key(factoryId, line, slot)
+Stack         factoryId, type, scanned, packed, count                            key(factoryId, type, scanned, packed)
 SafeItem      factoryId, eventId, type, title, url, caughtAt                     key(factoryId, eventId)
 Event         id, type, source, title, url, occurredAt, meta (json), storyKey?, createdAt   kept 8 days
 BeltMinute    minute (pk), boxes (json)                                          kept 7 days
@@ -377,7 +413,7 @@ Notification  id, userId, eventId, status, sentAt                               
 
 `SafeItem` copies the title and link so it survives the 7-day cleanup.
 
-Lines are numbered from 1 at the top and machine places from 1 on the left. The numbers never change, so they are also the ids. `scanned` is added to `Stack` together with the scanner.
+Lines are numbered from 1 at the top and machine places from 1 on the left. The numbers never change, so they are also the ids. A combiner is stored with the upper of its two lines. `LineMachine.state` holds the recipe and the trays of a combiner, and when a scanner is ready again.
 
 ### API
 
@@ -398,8 +434,10 @@ GET    /factory                         settles, returns state + away report
 POST   /factory/lines
 POST   /factory/upgrades                { kind, line? }
 PATCH  /factory/lines/:position/filter
-POST   /factory/machines                buy { kind, line, slot }
+POST   /factory/machines                buy { kind, line, slot }, a combiner also { recipe, isFlipped, leavesSurplus }
 PATCH  /factory/machines                move { from: { line, slot }, to: { line, slot } }
+DELETE /factory/machines/:line/:slot    gives back a part of the price
+PATCH  /factory/combiners               { place: { line, slot }, settings: { recipe, isFlipped, leavesSurplus } }
 POST   /factory/sales                   { via: 'truck' | 'black_market', stacks | 'best', safeEventIds? }
 ```
 
@@ -452,6 +490,7 @@ A single throwaway page, no backend: the browser reads the Wikipedia stream, box
 
 - [x] Final sprites and sound (muted by default), one consistent style
 - [x] First-visit dialog with language and sound
+- [x] Combiner with 6 recipes and scanner
 - [ ] Balance checked with 3–5 real people
 - [x] 60 fps on an ordinary laptop, `prefers-reduced-motion` respected
 - [x] Every screen checked in both languages, no cut-off or missing text
@@ -461,9 +500,9 @@ Rough plan: the M0 evening, then about one day each. If time runs out, cut the t
 
 ### M6 — Later
 
-After launch. The missing numbers (scanner, lines 4–8, orders) are agreed first.
+After launch. The missing numbers (lines 4–8, orders) are agreed first.
 
-Orders, scanner, museum of rare boxes with a public page, earthquakes, launches, lines 4–8, mobile, email notifications.
+Orders, museum of rare boxes with a public page, earthquakes, launches, lines 4–8, mobile, email notifications.
 
 ## 14. Rows to add to the ADR table in ARCHITECTURE.md
 
