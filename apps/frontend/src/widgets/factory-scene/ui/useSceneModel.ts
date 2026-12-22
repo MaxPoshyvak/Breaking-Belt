@@ -70,6 +70,7 @@ export const useSceneModel = (snapshot: FactorySnapshot | null, isNotifierOn: bo
             position: line.position,
             label: filterName(line.filter),
             stopLabel: stop === null ? null : t(stop === 'full' ? 'stopped' : 'waiting'),
+            stopReason: stop && t(stop === 'full' ? 'stoppedWhy' : 'waitingWhy'),
             isStopped: stop === 'full',
             armLevel: line.armLevel,
             cooldownMs: armCooldownMs(line.armLevel),

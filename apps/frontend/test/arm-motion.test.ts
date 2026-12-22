@@ -22,3 +22,19 @@ test('the box is in the claw only on the way to the line', () => {
     expect(armTarget(caught(0), null, SWING_MS - 1, COOLDOWN).holds).not.toBeNull();
     expect(armTarget(caught(0), null, SWING_MS, COOLDOWN).holds).toBeNull();
 });
+
+test('a long wait does not make the arm slower: it comes back in its usual time and then waits over the belt', () => {
+    const next = caught(COOLDOWN * 5);
+    const back = SWING_MS + COOLDOWN * 1.5;
+    expect(armTarget(caught(0), next, back / 2, COOLDOWN).position).toBeGreaterThan(0.3);
+    for (let now = back; now < next.at; now += FRAME) expect(armTarget(caught(0), next, now, COOLDOWN).position).toBeLessThan(0.05);
+});
+
+test('a resting arm stays over its own line until just before its next box', () => {
+    const next = caught(COOLDOWN * 5);
+    expect(armTarget(caught(0), null, COOLDOWN * 4, COOLDOWN, true).position).toBe(1);
+    expect(armTarget(null, null, COOLDOWN * 4, COOLDOWN, true).position).toBe(1);
+    expect(armTarget(caught(0), next, COOLDOWN * 3, COOLDOWN, true).position).toBe(1);
+    expect(armTarget(caught(0), next, next.at - 1, COOLDOWN, true).position).toBeLessThan(0.05);
+    expect(armTarget(caught(0), null, SWING_MS / 2, COOLDOWN, true).holds).not.toBeNull();
+});

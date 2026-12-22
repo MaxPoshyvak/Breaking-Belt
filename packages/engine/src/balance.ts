@@ -75,9 +75,9 @@ export const PACKER = { costs: [100_000, 300_000, 900_000], boxes: 10, pricePerc
 export const SCANNER = { costs: [300_000, 1_500_000, 4_000_000], perMinute: 3, pricePercent: 150 } as const;
 /**
  * Every tray has room for this many of its part. What does not fit is surplus and rides on to the warehouse, but the last
- * places there are kept for products: an arm leaves surplus on the belt when no more than `keptPercent` is free.
+ * places there are kept for products: an arm leaves surplus on the belt when no more than `keptPercent` is free. Why 20: docs/spec.md §7.
  */
-export const COMBINER = { costs: [70_000, 2_000_000], trayPlaces: 10, keptPercent: 50 } as const;
+export const COMBINER = { costs: [70_000, 2_000_000], trayPlaces: 10, keptPercent: 20 } as const;
 
 export interface RecipePart {
     type: GoodsType;

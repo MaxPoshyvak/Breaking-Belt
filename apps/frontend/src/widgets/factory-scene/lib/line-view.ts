@@ -3,7 +3,7 @@ import type { GoodsType, PackBuffer, ProductType } from '@my-app/types';
 import { Container, Sprite, TilingSprite, type Texture } from 'pixi.js';
 import { LINE_ARROW_GAP, LINE_BELT_HEIGHT } from '@/entities/belt-event';
 import { ANTENNA, BEAM, COMBINER_ART as COMBINER, HOPPER, MACHINE_RISE, PRESS } from '@/entities/factory';
-import { drawSign, drawCounter, drawText, YELLOW } from '@/shared/lib/pixi/pixel-art';
+import { drawSign, drawCounter, drawText, SIGN_HEIGHT, YELLOW } from '@/shared/lib/pixi/pixel-art';
 import type { Part } from '@/shared/lib/pixi/highlight';
 import { type TextureCache, toTexture } from '@/shared/lib/pixi/texture';
 import { ARM_OFFSET, CLAW, clawAt, drawArmBase, drawArmPoses, heldBox, paintOf } from './arm';
@@ -30,8 +30,10 @@ export type MachineModel =
 export interface LineModel {
     position: number;
     label: string;
-    /** A note next to the sign: why the arm takes nothing. Null when it works. */
+    /** A note under the sign: why the arm takes nothing. Null when it works. */
     stopLabel: string | null;
+    /** A short why, for the player who points at the note. The window of the line says more. */
+    stopReason: string | null;
     /** The belt itself stands still, because the goods have nowhere to go. */
     isStopped: boolean;
     armLevel: number;
@@ -166,6 +168,8 @@ export class LineView {
 
         this.base.position.set(ARM_BASE.left, this.y + ARM_BASE.top);
         this.sign.position.set(SIGN.left, this.y + SIGN.top);
+        // Their borders share one row of pixels.
+        this.stopSign.position.set(SIGN.left, this.y + SIGN.top + SIGN_HEIGHT - 1);
         this.machines = model.slots.map((_, index) => {
             const x = machineX(index + 1);
             const machine: Machine = {
@@ -203,11 +207,10 @@ export class LineView {
         this.armTextures = this.arms.get(model.armLevel);
         this.base.texture = this.armTextures.base;
         const sign = (text: string, color?: string) =>
-            this.texts.get(`${color} ${text}`, () => drawSign(text, this.labelFont, { color }));
+            this.texts.get(`${color} ${text}`, () => drawSign(text, this.labelFont, { color, maxWidth: SIGN.maxWidth }));
         this.sign.texture = sign(`${model.position} ${model.label}`);
         this.stopSign.visible = model.stopLabel !== null;
         if (model.stopLabel !== null) this.stopSign.texture = sign(model.stopLabel, model.isStopped ? '#814730' : '#4a422c');
-        this.stopSign.position.set(SIGN.left + this.sign.texture.width + 3, this.y + SIGN.top);
 
         model.slots.forEach((slot, index) => {
             const machine = this.machines[index]!;
@@ -309,7 +312,7 @@ export class LineView {
         this.drawnAt = now;
         const { isMoving } = this;
 
-        const target = armTarget(last, next, now, this.model.cooldownMs);
+        const target = armTarget(last, next, now, this.model.cooldownMs, this.model.stopLabel !== null);
         // A stopped arm freezes, but it still puts down the box it holds.
         if (isMoving || target.holds) this.armPosition = stepArm(this.armPosition, target, seconds);
         this.drawArm(target.holds, now, drawHeld);

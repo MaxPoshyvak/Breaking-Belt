@@ -22,6 +22,7 @@ const isBehindPacker = (factory: FactoryState, { kind, line, slot }: FactoryMach
 /** A bought machine: what it does, how it is doing now and what waits in it. */
 export const MachineInfo = ({ machine, factory, isConnected, onConnect }: MachineProps & { machine: FactoryMachine }) => {
     const t = useTranslations('machine');
+    const tLine = useTranslations('line');
     const textOf = useMachineText();
     const nameOf = useGoodsName();
     const format = useFormatter();
@@ -41,7 +42,7 @@ export const MachineInfo = ({ machine, factory, isConnected, onConnect }: Machin
                 <h3 className="font-semibold">{t('now')}</h3>
                 {stops.map(({ line, reason }) => (
                     <p key={line} className="text-money">
-                        {t(reason === 'full' ? 'stoppedFull' : 'stoppedWaiting', { line })}
+                        {t('stopped', { line, reason: tLine(reason) })}
                     </p>
                 ))}
                 {(kind === 'packer' || kind === 'combiner') &&
