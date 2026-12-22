@@ -1,0 +1,80 @@
+import { z } from 'zod';
+
+export const eventTypeSchema = z.enum(['edit', 'big_edit', 'new_article', 'hot_topic', 'ai_news', 'ai_release']);
+export type EventType = z.infer<typeof eventTypeSchema>;
+export const EVENT_TYPES = eventTypeSchema.options;
+
+/** AI sources. Wikipedia sources are wiki ids such as `enwiki`. */
+export const aiSourceSchema = z.enum([
+    'openai',
+    'deepmind',
+    'google',
+    'huggingface',
+    'mistral',
+    'techcrunch',
+    'hackernews',
+]);
+export type AiSource = z.infer<typeof aiSourceSchema>;
+
+export const wikiIdSchema = z.string().regex(/^[a-z_]{2,20}wiki$/);
+export const eventSourceSchema = z.union([aiSourceSchema, wikiIdSchema]);
+
+/** Boxes link only to these domains and their subdomains. */
+const SOURCE_DOMAINS = [
+    'wikipedia.org',
+    'openai.com',
+    'deepmind.google',
+    'blog.google',
+    'huggingface.co',
+    'mistral.ai',
+    'anthropic.com',
+    'claude.com',
+    'techcrunch.com',
+    'news.ycombinator.com',
+];
+
+export const isSourceUrl = (value: string): boolean => {
+    if (!URL.canParse(value)) return false;
+    const url = new URL(value);
+    if (url.protocol !== 'https:' || url.port || url.username || url.password) return false;
+    return SOURCE_DOMAINS.some((domain) => url.hostname === domain || url.hostname.endsWith(`.${domain}`));
+};
+
+export const sourceUrlSchema = z.string().max(2000).refine(isSourceUrl, 'Not a known source');
+
+export const eventTitleSchema = z.string().trim().min(1).max(300);
+
+export const eventMetaSchema = z.object({
+    /** Wikipedia: how much the text grew or shrank. For a new article, its size. */
+    bytes: z.number().int().optional(),
+    /** hot_topic: how many different people edited the article within the window. */
+    editors: z.number().int().optional(),
+});
+export type EventMeta = z.infer<typeof eventMetaSchema>;
+
+/** An event that has been classified but not stored yet. */
+export const newEventSchema = z.object({
+    type: eventTypeSchema,
+    source: eventSourceSchema,
+    title: eventTitleSchema,
+    url: sourceUrlSchema,
+    occurredAt: z.date(),
+    meta: eventMetaSchema,
+});
+export type NewEvent = z.infer<typeof newEventSchema>;
+
+/** The box card, `GET /events/:id`. */
+export const eventCardSchema = z.object({
+    id: z.number().int().positive(),
+    type: eventTypeSchema,
+    source: eventSourceSchema,
+    title: z.string(),
+    url: sourceUrlSchema,
+    occurredAt: z.iso.datetime(),
+    meta: eventMetaSchema,
+});
+export type EventCard = z.infer<typeof eventCardSchema>;
+
+export const eventIdParamSchema = z.object({
+    id: z.coerce.number().int().positive().max(2_147_483_647),
+});

@@ -1,0 +1,69 @@
+{
+    "meta": {
+        "title": "Breaking Belt",
+        "description": "A pixel factory where the boxes on the belt are real events from the internet."
+    },
+    "hud": {
+        "settings": "Settings",
+        "reconnecting": "Lost contact with the factory. Reconnecting"
+    },
+    "scene": {
+        "label": "Factory belt. Arrow keys pick a box, Enter opens it.",
+        "picked": "{type}: {title}"
+    },
+    "eventType": {
+        "edit": "Small edit",
+        "big_edit": "Big edit",
+        "new_article": "New article",
+        "hot_topic": "Hot topic",
+        "ai_news": "AI news",
+        "ai_release": "New AI model"
+    },
+    "source": {
+        "wikipedia": "Wikipedia, {language}",
+        "openai": "OpenAI",
+        "deepmind": "Google DeepMind",
+        "google": "Google",
+        "huggingface": "Hugging Face",
+        "mistral": "Mistral AI",
+        "techcrunch": "TechCrunch",
+        "hackernews": "Hacker News"
+    },
+    "event": {
+        "loading": "Opening the box",
+        "grew": "The text grew by {bytes, plural, one {# byte} other {# bytes}}.",
+        "shrank": "The text shrank by {bytes, plural, one {# byte} other {# bytes}}.",
+        "sameSize": "The length of the text did not change.",
+        "created": "The new article has {bytes, plural, one {# byte} other {# bytes}} of text.",
+        "editors": "Different editors within an hour: {count, number}.",
+        "seeEdit": "See what changed",
+        "readArticle": "Read the article",
+        "openSource": "Open the source",
+        "close": "Close"
+    },
+    "settings": {
+        "title": "Settings",
+        "language": "Language",
+        "close": "Close"
+    },
+    "language": {
+        "en": "English",
+        "uk": "Українська"
+    },
+    "notFound": {
+        "title": "There is no such page",
+        "back": "Go to the factory"
+    },
+    "error": {
+        "VALIDATION_FAILED": "Something is wrong with this request.",
+        "EVENT_NOT_FOUND": "This box is already gone. Boxes are kept for 7 days.",
+        "BELT_STOPPED": "The belt has stopped. We are on it.",
+        "NOT_FOUND": "Nothing was found.",
+        "UNAUTHORIZED": "You need to sign in first.",
+        "FORBIDDEN": "This is not allowed.",
+        "CONFLICT": "Something has changed in the meantime. Try again.",
+        "RATE_LIMITED": "Too many requests. Wait a moment.",
+        "INTERNAL_ERROR": "Something broke at the factory. Try again.",
+        "NETWORK_ERROR": "No connection to the factory. Try again."
+    }
+}

@@ -370,6 +370,19 @@ A running log of what changed and why — so future-you never has to ask "wait, 
 | 2026-12-05 | Project Hub: stateless JWT refresh tokens (rotated on refresh, `type` claim distinguishes access/refresh), no DB table | Enough for a single-user app; add a token table later if revocation is needed |
 | 2026-12-06 | Project Hub: the worker (not the backend) owns BullMQ uptime schedulers and reconciles them from Postgres every 60 s | The DB stays the single source of truth; the free Render backend needs no Redis; sync is idempotent and self-healing |
 | v1.0 | Query Key Factories instead of ad-hoc key arrays | Predictable, centralized cache invalidation |
+| 2026-12-22 | `apps/worker` and `packages/engine` added to the monorepo | 24/7 ingest must not live in the API; game rules must be identical in the browser and on the server |
+| 2026-12-22 | Sign-in through Google, GitHub or Telegram plus a guest Credentials provider; `POST /auth/oauth` and `POST /auth/guest` instead of `POST /auth/login` | Play without sign-up, no passwords. The rest of §5 is unchanged |
+| 2026-12-22 | No workspaces and no `/dashboard`. `/` is the game (public, guest allowed), `/settings` is open to guests with language and sound only | One factory per user; the game must open instantly |
+| 2026-12-22 | Factories are settled on read from stored belt minutes, no per-factory jobs | Cost depends on active players, not on all factories |
+| 2026-12-22 | The Wikipedia stream is a long-lived connection in the worker, not a BullMQ job | It is an endless stream; polling, cleanup and notifications stay in BullMQ |
+| 2026-12-22 | `ErrorResponse` gets an extra `code` field | The UI is bilingual, so the frontend translates errors by code |
+| 2026-12-22 | `next-intl`, English at `/`, Ukrainian at `/uk` | Two full languages and shareable links in both |
+| 2026-12-22 | Frontend on Vercel; backend, worker and Redis on one Oracle Cloud machine; remote PostgreSQL | Free, and the worker never sleeps |
+| 2026-12-22 | PixiJS for the scenes, React for UI around them | Dozens of moving sprites at 60 fps without React re-renders |
+| 2026-12-22 | `bun test` is the test runner everywhere | Already in the stack, runs TypeScript and Nest decorators without any setup |
+| 2026-12-22 | The worker runs its TypeScript directly with Bun, without a build step | One long-lived process, nothing to bundle |
+| 2026-12-22 | The language is switched in the browser: texts are swapped, the address and cookie follow, no navigation | A normal link to `/uk` would build the page again and reset the scene |
+| 2026-12-22 | Each belt slot is saved when it happens, in one SQL statement, before it is published | Players never see a box the server does not know, and a crash loses at most one slot |
 
 > ✍️ Add a new row every time you make an architectural decision that deviates from the current standard — this table, kept honest, is what makes the file an actual "Single Source of Truth" instead of a snapshot of good intentions.
 

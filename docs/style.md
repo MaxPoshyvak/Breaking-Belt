@@ -83,7 +83,7 @@ Each type is recognised by shape and color together, never by color alone.
 
 ## Movement
 
-- Boxes move at a steady speed. The arm swings, grips and puts the box down. Fire has a few frames.
+- Boxes move at a steady speed. The arm swings, grips and puts the box down. It is old and rusty: it never stands still between two boxes, it creeps back so slowly that the way back takes the whole cooldown. This changes only the look, not how often it takes a box. Fire has a few frames.
 - With `prefers-reduced-motion` only the movement needed to understand the game stays.
 
 ## Check before adding a sprite

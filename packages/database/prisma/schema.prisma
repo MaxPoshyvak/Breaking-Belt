@@ -6,33 +6,33 @@ datasource db {
   provider = "postgresql"
 }
 
-model User {
-  id        String   @id @default(uuid())
-  email     String   @unique
-  password  String
-  role      Role     @default(CUSTOMER)
-  createdAt DateTime @default(now())
-  wishlist  WishlistItem[]
+/// Something that happened on the internet. Kept 7 days.
+model Event {
+  id         Int      @id @default(autoincrement())
+  type       String
+  source     String
+  title      String
+  url        String
+  occurredAt DateTime @db.Timestamptz(3)
+  meta       Json
+  /// Canonical address of an AI story, so the same story never becomes two boxes. Empty for Wikipedia.
+  storyKey   String?  @unique
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([createdAt])
 }
 
-model Product {
-  id          String   @id @default(uuid())
-  title       String
-  price       Float
-  description String?
-  createdAt   DateTime @default(now())
-  wishlist    WishlistItem[]
+/// What was on the belt during one minute: up to 30 entries [slot, type, eventId]. Kept 7 days.
+model BeltMinute {
+  minute DateTime @id @db.Timestamptz(3)
+  boxes  Json
 }
 
-model WishlistItem {
-  id        String  @id @default(uuid())
-  userId    String
-  productId String
-  user      User    @relation(fields: [userId], references: [id])
-  product   Product @relation(fields: [productId], references: [id])
-}
+/// How many events of a type happened on a UTC day, counted before sampling. Kept forever.
+model TypeDayCount {
+  type  String
+  day   DateTime @db.Date
+  count Int
 
-enum Role {
-  ADMIN
-  CUSTOMER
+  @@id([type, day])
 }

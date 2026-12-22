@@ -1,0 +1,39 @@
+# The part of the game that never sleeps: API, worker and Redis on one machine.
+# PostgreSQL is remote and the frontend is on Vercel.
+# Needs a file `.env.production` next to this one, see docs/deploy.md.
+name: breaking-belt
+
+services:
+    redis:
+        image: redis:7-alpine
+        restart: unless-stopped
+        # BullMQ needs every key to stay until it is deleted.
+        command: redis-server --maxmemory 128mb --maxmemory-policy noeviction --save ""
+
+    backend:
+        build:
+            context: .
+            dockerfile: apps/backend/Dockerfile
+        restart: unless-stopped
+        depends_on: [redis]
+        env_file: .env.production
+        environment:
+            NODE_ENV: production
+            PORT: 4000
+            REDIS_URL: redis://redis:6379
+        # Only the web server on the same machine reaches it, and that one adds HTTPS.
+        ports:
+            - '127.0.0.1:${API_PORT:-4000}:4000'
+
+    worker:
+        build:
+            context: .
+            dockerfile: apps/worker/Dockerfile
+        restart: unless-stopped
+        depends_on: [redis]
+        env_file: .env.production
+        environment:
+            NODE_ENV: production
+            REDIS_URL: redis://redis:6379
+        # Time to save the counters.
+        stop_grace_period: 30s

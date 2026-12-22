@@ -1,0 +1,69 @@
+{
+    "meta": {
+        "title": "Breaking Belt",
+        "description": "Піксельний завод, де по конвеєру їдуть справжні події з інтернету."
+    },
+    "hud": {
+        "settings": "Налаштування",
+        "reconnecting": "Зв'язок із заводом зник. Підключаємось знову"
+    },
+    "scene": {
+        "label": "Заводський конвеєр. Стрілки вибирають коробку, Enter відкриває.",
+        "picked": "{type}: {title}"
+    },
+    "eventType": {
+        "edit": "Дрібна правка",
+        "big_edit": "Велика правка",
+        "new_article": "Нова стаття",
+        "hot_topic": "Гаряча тема",
+        "ai_news": "Новина про AI",
+        "ai_release": "Нова модель AI"
+    },
+    "source": {
+        "wikipedia": "Вікіпедія, {language}",
+        "openai": "OpenAI",
+        "deepmind": "Google DeepMind",
+        "google": "Google",
+        "huggingface": "Hugging Face",
+        "mistral": "Mistral AI",
+        "techcrunch": "TechCrunch",
+        "hackernews": "Hacker News"
+    },
+    "event": {
+        "loading": "Відкриваємо коробку",
+        "grew": "Тексту побільшало на {bytes, plural, one {# байт} few {# байти} many {# байтів} other {# байта}}.",
+        "shrank": "Тексту поменшало на {bytes, plural, one {# байт} few {# байти} many {# байтів} other {# байта}}.",
+        "sameSize": "Довжина тексту не змінилася.",
+        "created": "У новій статті {bytes, plural, one {# байт} few {# байти} many {# байтів} other {# байта}} тексту.",
+        "editors": "Різних редакторів за годину: {count, number}.",
+        "seeEdit": "Подивитися зміни",
+        "readArticle": "Прочитати статтю",
+        "openSource": "Відкрити джерело",
+        "close": "Закрити"
+    },
+    "settings": {
+        "title": "Налаштування",
+        "language": "Мова",
+        "close": "Закрити"
+    },
+    "language": {
+        "en": "English",
+        "uk": "Українська"
+    },
+    "notFound": {
+        "title": "Такої сторінки немає",
+        "back": "На завод"
+    },
+    "error": {
+        "VALIDATION_FAILED": "Із запитом щось не так.",
+        "EVENT_NOT_FOUND": "Цієї коробки вже немає. Ми зберігаємо їх 7 днів.",
+        "BELT_STOPPED": "Конвеєр зупинився. Уже лагодимо.",
+        "NOT_FOUND": "Нічого не знайдено.",
+        "UNAUTHORIZED": "Спершу треба увійти.",
+        "FORBIDDEN": "Так робити не можна.",
+        "CONFLICT": "Тим часом щось змінилося. Спробуй ще раз.",
+        "RATE_LIMITED": "Забагато запитів. Зачекай трохи.",
+        "INTERNAL_ERROR": "На заводі щось зламалося. Спробуй ще раз.",
+        "NETWORK_ERROR": "Немає зв'язку із заводом. Спробуй ще раз."
+    }
+}

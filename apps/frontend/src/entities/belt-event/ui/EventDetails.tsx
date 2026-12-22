@@ -1,0 +1,83 @@
+'use client';
+
+import { aiSourceSchema, type EventCard } from '@my-app/types';
+import { useFormatter, useLocale, useTranslations } from 'next-intl';
+import { ApiError } from '@/shared/api/apiClient';
+import { useGetEvent } from '../hooks/useGetEvent';
+
+const useSourceName = () => {
+    const t = useTranslations('source');
+    const locale = useLocale();
+    return (source: string): string => {
+        const ai = aiSourceSchema.safeParse(source);
+        if (ai.success) return t(ai.data);
+        const code = source.replace(/wiki$/, '').replaceAll('_', '-');
+        return t('wikipedia', { language: new Intl.DisplayNames(locale, { type: 'language' }).of(code) ?? code });
+    };
+};
+
+const useSummary = () => {
+    const t = useTranslations('event');
+    return ({ type, meta }: EventCard): string | null => {
+        if (type === 'hot_topic') return meta.editors ? t('editors', { count: meta.editors }) : null;
+        const { bytes } = meta;
+        if (bytes === undefined) return null;
+        if (type === 'new_article') return t('created', { bytes });
+        if (bytes === 0) return t('sameSize');
+        return bytes > 0 ? t('grew', { bytes }) : t('shrank', { bytes: -bytes });
+    };
+};
+
+const LINK_TEXT = {
+    edit: 'seeEdit',
+    big_edit: 'seeEdit',
+    new_article: 'readArticle',
+    hot_topic: 'readArticle',
+    ai_news: 'openSource',
+    ai_release: 'openSource',
+} as const;
+
+/** What is inside a box: what happened, when, and where to read about it. */
+export const EventDetails = ({ id, titleId }: { id: number; titleId: string }) => {
+    const { data: event, error } = useGetEvent(id);
+    const t = useTranslations('event');
+    const tType = useTranslations('eventType');
+    const tError = useTranslations('error');
+    const format = useFormatter();
+    const sourceName = useSourceName();
+    const summary = useSummary();
+
+    if (error) {
+        return (
+            <p id={titleId} role="alert">
+                {tError(error instanceof ApiError ? error.code : 'INTERNAL_ERROR')}
+            </p>
+        );
+    }
+    if (!event) return <p id={titleId}>{t('loading')}</p>;
+
+    return (
+        <>
+            <p className="font-semibold text-money">{tType(event.type)}</p>
+            <h2 id={titleId} className="text-2xl leading-tight font-semibold wrap-anywhere">
+                {event.title}
+            </h2>
+            <p>
+                {sourceName(event.source)}
+                <br />
+                <time dateTime={event.occurredAt}>
+                    {format.dateTime(new Date(event.occurredAt), { dateStyle: 'medium', timeStyle: 'short' })}
+                </time>
+            </p>
+            {summary(event) && <p>{summary(event)}</p>}
+            <a
+                href={event.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="self-start font-semibold text-money underline underline-offset-4"
+            >
+                {t(LINK_TEXT[event.type])}
+            </a>
+        </>
+    );
+};
