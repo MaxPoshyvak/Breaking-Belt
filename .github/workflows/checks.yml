@@ -1,9 +1,9 @@
 name: Checks
 
+# A pull request shows the checks of its latest push, so it needs no trigger of its own.
 on:
-    pull_request:
     push:
-        branches: [main]
+        branches: ['**']
 
 permissions:
     contents: read
