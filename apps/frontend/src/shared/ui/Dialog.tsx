@@ -42,7 +42,7 @@ export const Dialog = ({ titleId, modal = false, className = '', onClose, childr
                 event.preventDefault();
                 onClose();
             }}
-            className={`bg-transparent text-cream backdrop:bg-ink/50 ${className}`}
+            className={`max-h-[calc(100dvh-1rem)] overflow-y-auto bg-transparent text-cream backdrop:bg-ink/50 ${className}`}
         >
             <Plate className="flex flex-col gap-3 p-6">{children}</Plate>
         </dialog>

@@ -16,12 +16,20 @@ export const beltBoxSchema = z.object({
 });
 export type BeltBox = z.infer<typeof beltBoxSchema>;
 
-/** One place on the belt. An empty place is sent too, so a browser can tell "empty" from "missed". */
+/**
+ * One place on the belt. It is announced before its time comes: `slotAt` is when the box reaches the lowest arm.
+ * An empty place is sent too, so a browser can tell "empty" from "missed".
+ */
 export const beltSlotSchema = z.object({
     slotAt: z.number().int(),
     box: beltBoxSchema.nullable(),
 });
 export type BeltSlot = z.infer<typeof beltSlotSchema>;
+
+export const recentBeltQuerySchema = z.object({
+    /** Boxes from this moment on, but no older than what a guest can keep. Without it, the last 2 minutes. */
+    since: z.coerce.number().int().positive().optional(),
+});
 
 /** `GET /belt/recent`. `now` is the server clock, so browsers with a wrong clock stay in step. */
 export const recentBeltSchema = z.object({

@@ -1,7 +1,7 @@
 import type { EventType } from '@my-app/types';
 import type { Palette } from '@/shared/lib/pixi/pixel-art';
 
-interface BoxArt {
+export interface BoxArt {
     palette: Palette;
     rows: readonly string[];
 }
@@ -124,4 +124,28 @@ export const BOX_ART: Record<EventType, BoxArt> = {
             '#######aaa#######',
         ],
     },
+};
+
+/** Ten boxes from the packer. */
+export const PACK_ART: BoxArt = {
+    palette: { '#': INK, a: '#f0a864', b: '#b0804e', c: '#dfc085', d: '#c98f58', e: '#6b4a2c', f: '#ece4d0' },
+    rows: [
+        '#####################',
+        '#aaaaaaacccccaaaaaae#',
+        '#dbbbbbbcccccbbbbbbe#',
+        '#dbbbbbbcccccbbbbbbe#',
+        '#dbbbbbbcccccbbbbbbe#',
+        '#dbbbbbbcccccbbbbbbe#',
+        '#dbbbbbbcccccbbbbbbe#',
+        '#ccccccccccccccccccc#',
+        '#ccccccccccccccccccc#',
+        '#ccccccccccccccccccc#',
+        '#dbbbbbbcccccbbbbbbe#',
+        '#dbbbbbbcccccbfffffe#',
+        '#dbbbbbbcccccbf#f#fe#',
+        '#dbbbbbbcccccbfffffe#',
+        '#dbbbbbbcccccbfffffe#',
+        '#eeeeeeecccccefffffe#',
+        '#####################',
+    ],
 };

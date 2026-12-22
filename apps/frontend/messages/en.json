@@ -5,11 +5,24 @@
     },
     "hud": {
         "settings": "Settings",
-        "reconnecting": "Lost contact with the factory. Reconnecting"
+        "reconnecting": "Lost contact with the factory. Reconnecting",
+        "money": "Money",
+        "warehouse": "Warehouse {used, number}/{total, number}",
+        "factory": "Factory",
+        "truckWaiting": "The truck is waiting",
+        "rareCaught": "Rare box in the safe: {title}",
+        "look": "Look",
+        "full": "The warehouse is full, the lines have stopped",
+        "sellBest": "Sell for {amount}"
     },
     "scene": {
-        "label": "Factory belt. Arrow keys pick a box, Enter opens it.",
-        "picked": "{type}: {title}"
+        "label": "Factory belt. Up and down arrows pick a box, Enter opens it, the right arrow opens the warehouse.",
+        "picked": "{type}: {title}",
+        "line": "Line {position, number}: {filter}. Arm and filter",
+        "emptySlot": "Line {position, number}, place {slot, number} is empty. Add a machine",
+        "packerSlot": "Line {position, number}, place {slot, number}: packer",
+        "newLine": "New line {cost}",
+        "stopped": "Warehouse is full"
     },
     "eventType": {
         "edit": "Small edit",
@@ -64,6 +77,108 @@
         "CONFLICT": "Something has changed in the meantime. Try again.",
         "RATE_LIMITED": "Too many requests. Wait a moment.",
         "INTERNAL_ERROR": "Something broke at the factory. Try again.",
-        "NETWORK_ERROR": "No connection to the factory. Try again."
+        "NETWORK_ERROR": "No connection to the factory. Try again.",
+        "FACTORY_NOT_FOUND": "This factory is gone. Reload the page.",
+        "LINE_NOT_FOUND": "There is no such line.",
+        "MACHINE_NOT_FOUND": "There is no such machine or place.",
+        "NOT_ENOUGH_MONEY": "Not enough money.",
+        "MAX_LEVEL": "This is already the highest level.",
+        "FILTER_LEVEL_TOO_LOW": "The filter of this line needs a higher level.",
+        "SLOT_TAKEN": "This place is taken.",
+        "PACKER_ON_LINE": "This line already has a packer.",
+        "WAREHOUSE_FULL": "There is no room in the warehouse for the boxes from the packer.",
+        "NOT_ENOUGH_STOCK": "Some of these boxes are already sold.",
+        "NOTHING_TO_SELL": "There is nothing to sell yet.",
+        "TRUCK_AWAY": "The truck is still on its way.",
+        "TRUCK_TOO_SMALL": "This does not fit in the truck."
+    },
+    "filter": {
+        "wikipedia": "Wikipedia",
+        "ai": "AI",
+        "several": "{count, plural, one {# type} other {# types}}",
+        "withKeywords": "{types}: {keywords}",
+        "title": "What the arm takes",
+        "kind": {
+            "source": "A source",
+            "type": "One type",
+            "custom": "Types and words"
+        },
+        "locked": "From filter level {level, number}",
+        "keywords": "Words in the title",
+        "keywordsHint": "Up to {max, number}, separated by commas. Empty means any title.",
+        "keywordsWrong": "Each word needs 2 to 40 letters, {max, number} words at most, no repeats.",
+        "noTypes": "Pick at least one type.",
+        "rare": "New AI models are taken by any line that catches AI, whatever its other settings.",
+        "apply": "Apply",
+        "applied": "Done, the arm knows"
+    },
+    "line": {
+        "title": "Line {position, number}",
+        "close": "Close"
+    },
+    "upgrade": {
+        "arm": "Arm speed",
+        "armValue": "{rate, plural, one {# box} other {# boxes}} a minute",
+        "filter": "Filter",
+        "filterValue": "Level {level, number}",
+        "filterNext": {
+            "2": "Will pick one exact type",
+            "3": "Will pick several types and words in the title"
+        },
+        "warehouse": "Warehouse",
+        "truck": "Truck",
+        "slots": "{count, plural, one {# place} other {# places}}",
+        "next": "Next: {value}",
+        "max": "Highest level",
+        "buy": "Buy for {cost}",
+        "missing": "{amount} short",
+        "newLine": "New line",
+        "newLineText": "One more arm and belt under the last line. It starts at level 1.",
+        "close": "Close"
+    },
+    "machine": {
+        "title": "A machine for this place",
+        "packer": "Packer",
+        "packerText": "Turns {boxes, number} boxes of one type into a pack. A pack costs {percent, number}% of its boxes and takes one place in the warehouse.",
+        "needsFilter": "This line needs filter level {level, number} first.",
+        "onLine": "This line already has a packer.",
+        "allBought": "All packers are bought. Click one to move it.",
+        "waiting": "Waiting for a full pack: {count, number}/{boxes, number}.",
+        "moveTitle": "Move the packer",
+        "moveText": "It is free. Boxes that wait in the packer go to the warehouse when it leaves the line.",
+        "place": "Line {position, number}, place {slot, number}",
+        "close": "Close"
+    },
+    "warehouse": {
+        "label": "Warehouse",
+        "safe": "Safe",
+        "market": "Black market",
+        "marketOffer": "{percent, number}% at once",
+        "truck": "Truck",
+        "truckAway": "The truck is back in {time}",
+        "loadBest": "Load the best",
+        "send": "Send for {amount}",
+        "sendEmpty": "The truck is empty",
+        "byHand": "Choose by hand",
+        "sellHere": "Sell here",
+        "sale": {
+            "truckTitle": "What goes by truck",
+            "marketTitle": "What goes to the black market",
+            "pack": "{type}, pack of {boxes, number}",
+            "has": "in stock: {count, number}",
+            "less": "One less: {name}",
+            "more": "One more: {name}",
+            "count": "How many: {name}",
+            "all": "All",
+            "places": "Places in the truck: {used, number}/{total, number}",
+            "sell": "Sell for {amount}",
+            "empty": "The warehouse is empty. The arms will bring more soon.",
+            "done": "Done",
+            "cancel": "Close"
+        },
+        "guest": "The factory lives in this browser. If you clear its data, the factory is gone.",
+        "openSafe": "Rare box: {title}",
+        "region": "Warehouse. The left arrow goes back to the factory.",
+        "help": "Click a box to load it, or drag it into the truck or to the black market."
     }
 }

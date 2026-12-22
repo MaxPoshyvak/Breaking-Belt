@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { cleanupOpenApiDoc } from 'nestjs-zod';
 import { AppModule } from './app.module';
@@ -10,10 +11,10 @@ import { setupApp } from './setup-app';
 const bootstrap = async () => {
     const env = readEnv();
     // Server-sent events never end by themselves, so open connections are cut on shutdown.
-    const app = await NestFactory.create(AppModule.forRoot(env), { forceCloseConnections: true });
+    const app = await NestFactory.create<NestExpressApplication>(AppModule.forRoot(env), { forceCloseConnections: true });
     setupApp(app, env);
 
-    const config = new DocumentBuilder().setTitle('Breaking Belt API').setVersion('1.0').build();
+    const config = new DocumentBuilder().setTitle('Breaking Belt API').setVersion('1.0').addBearerAuth().build();
     SwaggerModule.setup('api-docs', app, () => cleanupOpenApiDoc(SwaggerModule.createDocument(app, config)));
 
     await app.listen(env.PORT);

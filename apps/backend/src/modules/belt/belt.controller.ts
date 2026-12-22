@@ -1,10 +1,10 @@
-import { Controller, Get, Header, MessageEvent, Sse } from '@nestjs/common';
+import { Controller, Get, Header, MessageEvent, Query, Sse } from '@nestjs/common';
 import { ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import type { RecentBelt } from '@my-app/types';
 import { map, Observable } from 'rxjs';
 import { BeltFeed } from './belt-feed';
 import { BeltService } from './belt.service';
-import { RecentBeltDto } from './dto/recent-belt.dto';
+import { RecentBeltDto, RecentBeltQueryDto } from './dto/recent-belt.dto';
 
 @ApiTags('belt')
 @Controller('belt')
@@ -23,7 +23,7 @@ export class BeltController {
     @Get('recent')
     @Header('Cache-Control', 'no-store')
     @ApiOkResponse({ type: RecentBeltDto })
-    getRecent(): Promise<RecentBelt> {
-        return this.belt.getRecent(Date.now());
+    getRecent(@Query() { since }: RecentBeltQueryDto): Promise<RecentBelt> {
+        return this.belt.getRecent(Date.now(), since);
     }
 }

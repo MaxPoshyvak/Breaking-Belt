@@ -9,6 +9,8 @@ const flatten = (tree: Tree, prefix = ''): [string, string][] =>
     Object.entries(tree).flatMap(([key, value]) =>
         typeof value === 'string' ? [[prefix + key, value] as [string, string]] : flatten(value, `${prefix}${key}.`),
     );
+/** Values such as `{count, plural, …}` or `{title}`, without the texts inside plurals. */
+const namesIn = (text: string) => [...new Set([...text.matchAll(/\{(\w+)[,}]/g)].map(([, name]) => name))].sort();
 const english = new Map(flatten(en));
 const ukrainian = new Map(flatten(uk));
 
@@ -21,9 +23,7 @@ test('no text is empty, and both languages use the same values', () => {
         const translated = ukrainian.get(key) ?? '';
         expect(translated.trim(), key).not.toBe('');
         expect(text.trim(), key).not.toBe('');
-        for (const name of ['bytes', 'count', 'language', 'type', 'title']) {
-            expect(translated.includes(`{${name}`), `${key} ${name}`).toBe(text.includes(`{${name}`));
-        }
+        expect(namesIn(translated), key).toEqual(namesIn(text));
     }
 });
 

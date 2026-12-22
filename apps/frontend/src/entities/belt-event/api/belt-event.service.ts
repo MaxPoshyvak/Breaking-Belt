@@ -4,8 +4,8 @@ import { apiClient, apiUrl } from '@/shared/api/apiClient';
 export const beltEventService = {
     streamUrl: () => apiUrl('/belt/stream'),
 
-    getRecent: async (signal?: AbortSignal): Promise<RecentBelt> =>
-        recentBeltSchema.parse(await apiClient('/belt/recent', { signal, cache: 'no-store' })),
+    getRecent: async (since: number | null, signal?: AbortSignal): Promise<RecentBelt> =>
+        recentBeltSchema.parse(await apiClient(since === null ? '/belt/recent' : `/belt/recent?since=${since}`, { signal, cache: 'no-store' })),
 
     getById: async (id: number, signal?: AbortSignal): Promise<EventCard> =>
         eventCardSchema.parse(await apiClient(`/events/${id}`, { signal })),

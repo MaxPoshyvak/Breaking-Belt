@@ -1,34 +1,64 @@
+import type { Catch } from '@my-app/engine';
 import { EVENT_TYPES, type EventType } from '@my-app/types';
-import { Application, Container, Graphics, Sprite, Texture, TextureSource, TilingSprite } from 'pixi.js';
-import type { BeltTimeline, TimelineBox } from '@/entities/belt-event';
-import { drawRows } from '@/shared/lib/pixi/pixel-art';
+import { Container, Graphics, Sprite, Texture, TilingSprite } from 'pixi.js';
+import { BOX_ART, drawLineBeltTile, PACK_ART, type BeltTimeline, type TimelineBox } from '@/entities/belt-event';
+import { createPixiApp, resizePixiApp } from '@/shared/lib/pixi/createPixiApp';
+import { drawRows, drawSign } from '@/shared/lib/pixi/pixel-art';
 import { SpritePool } from '@/shared/lib/pixi/sprite-pool';
+import { TextureCache, toTexture } from '@/shared/lib/pixi/texture';
 import type { Viewport } from '@/shared/lib/pixi/viewport';
-import { BELT, BURN_Y, FURNACE, MOUTH, SLOT_GAP, slotY } from './layout';
-import { BOX_ART } from './sprites';
-import { drawBackground, drawBeltTile, drawFlames, drawRareGlow, drawSign, FLAME } from './textures';
+import { BELT, BURN_Y, FURNACE, lineY, MOUTH, SIGN, SLOT_GAP, slotY, worldHeight } from './layout';
+import { LineView, type LineModel } from './line-view';
+import { drawArmBase, drawArmPoses, drawEmptySlot, drawPacker, LAMP } from './machines';
+import { drawBackground, drawBeltTile, drawFlames, drawRareGlow, FLAME } from './textures';
 
-export type TypeLabels = Record<EventType, string>;
+/** Everything the scene shows besides the moving boxes. The texts are ready to draw. */
+export interface SceneModel {
+    lines: LineModel[];
+    /** The sign under the last line, or null when there are no more lines to buy. */
+    newLineLabel: string | null;
+    typeLabels: Record<EventType, string>;
+}
+
+/** What the arms took and will take. The scene reads it in every frame. */
+export interface CatchSource {
+    readonly catches: ReadonlyMap<number, Catch>;
+    readonly upcoming: readonly Catch[];
+}
 
 interface Options {
     host: HTMLElement;
     timeline: BeltTimeline;
+    source: CatchSource;
     viewport: Viewport;
-    labels: TypeLabels;
+    model: SceneModel;
     labelFont: string;
     calm: boolean;
 }
 
+interface Point {
+    x: number;
+    y: number;
+}
+
+export interface SceneBox {
+    eventId: number;
+}
+
 export interface FactoryScene {
     resize: (viewport: Viewport) => void;
-    setLabels: (labels: TypeLabels) => void;
-    /** Mouse position in the scene, in CSS pixels. Null when the mouse has left. */
-    setPointer: (point: { x: number; y: number } | null) => void;
-    boxAt: (point: { x: number; y: number }) => TimelineBox | null;
+    setModel: (model: SceneModel) => void;
+    /** Scrolled distance in art pixels. */
+    setScroll: (top: number) => void;
+    /** Mouse position in the window, in CSS pixels. Null when the mouse has left. */
+    setPointer: (point: Point | null) => void;
+    boxAt: (point: Point) => SceneBox | null;
     /** Moves the keyboard mark along the belt. Returns the marked box. */
     pick: (step: 1 | -1) => TimelineBox | null;
     picked: () => TimelineBox | null;
     clearPick: () => void;
+    /** A covered scene does not draw. */
+    setPaused: (isPaused: boolean) => void;
     destroy: () => void;
 }
 
@@ -45,117 +75,132 @@ interface Spark {
     life: number;
 }
 
-const toTexture = (canvas: HTMLCanvasElement): Texture => {
-    const texture = Texture.from(canvas, true);
-    texture.source.scaleMode = 'nearest';
-    return texture;
-};
+/** A box that was drawn in the last frame, for the mouse and the keyboard. */
+interface Drawn {
+    eventId: number;
+    type: EventType;
+    x: number;
+    y: number;
+    texture: Texture;
+    box: TimelineBox | null;
+}
 
-/** Draws the belt and the furnace. It knows nothing about the rules of the game. */
+/** Draws the belt, the lines and the furnace. It knows nothing about the rules of the game. */
 export const createFactoryScene = async (options: Options): Promise<FactoryScene> => {
-    const { host, timeline, labelFont, calm } = options;
-    let { viewport, labels } = options;
-
-    TextureSource.defaultOptions.scaleMode = 'nearest';
-    const app = new Application();
-    await app.init({
-        width: viewport.width,
-        height: viewport.height,
-        resolution: 1,
-        antialias: false,
-        roundPixels: true,
-        backgroundColor: '#574c3a',
-        preference: 'webgl',
-    });
-    app.canvas.setAttribute('aria-hidden', 'true');
-    app.canvas.style.imageRendering = 'pixelated';
-    host.append(app.canvas);
+    const { host, timeline, source, labelFont, calm } = options;
+    let { viewport, model } = options;
+    const app = await createPixiApp(host, viewport);
 
     const boxTextures = Object.fromEntries(
         EVENT_TYPES.map((type) => [type, toTexture(drawRows(BOX_ART[type].rows, BOX_ART[type].palette))]),
     ) as Record<EventType, Texture>;
+    const pack = toTexture(drawRows(PACK_ART.rows, PACK_ART.palette));
     const flames = drawFlames(FLAME_FRAMES).map(toTexture);
     const glow = toTexture(drawRareGlow());
     const beltTile = toTexture(drawBeltTile());
-    const signs = new Map<EventType, Texture>();
+    const lineTextures = {
+        belt: toTexture(drawLineBeltTile()),
+        base: toTexture(drawArmBase()),
+        arm: drawArmPoses().map(toTexture),
+        slot: toTexture(drawEmptySlot()),
+        packer: toTexture(drawPacker(LAMP.working)),
+        packerStopped: toTexture(drawPacker(LAMP.stopped)),
+    };
+    const texts = new TextureCache();
 
+    const world = new Container();
     const background = new Sprite();
     const belt = new TilingSprite({ texture: beltTile, width: BELT.width, height: 1 });
     belt.position.set(BELT.left, BELT.top);
+    const lineBacks = new Container();
     const boxes = new Container();
     const pool = new SpritePool(boxes);
+    const lineFronts = new Container();
+    const newLineSign = new Sprite();
     const fire = new Sprite(flames[0]);
     fire.position.set(MOUTH.left + 3, FURNACE.bottom - 1 - FLAME.height);
     const sparkLayer = new Container();
     const sparkPool = new SpritePool(sparkLayer);
     const mark = new Graphics();
     const sign = new Sprite();
-    app.stage.addChild(background, belt, boxes, fire, sparkLayer, mark, sign);
+    world.addChild(background, belt, lineBacks, boxes, fire, sparkLayer, lineFronts, newLineSign, mark, sign);
+    app.stage.addChild(world);
 
-    let pointer: { x: number; y: number } | null = null;
+    let lines: LineView[] = [];
+    let backgroundKey = '';
+    let scroll = 0;
+    let pointer: Point | null = null;
     let pickedSlot: number | null = null;
     let burntUntil = 0;
+    let drawn: Drawn[] = [];
     const sparks: Spark[] = [];
+
+    /** Lays the ground again when the window or the number of lines has changed. */
+    const layout = () => {
+        const height = worldHeight(model.lines.length + (model.newLineLabel === null ? 0 : 1), viewport.height);
+        const key = `${viewport.width} ${height} ${model.lines.length}`;
+        if (key === backgroundKey) return;
+        backgroundKey = key;
+        const old = background.texture;
+        const positions = model.lines.map(({ position }) => position);
+        background.texture = toTexture(drawBackground(viewport.width, height, positions));
+        if (old !== Texture.EMPTY) old.destroy(true);
+        belt.height = height - BELT.top;
+        for (const line of lines) line.resize(viewport.width);
+    };
+
+    const setModel = (next: SceneModel) => {
+        model = next;
+        while (lines.length > model.lines.length) lines.pop()!.destroy();
+        model.lines.forEach((line, index) => {
+            const view = lines[index];
+            if (view) return view.setModel(line);
+            const created = new LineView(line, lineTextures, texts, labelFont);
+            created.resize(viewport.width);
+            lines = [...lines, created];
+            lineBacks.addChild(created.back);
+            lineFronts.addChild(created.front);
+        });
+        const { newLineLabel } = model;
+        newLineSign.visible = newLineLabel !== null;
+        if (newLineLabel !== null) {
+            newLineSign.texture = texts.get(`new ${newLineLabel}`, () =>
+                drawSign(newLineLabel, labelFont, { color: '#4a422c' }),
+            );
+            newLineSign.position.set(SIGN.left, lineY(model.lines.length + 1) - 26);
+        }
+        layout();
+    };
 
     const resize = (next: Viewport) => {
         viewport = next;
-        app.renderer.resize(next.width, next.height);
-        app.canvas.style.width = `${next.width * next.unit}px`;
-        app.canvas.style.height = `${next.height * next.unit}px`;
-        const old = background.texture;
-        background.texture = toTexture(drawBackground(next.width, next.height));
-        if (old !== Texture.EMPTY) old.destroy(true);
-        belt.height = next.height - BELT.top;
+        resizePixiApp(app, next);
+        layout();
     };
 
-    const clearSigns = () => {
-        sign.texture = Texture.EMPTY;
-        for (const texture of signs.values()) texture.destroy(true);
-        signs.clear();
-    };
-
-    const signFor = (type: EventType): Texture => {
-        let texture = signs.get(type);
-        if (!texture) signs.set(type, (texture = toTexture(drawSign(labels[type], labelFont))));
-        return texture;
-    };
-
-    const visible = (now: number): { box: TimelineBox; y: number }[] =>
-        timeline
-            .list()
-            .map((box) => ({ box, y: slotY(box.slotAt, now, viewport.height) }))
-            .filter(({ y }) => y > BURN_Y && y < viewport.height + 12);
-
-    const visibleNow = () => {
-        const now = timeline.now(Date.now());
-        return now === null ? [] : visible(now);
-    };
-
-    const boxAt = ({ x, y }: { x: number; y: number }): TimelineBox | null => {
+    const boxUnder = ({ x, y }: Point): Drawn | null => {
         const left = x / viewport.unit;
-        const top = y / viewport.unit;
-        if (Math.abs(left - BELT.center) > 12) return null;
-        return visibleNow().find((item) => Math.abs(item.y - top) <= 11)?.box ?? null;
+        const top = y / viewport.unit + scroll;
+        // The last one is drawn on top.
+        return drawn.findLast((one) => Math.abs(one.x - left) <= 12 && Math.abs(one.y - top) <= 11) ?? null;
     };
 
-    const picked = () => visibleNow().find(({ box }) => box.slotAt === pickedSlot)?.box ?? null;
+    const onBelt = () => drawn.flatMap(({ box }) => box ?? []).sort((a, b) => a.slotAt - b.slotAt);
+    const picked = () => onBelt().find(({ slotAt }) => slotAt === pickedSlot) ?? null;
 
-    const burn = (now: number) => {
-        for (const { slotAt } of timeline.list()) {
-            if (slotAt <= burntUntil || slotY(slotAt, now, viewport.height) > BURN_Y) continue;
-            // After a pause many boxes are long gone. Only one that burns right now makes sparks.
-            const isFresh = slotY(slotAt, now, viewport.height) > BURN_Y - 10;
-            burntUntil = slotAt;
-            if (calm || !isFresh) continue;
-            for (let i = 0; i < SPARKS; i++) {
-                sparks.push({
-                    x: BELT.center - 8 + Math.random() * 16,
-                    y: FURNACE.bottom - 12,
-                    dx: (Math.random() - 0.5) * 16,
-                    dy: -18 - Math.random() * 30,
-                    life: 0.5 + Math.random() * 0.6,
-                });
-            }
+    const burn = (box: TimelineBox, y: number) => {
+        if (box.slotAt <= burntUntil) return;
+        burntUntil = box.slotAt;
+        // After a pause many boxes are long gone. Only one that burns right now makes sparks.
+        if (calm || y < BURN_Y - 10) return;
+        for (let i = 0; i < SPARKS; i++) {
+            sparks.push({
+                x: BELT.center - 8 + Math.random() * 16,
+                y: FURNACE.bottom - 12,
+                dx: (Math.random() - 0.5) * 16,
+                dy: -18 - Math.random() * 30,
+                life: 0.5 + Math.random() * 0.6,
+            });
         }
     };
 
@@ -178,38 +223,63 @@ export const createFactoryScene = async (options: Options): Promise<FactoryScene
         sparkPool.end();
     };
 
-    const drawBoxes = (now: number) => {
-        const items = visible(now);
-        const hovered = pointer && boxAt(pointer);
-        let marked: { box: TimelineBox; y: number } | undefined;
-        pool.begin();
-        for (const item of items) {
-            const { box, y } = item;
-            const texture = boxTextures[box.type];
-            const left = BELT.center - Math.floor(texture.width / 2);
-            const top = y - Math.floor(texture.height / 2);
-            if (box.type === 'ai_release') {
-                const light = pool.next(glow);
-                light.position.set(BELT.center - 14, y - 14);
-                light.tint = 0xffffff;
-                light.alpha = 1;
-            }
-            const shadow = pool.next(texture);
-            shadow.position.set(left + 2, top + 2);
-            shadow.tint = 0x000000;
-            shadow.alpha = 0.3;
-            const sprite = pool.next(texture);
-            sprite.position.set(left, top);
-            sprite.tint = 0xffffff;
-            sprite.alpha = 1;
-            if (box === hovered || (!hovered && box.slotAt === pickedSlot)) marked = item;
+    const drawBox = (type: EventType, texture: Texture, x: number, y: number) => {
+        const left = x - Math.floor(texture.width / 2);
+        const top = y - Math.floor(texture.height / 2);
+        if (type === 'ai_release') {
+            const light = pool.next(glow);
+            light.position.set(x - 14, y - 14);
+            light.tint = 0xffffff;
+            light.alpha = 1;
         }
-        pool.end();
+        const shadow = pool.next(texture);
+        shadow.position.set(left + 2, top + 2);
+        shadow.tint = 0x000000;
+        shadow.alpha = 0.3;
+        const sprite = pool.next(texture);
+        sprite.position.set(left, top);
+        sprite.tint = 0xffffff;
+        sprite.alpha = 1;
+    };
 
-        mark.visible = sign.visible = marked !== undefined;
+    const drawBeltBoxes = (now: number) => {
+        for (const box of timeline.list()) {
+            const caught = source.catches.get(box.slotAt);
+            if (caught && now >= caught.at) continue;
+            const y = slotY(box.slotAt, now);
+            if (y <= BURN_Y) burn(box, y);
+            if (y <= BURN_Y || y > belt.height + BELT.top + 12) continue;
+            const texture = boxTextures[box.type];
+            drawBox(box.type, texture, BELT.center, y);
+            drawn.push({ eventId: box.eventId, type: box.type, x: BELT.center, y, texture, box });
+        }
+    };
+
+    const drawLines = (now: number) => {
+        const catches = [...source.catches.values()].filter(({ at }) => at <= now).sort((a, b) => a.at - b.at);
+        lines.forEach((line, index) => {
+            const position = index + 1;
+            line.draw(
+                catches.filter((one) => one.line === position),
+                source.upcoming.find((one) => one.line === position && one.at > now) ?? null,
+                now,
+                viewport.width,
+                ({ eventId, type }, x, y, isPack) => {
+                    const texture = isPack ? pack : boxTextures[type];
+                    drawBox(type, texture, x, y);
+                    drawn.push({ eventId, type, x, y, texture, box: null });
+                },
+            );
+        });
+    };
+
+    /** The frame and the name of the box under the mouse or the keyboard mark. */
+    const drawMark = () => {
+        const marked = pointer ? boxUnder(pointer) : drawn.find(({ box }) => box && box.slotAt === pickedSlot);
+        mark.visible = sign.visible = Boolean(marked);
         if (!marked) return;
-        const { width, height } = boxTextures[marked.box.type];
-        const left = BELT.center - Math.floor(width / 2) - 1;
+        const { width, height } = marked.texture;
+        const left = marked.x - Math.floor(width / 2) - 1;
         const top = marked.y - Math.floor(height / 2) - 1;
         mark.clear()
             .rect(left, top, width + 2, 1)
@@ -217,8 +287,9 @@ export const createFactoryScene = async (options: Options): Promise<FactoryScene
             .rect(left, top, 1, height + 2)
             .rect(left + width + 1, top, 1, height + 2)
             .fill('#ffcc57');
-        sign.texture = signFor(marked.box.type);
-        sign.position.set(BELT.left + BELT.width + 16, Math.min(marked.y - 7, viewport.height - 16));
+        const label = model.typeLabels[marked.type];
+        sign.texture = texts.get(`type ${label}`, () => drawSign(label, labelFont));
+        sign.position.set(marked.x + 14, Math.min(marked.y - 7, scroll + viewport.height - 16));
     };
 
     app.ticker.add(({ deltaMS }) => {
@@ -227,41 +298,52 @@ export const createFactoryScene = async (options: Options): Promise<FactoryScene
         const now = timeline.now(clock);
         if (now === null) return;
         // The belt itself moves together with the boxes on it.
-        belt.tilePosition.y = (slotY(0, now, viewport.height) - BELT.top) % SLOT_GAP;
-        burn(now);
-        drawBoxes(now);
+        belt.tilePosition.y = (slotY(0, now) - BELT.top) % SLOT_GAP;
+        drawn = [];
+        pool.begin();
+        drawBeltBoxes(now);
+        drawLines(now);
+        pool.end();
+        drawMark();
         drawSparks(Math.min(deltaMS, 100) / 1000);
     });
 
+    setModel(model);
     resize(viewport);
 
     return {
         resize,
-        setLabels: (next) => {
-            labels = next;
-            clearSigns();
+        setModel,
+        setScroll: (top) => {
+            scroll = Math.round(top);
+            world.y = -scroll;
         },
         setPointer: (point) => {
             pointer = point;
         },
-        boxAt,
+        boxAt: boxUnder,
         pick: (step) => {
-            const items = visibleNow();
+            const items = onBelt();
             if (items.length === 0) return null;
-            const current = items.findIndex(({ box }) => box.slotAt === pickedSlot);
-            const next = items[current < 0 ? 0 : (current + step + items.length) % items.length]!.box;
+            const current = items.findIndex(({ slotAt }) => slotAt === pickedSlot);
+            const next = items[current < 0 ? 0 : (current + step + items.length) % items.length]!;
             pickedSlot = next.slotAt;
+            pointer = null;
             return next;
         },
         picked,
         clearPick: () => {
             pickedSlot = null;
         },
+        setPaused: (isPaused) => {
+            if (isPaused) app.ticker.stop();
+            else app.ticker.start();
+        },
         destroy: () => {
-            clearSigns();
-            for (const texture of [...Object.values(boxTextures), ...flames, glow, beltTile, background.texture]) {
-                texture.destroy(true);
-            }
+            texts.clear();
+            const { arm, ...single } = lineTextures;
+            const textures = [...Object.values(boxTextures), ...flames, ...arm, ...Object.values(single)];
+            for (const texture of [...textures, pack, glow, beltTile, background.texture]) texture.destroy(true);
             app.destroy({ removeView: true }, { children: true });
         },
     };

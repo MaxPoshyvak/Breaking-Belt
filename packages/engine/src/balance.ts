@@ -1,3 +1,5 @@
+import type { EventType, SaleVia, Stack } from '@my-app/types';
+
 /** Every number that shapes the game lives here and nowhere else. */
 
 /** The belt has one place every 2 seconds. */
@@ -23,3 +25,67 @@ export const HOT_TOPIC = {
 
 /** Belt minutes and events are kept this long, so a factory can catch up after an absence. */
 export const HISTORY_DAYS = 7;
+
+/** A new guest keeps the boxes caught since the page was opened, but no older than this. */
+export const GUEST_KEEP_MINUTES = 30;
+
+/** Every box is announced this long before it reaches the lowest arm, so it can ride up the screen first. */
+export const BELT_LEAD_SECONDS = 30;
+
+/** A box needs this many belt places to get from one arm to the next one above. */
+export const LINE_GAP_SLOTS = 3;
+
+/** Base price of one box in cents. */
+export const BASE_PRICE_CENTS = {
+    edit: 200,
+    big_edit: 500,
+    new_article: 800,
+    hot_topic: 2500,
+    ai_news: 4000,
+    ai_release: 50_000,
+} as const satisfies Record<EventType, number>;
+
+/** Rare boxes ignore cooldown, type and keywords, and go to the safe. */
+export const RARE_TYPES: readonly EventType[] = ['ai_release'];
+
+/** `costs[0]` is the step from level 1 to level 2, in cents. */
+export const ARM = { perMinute: [5, 6.5, 8, 10, 12], costs: [6_000, 50_000, 300_000, 1_200_000] } as const;
+export const FILTER = { levels: 3, costs: [15_000, 400_000] } as const;
+export const WAREHOUSE = { slots: [100, 160, 250, 400, 600], costs: [12_000, 80_000, 400_000, 1_600_000] } as const;
+export const TRUCK = { slots: [20, 30, 45, 60], costs: [20_000, 150_000, 800_000], returnMinutes: 5 } as const;
+/** `costs[0]` is the second line, the first one is free. */
+export const LINES = { costs: [40_000, 800_000], machineSlots: 3 } as const;
+/** Each next packer costs more. */
+export const PACKER = { costs: [100_000, 300_000, 900_000], boxes: 10, pricePercent: 130, filterLevel: 2 } as const;
+
+export const MAX_KEYWORDS = 5;
+export const SAFE_PLACES = 3;
+
+/** What each buyer pays, in percent of the price. */
+export const PAY_PERCENT = { truck: 100, black_market: 70 } as const satisfies Record<SaleVia, number>;
+
+export const STARTER_STACKS: readonly Stack[] = [
+    { type: 'edit', packed: false, count: 8 },
+    { type: 'big_edit', packed: false, count: 2 },
+    { type: 'new_article', packed: false, count: 2 },
+];
+
+/** Price multipliers are in thousandths. They follow how often a type really happens (docs/spec.md §5.4). */
+export const PRICE_CHANGE = {
+    min: 500,
+    max: 2000,
+    maxStepPercent: 20,
+    /** Days of counters a type needs before its price starts to move. The same days are compared. */
+    commonDays: 7,
+    rareDays: 30,
+} as const;
+
+/** How many events of each type a normal day has, before the belt picks some of them. */
+export const EXPECTED_PER_DAY = {
+    edit: 150_000,
+    big_edit: 7_000,
+    new_article: 5_000,
+    hot_topic: 2_000,
+    ai_news: 60,
+    ai_release: 0.5,
+} as const satisfies Record<EventType, number>;

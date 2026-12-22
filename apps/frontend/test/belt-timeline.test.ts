@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { BELT_LEAD_MS } from '@my-app/engine';
 import type { BeltSlot } from '@my-app/types';
 import { BeltTimeline } from '../src/entities/belt-event/model/belt-timeline';
 import { slotY } from '../src/widgets/factory-scene/lib/layout';
@@ -9,7 +10,7 @@ const slot = (seconds: number): BeltSlot => ({
     box: { eventId: seconds + 1, type: 'edit', title: `box ${seconds}` },
 });
 const seen = (timeline: BeltTimeline, clock: number) =>
-    timeline.list().map(({ eventId, slotAt }) => [eventId, slotY(slotAt, timeline.now(clock)!, 450)]);
+    timeline.list().map(({ eventId, slotAt }) => [eventId, slotY(slotAt, timeline.now(clock)!)]);
 
 test('two browsers with different clocks draw the same picture', () => {
     const right = new BeltTimeline();
@@ -35,12 +36,14 @@ test('an empty slot adds no box but keeps the clock going', () => {
     expect(timeline.now(START)).toBeNull();
     timeline.addSlot({ slotAt: START, box: null }, START + 50);
     expect(timeline.list()).toEqual([]);
-    expect(timeline.now(START + 5050)).toBe(START + 4000);
+    expect(timeline.now(START + 5050)).toBe(START + 5000 - BELT_LEAD_MS);
 });
 
-test('old boxes are forgotten', () => {
+test('boxes are kept until the factory does not need them', () => {
     const timeline = new BeltTimeline();
     timeline.addSlot(slot(0), START);
     timeline.addSlot(slot(200), START + 200_000);
-    expect(timeline.list()).toHaveLength(1);
+    expect(timeline.list()).toHaveLength(2);
+    timeline.forgetBefore(START + 1000);
+    expect(timeline.list().map(({ eventId }) => eventId)).toEqual([201]);
 });

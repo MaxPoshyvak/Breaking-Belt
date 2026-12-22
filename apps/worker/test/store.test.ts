@@ -22,7 +22,7 @@ describe.skipIf(!databaseUrl)('world store', () => {
     const prisma = createPrisma(databaseUrl ?? 'postgresql://none');
     const store = new WorldStore(prisma);
     beforeEach(async () => {
-        await prisma.$executeRaw`TRUNCATE "Event", "BeltMinute", "TypeDayCount" RESTART IDENTITY`;
+        await prisma.$executeRaw`TRUNCATE "Event", "BeltMinute", "TypeDayCount", "TypePrice" RESTART IDENTITY`;
     });
     afterAll(() => prisma.$disconnect());
 
@@ -72,9 +72,30 @@ describe.skipIf(!databaseUrl)('world store', () => {
         await prisma.event.updateMany({ where: { id: 1 }, data: { createdAt: MINUTE } });
         await prisma.event.updateMany({ where: { id: 2 }, data: { createdAt: new Date('2026-12-30T11:00:00Z') } });
         await store.saveCounts([{ type: 'edit', day: '2026-01-01', count: 1 }]);
-        expect(await store.deleteOld(now)).toEqual({ events: 1, minutes: 1 });
-        expect(await store.deleteOld(now)).toEqual({ events: 0, minutes: 0 });
+        expect(await store.deleteOld(now)).toEqual({ events: 1, minutes: 1, actions: 0 });
+        expect(await store.deleteOld(now)).toEqual({ events: 0, minutes: 0, actions: 0 });
         expect(await prisma.typeDayCount.count()).toBe(1);
+    });
+
+    test('prices start to move after a week of counters, step by step', async () => {
+        const day = (number: number) => new Date(Date.UTC(2026, 11, number));
+        const multiplierOf = async (type: string, number: number) =>
+            (await prisma.typePrice.findUnique({ where: { type_day: { type, day: day(number) } } }))?.multiplier;
+        const count = (number: number) =>
+            store.saveCounts([{ type: 'edit', day: day(number).toISOString().slice(0, 10), count: 1 }]);
+
+        for (let number = 1; number <= 6; number++) await count(number);
+        await store.updatePrices(new Date('2026-12-07T05:00:00Z'));
+        expect(await multiplierOf('edit', 7)).toBe(1000);
+
+        await count(7);
+        await store.updatePrices(new Date('2026-12-08T00:00:00Z'));
+        await store.updatePrices(new Date('2026-12-08T23:00:00Z'));
+        expect(await multiplierOf('edit', 8)).toBe(1200);
+        await store.updatePrices(new Date('2026-12-09T00:00:00Z'));
+        expect(await multiplierOf('edit', 9)).toBe(1440);
+        // A rare type waits for a month of data.
+        expect(await multiplierOf('ai_release', 9)).toBe(1000);
     });
 
     test('a wrong release becomes news everywhere', async () => {

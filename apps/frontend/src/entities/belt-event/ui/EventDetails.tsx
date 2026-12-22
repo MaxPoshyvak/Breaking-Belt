@@ -37,8 +37,18 @@ const LINK_TEXT = {
     ai_release: 'openSource',
 } as const;
 
+const TITLE = 'text-2xl leading-tight font-semibold wrap-anywhere';
+const LINK = 'self-start font-semibold text-money underline underline-offset-4';
+
+interface Props {
+    id: number;
+    titleId: string;
+    /** What the safe remembers about a box. The event itself is deleted after a week. */
+    kept?: { title: string; url: string };
+}
+
 /** What is inside a box: what happened, when, and where to read about it. */
-export const EventDetails = ({ id, titleId }: { id: number; titleId: string }) => {
+export const EventDetails = ({ id, titleId, kept }: Props) => {
     const { data: event, error } = useGetEvent(id);
     const t = useTranslations('event');
     const tType = useTranslations('eventType');
@@ -47,6 +57,18 @@ export const EventDetails = ({ id, titleId }: { id: number; titleId: string }) =
     const sourceName = useSourceName();
     const summary = useSummary();
 
+    if (error && kept) {
+        return (
+            <>
+                <h2 id={titleId} className={TITLE}>
+                    {kept.title}
+                </h2>
+                <a href={kept.url} target="_blank" rel="noopener noreferrer" className={LINK}>
+                    {t('openSource')}
+                </a>
+            </>
+        );
+    }
     if (error) {
         return (
             <p id={titleId} role="alert">
@@ -59,7 +81,7 @@ export const EventDetails = ({ id, titleId }: { id: number; titleId: string }) =
     return (
         <>
             <p className="font-semibold text-money">{tType(event.type)}</p>
-            <h2 id={titleId} className="text-2xl leading-tight font-semibold wrap-anywhere">
+            <h2 id={titleId} className={TITLE}>
                 {event.title}
             </h2>
             <p>
@@ -70,12 +92,7 @@ export const EventDetails = ({ id, titleId }: { id: number; titleId: string }) =
                 </time>
             </p>
             {summary(event) && <p>{summary(event)}</p>}
-            <a
-                href={event.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="self-start font-semibold text-money underline underline-offset-4"
-            >
+            <a href={event.url} target="_blank" rel="noopener noreferrer" className={LINK}>
                 {t(LINK_TEXT[event.type])}
             </a>
         </>

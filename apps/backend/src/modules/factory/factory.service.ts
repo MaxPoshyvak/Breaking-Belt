@@ -1,0 +1,152 @@
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@my-app/database';
+import { buyLine, buyMachine, buyUpgrade, GameError, moveMachine, sell, setFilter } from '@my-app/engine';
+import {
+    factoryViewSchema,
+    type BuyMachineRequest,
+    type FactoryState,
+    type FactoryView,
+    type LineFilter,
+    type MoveMachineRequest,
+    type PriceMultipliers,
+    type SaleRequest,
+    type UpgradeRequest,
+} from '@my-app/types';
+import { apiError } from '../../common/api-error';
+import { PricesService } from '../prices/prices.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { BeltHistory } from './belt-history';
+import { factoryParts, toRows, toState } from './factory.rows';
+
+type Tx = Prisma.TransactionClient;
+type Change = (state: FactoryState, now: number, multipliers: PriceMultipliers) => FactoryState;
+
+const NOT_FOUND_CODES = new Set(['LINE_NOT_FOUND', 'MACHINE_NOT_FOUND']);
+const TRANSACTION = { maxWait: 5_000, timeout: 20_000 };
+
+@Injectable()
+export class FactoryService {
+    constructor(
+        private readonly prisma: PrismaService,
+        private readonly history: BeltHistory,
+        private readonly prices: PricesService,
+    ) {}
+
+    getFactory(userId: string): Promise<FactoryView> {
+        return this.prisma.$transaction(async (tx) => {
+            const view = await this.update(tx, await this.lock(tx, userId), (state) => state);
+            await tx.user.update({ where: { id: userId }, data: { lastSeenAt: new Date() } });
+            return view;
+        }, TRANSACTION);
+    }
+
+    upgrade = (userId: string, key: string, request: UpgradeRequest) =>
+        this.change(userId, key, (state) => buyUpgrade(state, request));
+
+    addLine = (userId: string, key: string) => this.change(userId, key, buyLine);
+
+    setFilter = (userId: string, key: string, position: number, filter: LineFilter) =>
+        this.change(userId, key, (state) => setFilter(state, position, filter));
+
+    buyMachine = (userId: string, key: string, machine: BuyMachineRequest) =>
+        this.change(userId, key, (state) => buyMachine(state, machine));
+
+    moveMachine = (userId: string, key: string, { from, to }: MoveMachineRequest) =>
+        this.change(userId, key, (state) => moveMachine(state, from, to));
+
+    sell = (userId: string, key: string, request: SaleRequest) =>
+        this.change(userId, key, (state, now, multipliers) => sell(state, request, multipliers, now));
+
+    /** The one path for every change (docs/spec.md §12). A repeated key gives the stored answer and does nothing. */
+    private change(userId: string, idempotencyKey: string, change: Change): Promise<FactoryView> {
+        return this.prisma.$transaction(async (tx) => {
+            const factoryId = await this.lock(tx, userId);
+            const done = await tx.actionLog.findUnique({
+                where: { factoryId_idempotencyKey: { factoryId, idempotencyKey } },
+            });
+            if (done) return factoryViewSchema.parse(done.response);
+
+            const view = await this.update(tx, factoryId, change);
+            await tx.actionLog.create({ data: { factoryId, idempotencyKey, response: view } });
+            return view;
+        }, TRANSACTION);
+    }
+
+    /** From here on nobody else can read or change this factory until the transaction ends. */
+    private async lock(tx: Tx, userId: string): Promise<string> {
+        const [row] = await tx.$queryRaw<{ id: string }[]>`
+            SELECT "id" FROM "Factory" WHERE "userId" = ${userId}::uuid FOR UPDATE`;
+        if (!row) throw new NotFoundException(apiError('FACTORY_NOT_FOUND', 'This player has no factory'));
+        return row.id;
+    }
+
+    private async update(tx: Tx, factoryId: string, change: Change): Promise<FactoryView> {
+        const row = await tx.factory.findUniqueOrThrow({ where: { id: factoryId }, include: factoryParts });
+        const before = toState(row);
+        // Only now, because the lock may have taken a while.
+        const now = Date.now();
+        const multipliers = await this.prices.getMultipliers(tx);
+        const settled = await this.history.settle(tx, before, now);
+        const factory = this.apply(() => change(settled, now, multipliers));
+        const safeDetails = await this.saveSafe(tx, factoryId, factory, row.safeItems);
+        await this.save(tx, factoryId, before, factory);
+        return { factory, multipliers, safeDetails };
+    }
+
+    private apply(change: () => FactoryState): FactoryState {
+        try {
+            return change();
+        } catch (error) {
+            if (!(error instanceof GameError)) throw error;
+            const Exception = NOT_FOUND_CODES.has(error.code) ? NotFoundException : ConflictException;
+            throw new Exception(apiError(error.code, `Not allowed by the rules: ${error.code}`));
+        }
+    }
+
+    private async save(tx: Tx, factoryId: string, before: FactoryState, after: FactoryState) {
+        const { lines, stacks, ...columns } = toRows(after);
+        await tx.factory.update({ where: { id: factoryId }, data: { ...columns, version: { increment: 1 } } });
+        for (const line of lines) {
+            const { position, ...data } = line;
+            await tx.line.upsert({
+                where: { factoryId_position: { factoryId, position } },
+                create: { ...line, factoryId },
+                update: data,
+            });
+        }
+        if (before.stacks !== after.stacks) {
+            await tx.stack.deleteMany({ where: { factoryId } });
+            await tx.stack.createMany({ data: stacks.map((stack) => ({ ...stack, factoryId })) });
+        }
+        if (before.machines !== after.machines) {
+            await tx.lineMachine.deleteMany({ where: { factoryId } });
+            await tx.lineMachine.createMany({ data: after.machines.map((machine) => ({ ...machine, factoryId })) });
+        }
+    }
+
+    /** Copies the title and the link of new rare boxes, and drops the ones that were sold. */
+    private async saveSafe(
+        tx: Tx,
+        factoryId: string,
+        { safe }: FactoryState,
+        stored: { eventId: number; title: string; url: string }[],
+    ): Promise<FactoryView['safeDetails']> {
+        const known = new Map(stored.map(({ eventId, title, url }) => [eventId, { eventId, title, url }]));
+        const kept = new Set(safe.map(({ eventId }) => eventId));
+        const added = safe.filter(({ eventId }) => !known.has(eventId));
+        if (added.length > 0) {
+            const events = await tx.event.findMany({ where: { id: { in: added.map(({ eventId }) => eventId) } } });
+            for (const { id, title, url } of events) known.set(id, { eventId: id, title, url });
+            await tx.safeItem.createMany({
+                data: added.map(({ eventId, type, caughtAt }) => {
+                    const { title = '', url = '' } = known.get(eventId) ?? {};
+                    return { factoryId, eventId, type, title, url, caughtAt: new Date(caughtAt) };
+                }),
+            });
+        }
+        if (stored.some(({ eventId }) => !kept.has(eventId))) {
+            await tx.safeItem.deleteMany({ where: { factoryId, eventId: { notIn: [...kept] } } });
+        }
+        return safe.flatMap(({ eventId }) => known.get(eventId) ?? []);
+    }
+}

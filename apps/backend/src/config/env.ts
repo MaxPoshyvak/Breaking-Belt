@@ -5,6 +5,10 @@ const envSchema = z.object({
     NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
     PORT: z.coerce.number().int().positive().default(4000),
     DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+    /** Signs our own access and refresh tokens. */
+    JWT_SECRET: z.string().min(32),
+    /** Known only to this API and to the game server, which speaks for its visitors. */
+    SERVER_SECRET: z.string().min(32),
     REDIS_URL: z.url({ protocol: /^rediss?$/ }),
     CORS_ORIGINS: z
         .string()

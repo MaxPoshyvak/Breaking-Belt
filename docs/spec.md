@@ -136,11 +136,16 @@ The world has one belt, the same for everyone. It has a slot every 2 seconds, 30
 
 If there is nothing, the slot stays empty. Randomness exists only here, in the worker.
 
+The worker fills every slot 30 seconds ahead (`BELT_LEAD_SECONDS`). Everybody knows the box while it is still riding from the edge of the screen, so the arms on the screen take exactly what the server counts, and a change applies at once.
+
+`slotAt` is the moment when the box reaches the third line. Lines stand 3 slots apart, so the box is at the second line 6 seconds later and at the first one 12 seconds later, no matter how many lines the player has.
+
 ### 5.4 Prices
 
 - The worker keeps one counter per type per day, counted **before** sampling.
 - Multiplier = `clamp(sqrt(expected / actual), 0.5, 2)`. Common types use the last 24 h, rare types the last 30 days.
-- Recomputed once a day, and moves at most 20% per day.
+- Recomputed once a day, and moves at most 20% per day. The job runs every hour and does nothing when the prices of the day are ready, so a night without the worker is not a day without prices.
+- `expected` is `EXPECTED_PER_DAY` in `balance.ts`. The first numbers come from 20 minutes on 2026-12-22 and have to be checked after a week.
 - Until a type has 7 days of data (30 for rare), the multiplier is 1.
 - Prices are the same for all players. A stack is valued at the moment of sale.
 - No AI is used for pricing.
@@ -182,6 +187,8 @@ Three slots per line, processed left to right.
 - With a packer, a line needs a free warehouse slot only when a pack is completed. If there is none, the line stops at 9 boxes in the buffer.
 - Machines can be moved between slots and lines for free. No refunds.
 - Rare boxes skip the packer.
+- One packer per line. When it moves to another line, the boxes that wait in it go to the warehouse, so there must be room for them.
+- The notifier is offered in the game from M4, when there is somebody to send to.
 - Maximum value of a $10 box with everything: `10 × 1.5 × 1.3 × 1.3 = $25.35`. Do not add more multipliers.
 
 ### Notifier rules
@@ -235,6 +242,7 @@ Pace from a simple simulation (greedy player, no rare boxes or orders):
 The server does **not** tick factories. It stores what was on the belt and calculates a factory only when someone looks at it.
 
 - `BeltMinute`: one row per minute with up to 30 entries `[slot, type, eventId]`. Kept for 7 days.
+- `Factory.takenSlots`: boxes that a lower line took while the settled moment is between two lines. At most a few numbers.
 - `Factory.settledAt`: the time up to which the factory is calculated.
 
 `settle(factory, minutes, matches, now)` is a pure function in `packages/engine`:
@@ -336,11 +344,11 @@ Everything runs on free plans.
 ```text
 User          id, isGuest, tokenVersion, locale, timezone, createdAt, lastSeenAt
 Identity      id, userId, provider, providerUserId, telegramId?, canMessage     unique(provider, providerUserId)
-Factory       id, userId (unique), moneyCents, warehouseLevel, truckLevel, truckReadyAt, settledAt, version
-Line          id, factoryId, position, armLevel, filterLevel, filter (json), armReadyAt, packBuffer (json)
-LineMachine   id, factoryId, kind, lineId?, slot?                                unique(lineId, slot)
-Stack         factoryId, type, packed, scanned, count                            unique(factoryId, type, packed, scanned)
-SafeItem      id, factoryId, eventId, title, url, caughtAt
+Factory       id, userId (unique), moneyCents, warehouseLevel, truckLevel, truckReadyAt, settledAt, takenSlots (json), version
+Line          factoryId, position, armLevel, filterLevel, filter (json), armReadyAt, packBuffer (json)   key(factoryId, position)
+LineMachine   factoryId, line, slot, kind                                        key(factoryId, line, slot)
+Stack         factoryId, type, packed, count                                     key(factoryId, type, packed)
+SafeItem      factoryId, eventId, type, title, url, caughtAt                     key(factoryId, eventId)
 Event         id, type, source, title, url, occurredAt, meta (json), storyKey?, createdAt   kept 8 days
 BeltMinute    minute (pk), boxes (json)                                          kept 7 days
 TypeDayCount  type, day, count                                                   kept forever
@@ -351,11 +359,13 @@ Notification  id, userId, eventId, status, sentAt                               
 
 `SafeItem` copies the title and link so it survives the 7-day cleanup.
 
+Lines are numbered from 1 at the top and machine places from 1 on the left. The numbers never change, so they are also the ids. `scanned` is added to `Stack` together with the scanner.
+
 ### API
 
 ```text
 GET    /belt/stream                     SSE, public
-GET    /belt/recent                     last 2 minutes, public
+GET    /belt/recent                     last 2 minutes, or everything after `?since`, public
 GET    /events/:id                      box card, public
 GET    /prices                          public
 GET    /health                          public, 503 when the belt has stopped
@@ -368,11 +378,11 @@ POST   /me/identities      DELETE /me/identities/:id
 
 GET    /factory                         settles, returns state + away report
 POST   /factory/lines
-POST   /factory/upgrades                { kind, lineId? }
-PATCH  /factory/lines/:id/filter
-POST   /factory/machines                buy
-PATCH  /factory/machines/:id            move { lineId, slot }
-POST   /factory/sales                   { via: 'truck' | 'black_market', stacks | 'best', safeItemIds? }
+POST   /factory/upgrades                { kind, line? }
+PATCH  /factory/lines/:position/filter
+POST   /factory/machines                buy { kind, line, slot }
+PATCH  /factory/machines                move { from: { line, slot }, to: { line, slot } }
+POST   /factory/sales                   { via: 'truck' | 'black_market', stacks | 'best', safeEventIds? }
 ```
 
 Errors also carry a stable `code` (for example `NOT_ENOUGH_MONEY`). The frontend translates the code; the English `error` text is a fallback and is for logs.
@@ -402,10 +412,10 @@ A single throwaway page, no backend: the browser reads the Wikipedia stream, box
 
 ### M2 — Factory
 
-- [ ] Lines, arms, filters, packer, warehouse, safe, truck, black market, upgrades
-- [ ] Guest factory is created on the first action
-- [ ] First sale is possible within 10 seconds of opening the page
-- [ ] The client and the server agree on the state after every sync
+- [x] Lines, arms, filters, packer, warehouse, safe, truck, black market, upgrades
+- [x] Guest factory is created on the first action
+- [x] First sale is possible within 10 seconds of opening the page
+- [x] The client and the server agree on the state after every sync
 
 ### M3 — Away
 

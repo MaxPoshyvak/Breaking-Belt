@@ -11,6 +11,20 @@ export const errorCodeSchema = z.enum([
     'CONFLICT',
     'RATE_LIMITED',
     'INTERNAL_ERROR',
+    // Rules of the game.
+    'FACTORY_NOT_FOUND',
+    'LINE_NOT_FOUND',
+    'MACHINE_NOT_FOUND',
+    'NOT_ENOUGH_MONEY',
+    'MAX_LEVEL',
+    'FILTER_LEVEL_TOO_LOW',
+    'SLOT_TAKEN',
+    'PACKER_ON_LINE',
+    'WAREHOUSE_FULL',
+    'NOT_ENOUGH_STOCK',
+    'NOTHING_TO_SELL',
+    'TRUCK_AWAY',
+    'TRUCK_TOO_SMALL',
     // The client itself could not reach the API or understand the answer.
     'NETWORK_ERROR',
 ]);

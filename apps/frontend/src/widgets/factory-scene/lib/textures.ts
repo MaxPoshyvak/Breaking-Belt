@@ -1,30 +1,8 @@
-import { createCanvas, createRandom } from '@/shared/lib/pixi/pixel-art';
-import { BELT, FURNACE, MOUTH, SLOT_GAP } from './layout';
+import { createCanvas, createRandom, fill, INK, noise, SHADOW, type Context } from '@/shared/lib/pixi/pixel-art';
+import { BELT, FURNACE, LINE_BELT, lineY, MOUTH, SLOT_GAP, STRIP } from './layout';
 
-type Context = CanvasRenderingContext2D;
-
-const INK = '#1a1918';
-const SHADOW = 'rgb(26 25 24 / 0.3)';
 const GROUND = ['#574c3a', '#5c513e', '#524736', '#4d4333'];
 const CONCRETE = ['#706f6a', '#74736e', '#6b6a65', '#66655f'];
-
-const fill = (context: Context, color: string, x: number, y: number, width: number, height: number) => {
-    context.fillStyle = color;
-    context.fillRect(x, y, width, height);
-};
-
-/** Fine noise of four close shades. The first one is the main color. */
-const noise = (context: Context, colors: string[], x: number, y: number, width: number, height: number, seed: number) => {
-    const random = createRandom(seed);
-    fill(context, colors[0]!, x, y, width, height);
-    for (let row = y; row < y + height; row++) {
-        for (let column = x; column < x + width; column++) {
-            const value = random();
-            if (value < 0.5) continue;
-            fill(context, colors[value < 0.72 ? 1 : value < 0.94 ? 2 : 3]!, column, row, 1, 1);
-        }
-    }
-};
 
 const drawGround = (context: Context, width: number, height: number) => {
     noise(context, GROUND, 0, 0, width, height, 7);
@@ -96,11 +74,31 @@ const drawFurnace = (context: Context) => {
     fill(context, '#4c4c4a', 112, 0, 2, top - 4);
 };
 
+/** Concrete, rails and shadows of one line. The belt itself moves, so it is drawn in the scene. */
+const drawLine = (context: Context, y: number, width: number) => {
+    const { left, top, height } = STRIP;
+    noise(context, CONCRETE, left, y + top, width - left, height, 5 + y);
+    fill(context, '#55544f', left, y + top, width - left, 1);
+    fill(context, '#55544f', left, y + top + height - 1, width - left, 1);
+    fill(context, '#55544f', left, y + top, 1, height);
+
+    const belt = { x: LINE_BELT.left, y: y + LINE_BELT.top, width: width - LINE_BELT.left };
+    fill(context, SHADOW, belt.x, belt.y + LINE_BELT.height, belt.width, 4);
+    fill(context, INK, belt.x, belt.y, belt.width, LINE_BELT.height);
+    fill(context, '#969286', belt.x, belt.y + 1, belt.width, 3);
+    fill(context, '#6f6c62', belt.x, belt.y + LINE_BELT.height - 4, belt.width, 3);
+    for (let x = belt.x + 3; x < width; x += 24) {
+        fill(context, '#55544f', x, belt.y + 2, 1, 1);
+        fill(context, '#44423c', x, belt.y + LINE_BELT.height - 3, 1, 1);
+    }
+};
+
 /** Everything that never moves, in one picture. */
-export const drawBackground = (width: number, height: number): HTMLCanvasElement => {
+export const drawBackground = (width: number, height: number, lines: readonly number[]): HTMLCanvasElement => {
     const { canvas, context } = createCanvas(width, height);
     drawGround(context, width, height);
     drawBelt(context, height);
+    for (const position of lines) drawLine(context, lineY(position), width);
     drawFurnace(context);
     drawGlow(context);
     return canvas;
@@ -118,6 +116,7 @@ export const drawBeltTile = (): HTMLCanvasElement => {
     }
     return canvas;
 };
+
 
 export const FLAME = { width: MOUTH.width - 6, height: 32 };
 
@@ -146,36 +145,5 @@ export const drawRareGlow = (): HTMLCanvasElement => {
         fill(context, color, margin, margin + 3, 3, size - 6);
         fill(context, color, margin + size - 3, margin + 3, 3, size - 6);
     }
-    return canvas;
-};
-
-/** Size at which one pixel of the Tiny5 font is exactly one art pixel. */
-const LABEL_FONT_PX = 8;
-
-/** A steel sign. Its width follows the text, because Ukrainian is often longer. */
-export const drawSign = (text: string, fontFamily: string): HTMLCanvasElement => {
-    const probe = createCanvas(1, 1).context;
-    const font = `${LABEL_FONT_PX}px ${fontFamily}`;
-    probe.font = font;
-    const width = Math.ceil(probe.measureText(text).width) + 11;
-    const { canvas, context } = createCanvas(width, 15);
-
-    // The browser smooths letters. Keep only full pixels, so they stay as sharp as the sprites.
-    context.font = font;
-    context.fillStyle = '#ece4d0';
-    context.textBaseline = 'alphabetic';
-    context.fillText(text, 6, 10);
-    const pixels = context.getImageData(0, 0, width, 15);
-    for (let i = 3; i < pixels.data.length; i += 4) pixels.data[i] = pixels.data[i]! > 127 ? 255 : 0;
-    context.putImageData(pixels, 0, 0);
-
-    context.globalCompositeOperation = 'destination-over';
-    fill(context, '#31312f', 1, 1, width - 2, 13);
-    context.globalCompositeOperation = 'source-over';
-    fill(context, '#55554f', 1, 1, width - 2, 1);
-    fill(context, INK, 0, 0, width, 1);
-    fill(context, INK, 0, 14, width, 1);
-    fill(context, INK, 0, 0, 1, 15);
-    fill(context, INK, width - 1, 0, 1, 15);
     return canvas;
 };

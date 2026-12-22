@@ -1,6 +1,6 @@
-import { HISTORY_DAYS } from '@my-app/engine';
+import { comparedDays, HISTORY_DAYS, nextMultiplier, PRICE_CHANGE } from '@my-app/engine';
 import { Prisma, PrismaClient } from '@my-app/database';
-import { beltMinuteBoxesSchema, eventTypeSchema, type NewEvent } from '@my-app/types';
+import { beltMinuteBoxesSchema, EVENT_TYPES, eventTypeSchema, type NewEvent } from '@my-app/types';
 import { PrismaPg } from '@prisma/adapter-pg';
 import type { BeltStore } from '../world/belt';
 import type { DayCount } from '../world/counters';
@@ -63,7 +63,7 @@ export class WorldStore implements BeltStore {
     }
 
     /** Deletes the history nobody can need any more. Safe to run at any time and any number of times. */
-    async deleteOld(now: Date): Promise<{ events: number; minutes: number }> {
+    async deleteOld(now: Date): Promise<{ events: number; minutes: number; actions: number }> {
         const minutes = await this.prisma.beltMinute.deleteMany({
             where: { minute: { lt: new Date(now.getTime() - HISTORY_DAYS * DAY_MS) } },
         });
@@ -71,7 +71,36 @@ export class WorldStore implements BeltStore {
         const events = await this.prisma.event.deleteMany({
             where: { createdAt: { lt: new Date(now.getTime() - (HISTORY_DAYS + 1) * DAY_MS) } },
         });
-        return { events: events.count, minutes: minutes.count };
+        const actions = await this.prisma.actionLog.deleteMany({
+            where: { createdAt: { lt: new Date(now.getTime() - DAY_MS) } },
+        });
+        return { events: events.count, minutes: minutes.count, actions: actions.count };
+    }
+
+    /** Sets the prices of the current UTC day from the counters of the days before. Running it again changes nothing. */
+    async updatePrices(now: Date): Promise<void> {
+        const today = new Date(now.toISOString().slice(0, 10));
+        const daysAgo = (days: number) => new Date(today.getTime() - days * DAY_MS);
+        const counts = await this.prisma.typeDayCount.findMany({
+            where: { day: { gte: daysAgo(PRICE_CHANGE.rareDays), lt: today } },
+        });
+        const knownDays = new Set(counts.map(({ day }) => day.getTime())).size;
+        for (const type of EVENT_TYPES) {
+            const from = daysAgo(comparedDays(type));
+            const happened = counts
+                .filter((row) => row.type === type && row.day >= from)
+                .reduce((sum, { count }) => sum + count, 0);
+            const previous = await this.prisma.typePrice.findFirst({
+                where: { type, day: { lt: today } },
+                orderBy: { day: 'desc' },
+            });
+            const multiplier = nextMultiplier(type, happened, knownDays, previous?.multiplier ?? 1000);
+            await this.prisma.typePrice.upsert({
+                where: { type_day: { type, day: today } },
+                create: { type, day: today, multiplier },
+                update: { multiplier },
+            });
+        }
     }
 
     /**

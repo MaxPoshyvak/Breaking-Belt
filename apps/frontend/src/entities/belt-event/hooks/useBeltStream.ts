@@ -47,6 +47,8 @@ export const useBeltStream = () => {
             disconnect();
             const stream = new EventSource(beltEventService.streamUrl());
             const request = new AbortController();
+            // Read before the stream adds new slots and hides the gap.
+            const since = timeline.knownUntil;
             source = stream;
             recent = request;
             waitForNext();
@@ -54,7 +56,7 @@ export const useBeltStream = () => {
             // First the live stream, then the last minutes: this way no slot falls between them.
             stream.onopen = async () => {
                 try {
-                    const belt = await beltEventService.getRecent(request.signal);
+                    const belt = await beltEventService.getRecent(since, request.signal);
                     if (!request.signal.aborted) timeline.addRecent(belt, Date.now());
                 } catch {
                     if (!request.signal.aborted) fail();

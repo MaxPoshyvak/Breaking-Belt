@@ -1,31 +1,61 @@
 'use client';
 
-import { EVENT_TYPES } from '@my-app/types';
+import type { MachinePlace } from '@my-app/types';
 import { useTranslations } from 'next-intl';
-import { useEffect, useEffectEvent, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import {
+    useEffect,
+    useEffectEvent,
+    useRef,
+    useState,
+    type KeyboardEvent,
+    type MouseEvent,
+    type PointerEvent,
+    type UIEvent,
+} from 'react';
 import type { BeltTimeline } from '@/entities/belt-event';
+import { useFactory, useFactoryStore } from '@/entities/factory';
 import type { Viewport } from '@/shared/lib/pixi/viewport';
-import type { FactoryScene as Scene, TypeLabels } from '../lib/createFactoryScene';
+import type { FactoryScene as Scene } from '../lib/createFactoryScene';
+import { worldHeight } from '../lib/layout';
+import { SceneButtons } from './SceneButtons';
+import { useSceneModel } from './useSceneModel';
 
 interface Props {
     timeline: BeltTimeline;
     viewport: Viewport;
     /** Font of the signs inside the scene. */
     labelFont: string;
+    /** Covered by the warehouse: does not draw and can not be pressed. */
+    isCovered: boolean;
     onOpenBox: (eventId: number) => void;
+    onOpenLine: (position: number) => void;
+    onOpenPlace: (place: MachinePlace) => void;
+    onOpenNewLine: () => void;
 }
 
-const STEPS: Record<string, 1 | -1> = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
+const STEPS: Record<string, 1 | -1> = { ArrowDown: 1, ArrowUp: -1 };
+/** The warehouse needs this long to slide over the factory. */
+const COVER_MS = 400;
 
-export const FactoryScene = ({ timeline, viewport, labelFont, onOpenBox }: Props) => {
+export const FactoryScene = ({
+    timeline,
+    viewport,
+    labelFont,
+    isCovered,
+    onOpenBox,
+    onOpenLine,
+    onOpenPlace,
+    onOpenNewLine,
+}: Props) => {
     const host = useRef<HTMLDivElement>(null);
     const scene = useRef<Scene | null>(null);
     const [announced, setAnnounced] = useState('');
     const t = useTranslations('scene');
     const tType = useTranslations('eventType');
-
-    const readLabels = (): TypeLabels =>
-        Object.fromEntries(EVENT_TYPES.map((type) => [type, tType(type)])) as TypeLabels;
+    const store = useFactoryStore();
+    const model = useSceneModel(useFactory()?.factory);
+    // The factory changes at every belt slot, but the picture of the machines much more rarely.
+    const modelKey = JSON.stringify(model);
 
     const create = useEffectEvent(async (element: HTMLDivElement) => {
         // Pixi draws text with the font as it is at that moment, so the font has to be here first.
@@ -37,15 +67,16 @@ export const FactoryScene = ({ timeline, viewport, labelFont, onOpenBox }: Props
         return createFactoryScene({
             host: element,
             timeline,
+            source: store,
             viewport,
-            labels: readLabels(),
+            model,
             labelFont,
             calm: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
         });
     });
     const syncScene = useEffectEvent((created: Scene) => {
         created.resize(viewport);
-        created.setLabels(readLabels());
+        created.setModel(model);
     });
 
     useEffect(() => {
@@ -55,7 +86,7 @@ export const FactoryScene = ({ timeline, viewport, labelFont, onOpenBox }: Props
         void create(element).then((created) => {
             if (isGone) return created.destroy();
             scene.current = created;
-            // The window or the language may have changed while Pixi was loading.
+            // The window, the language or the factory may have changed while Pixi was loading.
             syncScene(created);
         });
         return () => {
@@ -68,22 +99,29 @@ export const FactoryScene = ({ timeline, viewport, labelFont, onOpenBox }: Props
     useEffect(() => scene.current?.resize(viewport), [viewport]);
     useEffect(() => {
         if (scene.current) syncScene(scene.current);
-    }, [tType]);
+    }, [modelKey]);
+    useEffect(() => {
+        if (!isCovered) return scene.current?.setPaused(false);
+        const timer = setTimeout(() => scene.current?.setPaused(true), COVER_MS);
+        return () => clearTimeout(timer);
+    }, [isCovered]);
 
-    const pointOf = (event: PointerEvent) => ({ x: event.clientX, y: event.clientY });
+    const pointOf = (event: MouseEvent) => ({ x: event.clientX, y: event.clientY });
 
     const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
-        const point = pointOf(event);
-        scene.current?.setPointer(point);
-        event.currentTarget.style.cursor = scene.current?.boxAt(point) ? 'pointer' : '';
+        const isFree = event.target instanceof Element && !event.target.closest('button');
+        scene.current?.setPointer(isFree ? pointOf(event) : null);
+        event.currentTarget.style.cursor = isFree && scene.current?.boxAt(pointOf(event)) ? 'pointer' : '';
     };
 
-    const onPointerDown = (event: PointerEvent) => {
+    const onClick = (event: MouseEvent) => {
+        if (event.target instanceof Element && event.target.closest('button')) return;
         const box = scene.current?.boxAt(pointOf(event));
         if (box) onOpenBox(box.eventId);
     };
 
     const onKeyDown = (event: KeyboardEvent) => {
+        if (event.target !== event.currentTarget) return;
         const step = STEPS[event.key];
         if (step) {
             event.preventDefault();
@@ -96,23 +134,40 @@ export const FactoryScene = ({ timeline, viewport, labelFont, onOpenBox }: Props
         }
     };
 
+    const rows = model.lines.length + (model.newLineLabel === null ? 0 : 1);
     return (
-        <>
+        <div inert={isCovered}>
+            <div ref={host} aria-hidden className="fixed inset-0 overflow-hidden" />
+            {/* The page scrolls these buttons, and the picture under them follows. */}
             <div
-                ref={host}
                 role="application"
                 tabIndex={0}
                 aria-label={t('label')}
-                className="fixed inset-0 overflow-hidden -outline-offset-2"
+                className="fixed inset-0 overflow-x-hidden overflow-y-auto overscroll-none -outline-offset-2"
+                onScroll={(event: UIEvent<HTMLDivElement>) =>
+                    scene.current?.setScroll(event.currentTarget.scrollTop / viewport.unit)
+                }
                 onPointerMove={onPointerMove}
                 onPointerLeave={() => scene.current?.setPointer(null)}
-                onPointerDown={onPointerDown}
+                onClick={onClick}
                 onKeyDown={onKeyDown}
                 onBlur={() => scene.current?.clearPick()}
-            />
+            >
+                <div
+                    className="relative overflow-hidden"
+                    style={{ height: Math.floor(worldHeight(rows, viewport.height) * viewport.unit) }}
+                >
+                    <SceneButtons
+                        model={model}
+                        onOpenLine={onOpenLine}
+                        onOpenPlace={onOpenPlace}
+                        onOpenNewLine={onOpenNewLine}
+                    />
+                </div>
+            </div>
             <p className="sr-only" aria-live="polite">
                 {announced}
             </p>
-        </>
+        </div>
     );
 };

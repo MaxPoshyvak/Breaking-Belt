@@ -1,0 +1,174 @@
+import { describe, expect, test } from 'bun:test';
+import { EVENT_TYPES, type FactoryState, type LineFilter } from '@my-app/types';
+import { ARM, EXPECTED_PER_DAY, FILTER, LINES, PACKER, PRICE_CHANGE, TRUCK, WAREHOUSE } from './balance';
+import { buyLine, buyMachine, buyUpgrade, createStarterFactory, moveMachine, nextPackerCost, setFilter } from './build';
+import { isFilterAllowed, matchesKeywords } from './filter';
+import { BASE_MULTIPLIERS, nextMultiplier, stackValue } from './prices';
+import { pickBest, sell } from './sale';
+import { makeFactory, makeLine, START } from './testing';
+
+const EDITS: LineFilter = { kind: 'type', type: 'edit' };
+const stack = (count: number, packed = false) => ({ type: 'edit' as const, packed, count });
+const rich = (extra: Partial<FactoryState> = {}) => makeFactory({ moneyCents: 100_000_000, ...extra });
+
+test('all upgrades cost $111,150 together', () => {
+    const sum = (costs: readonly number[]) => costs.reduce((total, cost) => total + cost, 0);
+    const lines = LINES.costs.length + 1;
+    const total =
+        (sum(ARM.costs) + sum(FILTER.costs)) * lines +
+        [WAREHOUSE.costs, TRUCK.costs, LINES.costs, PACKER.costs].reduce((all, costs) => all + sum(costs), 0);
+    expect(total).toBe(11_115_000);
+});
+
+test('the starter stock brings $42 by truck', () => {
+    const sold = sell(createStarterFactory(START), { via: 'truck', stacks: 'best' }, BASE_MULTIPLIERS, START);
+    expect(sold.moneyCents).toBe(4200);
+    expect(sold.stacks).toEqual([]);
+});
+
+describe('prices', () => {
+    test('truck, black market, pack and rarity multiply the base price', () => {
+        const twice = { ...BASE_MULTIPLIERS, edit: 2000 };
+        expect(stackValue(stack(1), BASE_MULTIPLIERS, 'truck')).toBe(200);
+        expect(stackValue(stack(1), BASE_MULTIPLIERS, 'black_market')).toBe(140);
+        expect(stackValue(stack(1, true), BASE_MULTIPLIERS, 'truck')).toBe(2600);
+        expect(stackValue(stack(1), twice, 'truck')).toBe(400);
+        expect(stackValue(stack(3, true), twice, 'black_market')).toBe(3 * 2600 * 2 * 0.7);
+    });
+
+    test('a stack is rounded down once', () => {
+        const odd = { ...BASE_MULTIPLIERS, edit: 1003 };
+        expect(stackValue(stack(1), odd, 'black_market')).toBe(140); // 140.42
+        expect(stackValue(stack(3), odd, 'black_market')).toBe(421); // 421.26
+    });
+
+    test('the largest possible stack is still an exact number', () => {
+        const most = Math.max(...WAREHOUSE.slots);
+        const top = Object.fromEntries(EVENT_TYPES.map((type) => [type, PRICE_CHANGE.max])) as typeof BASE_MULTIPLIERS;
+        const exact = (BigInt(most) * 50_000n * 2n * 13n * 7n) / 10n;
+        expect(BigInt(stackValue({ type: 'ai_release', packed: true, count: most }, top, 'black_market'))).toBe(exact);
+    });
+
+    test('a type gets dearer when it is rare, slowly and within limits', () => {
+        const usual = EXPECTED_PER_DAY.edit;
+        expect(nextMultiplier('edit', usual, 7, 1000)).toBe(1000);
+        expect(nextMultiplier('edit', usual / 1.21, 7, 1000)).toBe(1100);
+        expect(nextMultiplier('edit', usual / 100, 7, 1000)).toBe(1200);
+        expect(nextMultiplier('edit', usual * 100, 7, 1000)).toBe(800);
+        expect(nextMultiplier('edit', 0, 7, 1900)).toBe(2000);
+        expect(nextMultiplier('edit', usual * 100, 7, 510)).toBe(500);
+    });
+
+    test('there is no change until there is enough data', () => {
+        expect(nextMultiplier('edit', 0, 6, 1000)).toBe(1000);
+        expect(nextMultiplier('ai_release', 0, 29, 1000)).toBe(1000);
+        expect(nextMultiplier('ai_release', 0, 30, 1000)).toBe(1200);
+    });
+});
+
+describe('selling', () => {
+    const stock = makeFactory({
+        stacks: [stack(30), stack(4, true), { type: 'new_article', packed: false, count: 3 }],
+        safe: [{ eventId: 7, type: 'ai_release', caughtAt: START }],
+    });
+
+    test('"best" fills the truck with the most valuable boxes', () => {
+        const best = pickBest(stock, BASE_MULTIPLIERS, 'truck');
+        expect(best).toEqual([stack(4, true), { type: 'new_article', packed: false, count: 3 }, stack(13)]);
+    });
+
+    test('the truck leaves and is back in 5 minutes', () => {
+        const sold = sell(stock, { via: 'truck', stacks: [stack(1)] }, BASE_MULTIPLIERS, START);
+        const again = (now: number) => () => sell(sold, { via: 'truck', stacks: [stack(1)] }, BASE_MULTIPLIERS, now);
+        expect(again(START + 5 * 60_000 - 1)).toThrow('TRUCK_AWAY');
+        expect(again(START + 5 * 60_000)().moneyCents).toBe(400);
+        expect(sell(sold, { via: 'black_market', stacks: [stack(1)] }, BASE_MULTIPLIERS, START).moneyCents).toBe(340);
+    });
+
+    test('a box from the safe takes a place in the truck or goes for 70%', () => {
+        const sale = { stacks: [], safeEventIds: [7, 7] };
+        const byTruck = sell(stock, { via: 'truck', ...sale }, BASE_MULTIPLIERS, START);
+        expect([byTruck.moneyCents, byTruck.safe]).toEqual([50_000, []]);
+        expect(sell(stock, { via: 'black_market', ...sale }, BASE_MULTIPLIERS, START).moneyCents).toBe(35_000);
+        const tooMuch = { via: 'truck' as const, stacks: [stack(20)], safeEventIds: [7] };
+        expect(() => sell(stock, tooMuch, BASE_MULTIPLIERS, START)).toThrow('TRUCK_TOO_SMALL');
+    });
+
+    test('nobody can sell what they do not have', () => {
+        const sellStacks = (stacks: FactoryState['stacks'], safeEventIds: number[] = []) => () =>
+            sell(stock, { via: 'black_market', stacks, safeEventIds }, BASE_MULTIPLIERS, START);
+        expect(sellStacks([stack(31)])).toThrow('NOT_ENOUGH_STOCK');
+        // The same stack twice is counted together.
+        expect(sellStacks([stack(20), stack(20)])).toThrow('NOT_ENOUGH_STOCK');
+        expect(sellStacks([], [8])).toThrow('NOT_ENOUGH_STOCK');
+        expect(sellStacks([])).toThrow('NOTHING_TO_SELL');
+    });
+});
+
+describe('building', () => {
+    test('an upgrade costs money and has a last level', () => {
+        const poor = makeFactory({ moneyCents: ARM.costs[0] - 1 });
+        expect(() => buyUpgrade(poor, { kind: 'arm', line: 1 })).toThrow('NOT_ENOUGH_MONEY');
+        let state = rich();
+        for (const cost of ARM.costs) {
+            const next = buyUpgrade(state, { kind: 'arm', line: 1 });
+            expect(state.moneyCents - next.moneyCents).toBe(cost);
+            state = next;
+        }
+        expect(state.lines[0]!.armLevel).toBe(5);
+        expect(() => buyUpgrade(state, { kind: 'arm', line: 1 })).toThrow('MAX_LEVEL');
+        expect(() => buyUpgrade(state, { kind: 'arm', line: 2 })).toThrow('LINE_NOT_FOUND');
+    });
+
+    test('lines are added under the last one, three at most', () => {
+        const three = buyLine(buyLine(rich(), START), START);
+        expect(three.lines.map(({ position }) => position)).toEqual([1, 2, 3]);
+        expect(() => buyLine(three, START)).toThrow('MAX_LEVEL');
+    });
+
+    test('a filter needs its level', () => {
+        const state = rich();
+        expect(() => setFilter(state, 1, EDITS)).toThrow('FILTER_LEVEL_TOO_LOW');
+        const next = setFilter(buyUpgrade(state, { kind: 'filter', line: 1 }), 1, EDITS);
+        expect(next.lines[0]!.filter).toEqual(EDITS);
+        const keywords = (count: number): LineFilter => ({
+            kind: 'custom',
+            types: ['edit'],
+            keywords: Array.from({ length: count }, (_, i) => `word${i}`),
+        });
+        expect([isFilterAllowed(keywords(5), 3), isFilterAllowed(keywords(6), 3)]).toEqual([true, false]);
+    });
+
+    test('keywords ignore case, also in Ukrainian', () => {
+        expect(matchesKeywords('Новини Києва', ['КИЄВ'])).toBe(true);
+        expect(matchesKeywords('Claude 5 is out', ['gemini', 'claude'])).toBe(true);
+        expect(matchesKeywords('Prague', ['praha'])).toBe(false);
+    });
+
+    const twoLines = rich({ lines: [makeLine(1, EDITS), makeLine(2, EDITS), makeLine(3, EDITS, { filterLevel: 1 })] });
+
+    test('packers need filter level 2, a free place and a line of their own', () => {
+        const state = buyMachine(twoLines, { kind: 'packer', line: 1, slot: 1 });
+        expect(state.moneyCents).toBe(twoLines.moneyCents - PACKER.costs[0]);
+        expect(nextPackerCost(state)).toBe(PACKER.costs[1]);
+        expect(() => buyMachine(state, { kind: 'packer', line: 1, slot: 1 })).toThrow('SLOT_TAKEN');
+        expect(() => buyMachine(state, { kind: 'packer', line: 1, slot: 2 })).toThrow('PACKER_ON_LINE');
+        expect(() => buyMachine(state, { kind: 'packer', line: 3, slot: 1 })).toThrow('FILTER_LEVEL_TOO_LOW');
+        expect(() => buyMachine(state, { kind: 'packer', line: 2, slot: 4 })).toThrow('MACHINE_NOT_FOUND');
+    });
+
+    test('moving a packer is free and loses no boxes', () => {
+        const bought = buyMachine(twoLines, { kind: 'packer', line: 1, slot: 1 });
+        const waiting = { ...bought, lines: [makeLine(1, EDITS, { packBuffer: { edit: 7 } }), ...bought.lines.slice(1)] };
+        const sameLine = moveMachine(waiting, { line: 1, slot: 1 }, { line: 1, slot: 3 });
+        expect(sameLine.lines[0]!.packBuffer).toEqual({ edit: 7 });
+        const moved = moveMachine(waiting, { line: 1, slot: 1 }, { line: 2, slot: 2 });
+        expect(moved.machines).toEqual([{ kind: 'packer', line: 2, slot: 2 }]);
+        expect(moved.stacks).toEqual([stack(7)]);
+        expect(moved.lines[0]!.packBuffer).toEqual({});
+        expect(moved.moneyCents).toBe(waiting.moneyCents);
+        const full = { ...waiting, stacks: [stack(95)] };
+        expect(() => moveMachine(full, { line: 1, slot: 1 }, { line: 2, slot: 2 })).toThrow('WAREHOUSE_FULL');
+        expect(() => moveMachine(waiting, { line: 2, slot: 1 }, { line: 2, slot: 2 })).toThrow('MACHINE_NOT_FOUND');
+    });
+});
