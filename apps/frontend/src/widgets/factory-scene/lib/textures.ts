@@ -1,32 +1,14 @@
-import { createCanvas, createRandom, fill, INK, noise, SHADOW, type Context } from '@/shared/lib/pixi/pixel-art';
-import { BELT, FURNACE, LINE_BELT, lineY, MOUTH, SLOT_GAP, STRIP } from './layout';
+import { createCanvas, createRandom, fill, INK, SHADOW, type Context } from '@/shared/lib/pixi/pixel-art';
+import { BELT, FURNACE, LINE_BELT, lineY, MOUTH, SIGN, SLOT_GAP, STRIP } from './layout';
+import { drawGrass, drawPlanks, drawPlants } from './scenery';
 
-const GROUND = ['#574c3a', '#5c513e', '#524736', '#4d4333'];
-const CONCRETE = ['#706f6a', '#74736e', '#6b6a65', '#66655f'];
-
-const drawGround = (context: Context, width: number, height: number) => {
-    noise(context, GROUND, 0, 0, width, height, 7);
-    const random = createRandom(91);
-    for (let i = 0; i < (width * height) / 900; i++) {
-        const x = Math.floor(random() * width);
-        const y = Math.floor(random() * height);
-        if (random() > 0.4) {
-            fill(context, '#4b5a34', x, y, 1, 1);
-            fill(context, '#4b5a34', x + 2, y + 1, 1, 1);
-            fill(context, '#47522f', x + 1, y + 3, 1, 1);
-        } else {
-            fill(context, '#7a6d54', x, y, 2, 1);
-            fill(context, '#6b5f49', x + 3, y + 2, 1, 1);
-        }
-    }
-};
+const SHADE = 'rgb(20 34 18 / 0.35)';
 
 const drawBelt = (context: Context, height: number) => {
     const { left, width, top } = BELT;
     const length = height - top;
-    noise(context, CONCRETE, left - 12, top, width + 24, length, 3);
-    fill(context, '#55544f', left - 12, top, 1, length);
-    fill(context, '#55544f', left + width + 11, top, 1, length);
+    fill(context, SHADE, left + width + 13, top, 3, length);
+    drawPlanks(context, left - 13, top, width + 26, length, 9);
     fill(context, SHADOW, left + width + 4, top, 5, length);
     fill(context, INK, left - 4, top, width + 8, length);
     fill(context, '#969286', left - 3, top, 3, length);
@@ -77,10 +59,8 @@ const drawFurnace = (context: Context) => {
 /** Concrete, rails and shadows of one line. The belt itself moves, so it is drawn in the scene. */
 const drawLine = (context: Context, y: number, width: number) => {
     const { left, top, height } = STRIP;
-    noise(context, CONCRETE, left, y + top, width - left, height, 5 + y);
-    fill(context, '#55544f', left, y + top, width - left, 1);
-    fill(context, '#55544f', left, y + top + height - 1, width - left, 1);
-    fill(context, '#55544f', left, y + top, 1, height);
+    fill(context, SHADE, left, y + top + height, width - left, 4);
+    drawPlanks(context, left, y + top, width - left + 1, height, 10);
 
     const belt = { x: LINE_BELT.left, y: y + LINE_BELT.top, width: width - LINE_BELT.left };
     fill(context, SHADOW, belt.x, belt.y + LINE_BELT.height, belt.width, 4);
@@ -96,7 +76,14 @@ const drawLine = (context: Context, y: number, width: number) => {
 /** Everything that never moves, in one picture. */
 export const drawBackground = (width: number, height: number, lines: readonly number[]): HTMLCanvasElement => {
     const { canvas, context } = createCanvas(width, height);
-    drawGround(context, width, height);
+    drawGrass(context, width, height);
+    drawPlants(context, width, height, [
+        { x: FURNACE.left - 34, y: 0, width: FURNACE.width + 40, height: FURNACE.bottom + 12 },
+        { x: BELT.left - 14, y: 0, width: BELT.width + 30, height },
+        ...lines.map((line) => ({ x: STRIP.left, y: lineY(line) + STRIP.top, width, height: STRIP.height + 4 })),
+        // The sign of the next line.
+        { x: SIGN.left, y: lineY(lines.length + 1) - 30, width: 130, height: 22 },
+    ]);
     drawBelt(context, height);
     for (const position of lines) drawLine(context, lineY(position), width);
     drawFurnace(context);

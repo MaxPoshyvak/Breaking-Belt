@@ -14,12 +14,12 @@ How the game looks. Measured from the pictures in `docs/design.pdf`, which are t
 | Pack (10 boxes) | 20×16 |
 | Main belt | 31 wide, 39 with rails |
 | Line belt | 23 high |
-| Concrete strip under a line | 60 high |
+| Wooden deck under a line | 60 high |
 | Distance between lines | 84, exactly three places on the main belt |
 | Machine | 58×48, the antenna and the hopper stick out above |
 | Empty slot | 60×48, dashed |
 | Furnace | 72×54, plus the chimney |
-| Shelf | 130×80 |
+| Rack in the warehouse | 3×2 bays, 122×77 each, in one frame |
 | Sign with a label | 15 high, width follows the text |
 
 ## Light, outline, texture
@@ -27,8 +27,12 @@ How the game looks. Measured from the pictures in `docs/design.pdf`, which are t
 - Light comes from the top left: a lighter edge on top and left, a darker edge on the bottom and right.
 - Outline: 1 pixel, near black `#1a1918`. Every object has it. No pure black.
 - Shadow: a flat dark shape, about 30% opacity, moved down and right. No blur.
-- Large surfaces (ground, concrete, steel) have fine noise of a few close shades. Small sprites have clean flat colors.
+- Large surfaces (grass, stone, steel) have fine noise of a few close shades. Small sprites have clean flat colors.
 - Glow only on fire and on the rare box, in hard steps, not as a soft gradient.
+
+## Highlight
+
+- What the mouse or the focus is on gets a 1 pixel yellow line around its real shape. The shape is never filled and never a rectangle around the object.
 
 ## Colors
 
@@ -36,8 +40,8 @@ Median colors of each surface. Shades for light and dark edges are built around 
 
 | Where | Color |
 |---|---|
-| Ground outside | `#574c3a` |
-| Concrete under lines | `#706f6a` |
+| Grass outside | `#5f8a3c`, with trees, bushes, flowers, stones and at most two ponds |
+| Wood under belts | `#8a5a3c` |
 | Belt | `#383737` |
 | Belt rail | `#969286` |
 | Belt arrows, dashed slots | muted yellow, close to `#c49638` |

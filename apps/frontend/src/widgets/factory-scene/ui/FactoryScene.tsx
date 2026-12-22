@@ -25,8 +25,10 @@ interface Props {
     viewport: Viewport;
     /** Font of the signs inside the scene. */
     labelFont: string;
-    /** Covered by the warehouse: does not draw and can not be pressed. */
-    isCovered: boolean;
+    /** The player looks at the warehouse, so nothing here can be pressed. */
+    isAway: boolean;
+    /** Out of sight completely: does not draw. */
+    isPaused: boolean;
     onOpenBox: (eventId: number) => void;
     onOpenLine: (position: number) => void;
     onOpenPlace: (place: MachinePlace) => void;
@@ -34,14 +36,13 @@ interface Props {
 }
 
 const STEPS: Record<string, 1 | -1> = { ArrowDown: 1, ArrowUp: -1 };
-/** The warehouse needs this long to slide over the factory. */
-const COVER_MS = 400;
 
 export const FactoryScene = ({
     timeline,
     viewport,
     labelFont,
-    isCovered,
+    isAway,
+    isPaused,
     onOpenBox,
     onOpenLine,
     onOpenPlace,
@@ -77,6 +78,7 @@ export const FactoryScene = ({
     const syncScene = useEffectEvent((created: Scene) => {
         created.resize(viewport);
         created.setModel(model);
+        created.setPaused(isPaused);
     });
 
     useEffect(() => {
@@ -101,10 +103,8 @@ export const FactoryScene = ({
         if (scene.current) syncScene(scene.current);
     }, [modelKey]);
     useEffect(() => {
-        if (!isCovered) return scene.current?.setPaused(false);
-        const timer = setTimeout(() => scene.current?.setPaused(true), COVER_MS);
-        return () => clearTimeout(timer);
-    }, [isCovered]);
+        scene.current?.setPaused(isPaused);
+    }, [isPaused]);
 
     const pointOf = (event: MouseEvent) => ({ x: event.clientX, y: event.clientY });
 
@@ -136,14 +136,14 @@ export const FactoryScene = ({
 
     const rows = model.lines.length + (model.newLineLabel === null ? 0 : 1);
     return (
-        <div inert={isCovered}>
-            <div ref={host} aria-hidden className="fixed inset-0 overflow-hidden" />
+        <div inert={isAway} className="absolute inset-0">
+            <div ref={host} aria-hidden className="absolute inset-0 overflow-hidden" />
             {/* The page scrolls these buttons, and the picture under them follows. */}
             <div
                 role="application"
                 tabIndex={0}
                 aria-label={t('label')}
-                className="fixed inset-0 overflow-x-hidden overflow-y-auto overscroll-none -outline-offset-2"
+                className="absolute inset-0 overflow-x-hidden overflow-y-auto overscroll-none -outline-offset-2"
                 onScroll={(event: UIEvent<HTMLDivElement>) =>
                     scene.current?.setScroll(event.currentTarget.scrollTop / viewport.unit)
                 }
@@ -162,6 +162,7 @@ export const FactoryScene = ({
                         onOpenLine={onOpenLine}
                         onOpenPlace={onOpenPlace}
                         onOpenNewLine={onOpenNewLine}
+                        onActive={(target) => scene.current?.setActive(target)}
                     />
                 </div>
             </div>

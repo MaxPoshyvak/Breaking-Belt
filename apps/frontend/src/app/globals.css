@@ -33,7 +33,7 @@
 
 @layer base {
     body {
-        @apply min-h-dvh bg-ground font-sans text-base text-cream;
+        @apply min-h-dvh overscroll-none bg-ground font-sans text-base text-cream;
     }
 
     :focus-visible {

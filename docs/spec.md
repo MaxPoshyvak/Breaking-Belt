@@ -41,15 +41,18 @@ Line 1 with a level 1 arm and filter set to Wikipedia, three empty machine slots
 
 - Main belt is vertical, on the left, moving **up** into the furnace.
 - Lines are horizontal, go **right** to the warehouse, and stack **downwards**. A new line is always added below the last one.
-- Vertical scroll shows more lines. Swipe right, `→` key or the warehouse button opens the warehouse.
+- Vertical scroll shows more lines. The factory and the warehouse lie side by side and move together, like desktops on a Mac: with the `→` and `←` keys, the HUD button, a sideways swing on the touchpad or a finger.
 - Clicking any box opens a card: what happened, when, link to the source.
 - An empty slot shows `+` and opens the machine picker.
 - HUD: money, warehouse fill, small notices ("Truck is waiting"), one settings button.
 
-### Warehouse (slides in from the right, same page)
+### Warehouse (to the right of the factory, same page)
 
-- Shelves by event type, a safe with 3 places, the black market, the truck.
-- "Load best" fills the truck with the most valuable stacks. Manual drag is also possible. Loading is client-side until the player presses "Send".
+- Goods are kept on the left: one rack with a bay for each event type, a small safe with 3 places and a workbench. The safe and the workbench open on a click; the upgrades of the warehouse and the truck are inside the workbench.
+- Goods are sold on the right: the truck and the counter of the black market.
+- One click or one drag moves 1, 10 or all boxes of a kind; the player chooses how many. A click carries boxes to the truck, or to the black market while there is no truck. Nothing is sold before the player presses the button.
+- The truck can be loaded only while it is here.
+- "Load best" fills the truck with the most valuable stacks. Loading is client-side until the player presses "Send".
 - **The look of this screen may change later.** Keep the warehouse scene replaceable: no game logic or price math in it.
 
 ### First visit and settings

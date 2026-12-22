@@ -9,24 +9,67 @@ import {
     plate,
     SHADOW,
     YELLOW,
+    type Context,
 } from '@/shared/lib/pixi/pixel-art';
-import { INTAKE, MARKET, SAFE, safeBox, SHELF, TRUCK, YARD_WIDTH } from './layout';
+import { BAY, INTAKE, MARKET, RACK, SAFE, TRUCK, WORKBENCH, YARD_WIDTH } from './layout';
 
-const FLOOR = ['#656665', '#696a69', '#606160', '#5b5c5b'];
-const ROAD = ['#484848', '#4b4b4b', '#444444', '#404040'];
-const SIGN_HEIGHT = 15;
+const FLOOR = ['#6b6862', '#706d66', '#65625c', '#5e5b56'];
+const ROAD = ['#454750', '#494b55', '#41434b', '#3c3e46'];
+const WALL_BOTTOM = 62;
 
-/** The floor, the road and the belt from the factory. */
+/** The brick wall behind the rack. */
+const drawWall = (context: Context) => {
+    fill(context, '#5d3021', 0, 0, YARD_WIDTH, WALL_BOTTOM);
+    for (let row = 0; row * 7 < WALL_BOTTOM; row++) {
+        for (let x = -(row % 2) * 7; x < YARD_WIDTH; x += 14) {
+            const from = Math.max(0, x);
+            const width = Math.min(YARD_WIDTH, x + 13) - from;
+            fill(context, (row * 5 + x) % 3 ? '#7d4632' : '#87503a', from, row * 7, width, 6);
+            fill(context, '#955c43', from, row * 7, width, 1);
+        }
+    }
+    fill(context, INK, 0, WALL_BOTTOM, YARD_WIDTH, 1);
+    fill(context, SHADOW, 0, WALL_BOTTOM + 1, YARD_WIDTH, 5);
+};
+
+const drawForklift = (context: Context, x: number, y: number) => {
+    fill(context, SHADOW, x + 4, y + 43, 74, 4);
+    // The pallet with sacks.
+    plate(context, '#8b6240', x + 48, y + 38, 30, 5);
+    plate(context, '#c9ab78', x + 50, y + 27, 26, 12);
+    plate(context, '#d6ba88', x + 53, y + 17, 20, 11);
+    fill(context, '#a98b5b', x + 54, y + 25, 18, 1);
+    fill(context, INK, x + 44, y + 40, 34, 2);
+    // The mast, the body and the roof.
+    plate(context, '#5b6066', x + 40, y, 5, 42);
+    plate(context, '#d98a2b', x, y + 20, 38, 19);
+    fill(context, '#f5ae4c', x + 1, y + 21, 36, 1);
+    fill(context, '#a5621a', x + 1, y + 35, 36, 3);
+    plate(context, '#34373c', x + 12, y + 14, 10, 9);
+    fill(context, INK, x + 8, y + 2, 2, 19);
+    fill(context, INK, x + 33, y + 2, 2, 19);
+    plate(context, '#5b6066', x + 5, y, 33, 4);
+    for (const wheel of [x + 9, x + 30]) {
+        disc(context, INK, wheel, y + 39, 6);
+        disc(context, '#8b8f8d', wheel, y + 39, 2);
+    }
+};
+
+/** Everything in the warehouse that never moves: the wall, the floor, the road and the belt from the factory. */
 export const drawYard = (width: number, height: number): HTMLCanvasElement => {
     const { canvas, context } = createCanvas(width, height);
     noise(context, FLOOR, 0, 0, YARD_WIDTH, height, 11);
-    for (let x = 0; x < YARD_WIDTH; x += 40) fill(context, '#585958', x, 0, 1, height);
-    for (let y = 0; y < height; y += 40) fill(context, '#585958', 0, y, YARD_WIDTH, 1);
+    for (let x = 0; x < YARD_WIDTH; x += 40) fill(context, '#5a5751', x, 0, 1, height);
+    for (let y = WALL_BOTTOM; y < height; y += 40) fill(context, '#5a5751', 0, y, YARD_WIDTH, 1);
+    drawWall(context);
     noise(context, ROAD, YARD_WIDTH, 0, width - YARD_WIDTH, height, 13);
     for (let y = 0; y < height; y += 12) {
-        fill(context, '#c49638', YARD_WIDTH, y, 9, 6);
+        fill(context, '#e0a838', YARD_WIDTH, y, 9, 6);
         fill(context, INK, YARD_WIDTH, y + 6, 9, 6);
     }
+
+    fill(context, SHADOW, RACK.x + 6, RACK.y + BAY.height * RACK.rows, BAY.width * RACK.columns, 6);
+    drawForklift(context, 268, 238);
 
     const { y, width: length, height: belt } = INTAKE;
     fill(context, SHADOW, 0, y + belt, length + 3, 4);
@@ -36,71 +79,124 @@ export const drawYard = (width: number, height: number): HTMLCanvasElement => {
     return canvas;
 };
 
-/** An empty shelf with its sign. */
-export const drawShelf = (label: string, count: string, font: string): HTMLCanvasElement => {
-    const { width, height } = SHELF;
-    const { canvas, context } = createCanvas(width + 5, height + 4);
-    fill(context, SHADOW, 5, height, width, 4);
-    fill(context, INK, 0, 0, width, height);
-    fill(context, '#363a42', 4, SIGN_HEIGHT, width - 8, height - SIGN_HEIGHT - 2);
-    fill(context, '#1f1f20', 4, SIGN_HEIGHT + 7, width - 8, height - SIGN_HEIGHT - 14);
-    for (const y of [SIGN_HEIGHT + 29, SIGN_HEIGHT + 54]) {
-        fill(context, '#ff9d2e', 4, y, width - 8, 1);
-        fill(context, '#ce7828', 4, y + 1, width - 8, 1);
-        fill(context, '#7e4614', 4, y + 2, width - 8, 1);
+/** One bay of the rack. The bays touch each other, so together they are one thing. */
+export const drawBay = (label: string, count: string, font: string): HTMLCanvasElement => {
+    const { width, height, label: beam } = BAY;
+    const { canvas, context } = createCanvas(width + 1, height + 1);
+    fill(context, INK, 0, 0, width + 1, height + 1);
+    fill(context, '#26262b', 4, beam, width - 7, height - beam);
+    fill(context, '#1d1d21', 4, beam, width - 7, 5);
+    // The label is painted on the beam.
+    fill(context, '#3d5471', 1, 1, width - 1, beam - 1);
+    fill(context, '#5a7ba3', 1, 1, width - 1, 1);
+    fill(context, '#2b3d54', 1, beam - 2, width - 1, 1);
+    context.drawImage(drawText(label, font), 7, 1);
+    if (count) {
+        const number = drawText(count, font, YELLOW);
+        context.drawImage(number, width - 6 - number.width, 1);
     }
-    for (const x of [1, width - 4]) {
-        fill(context, '#3d5471', x, SIGN_HEIGHT, 3, height - SIGN_HEIGHT - 1);
-        fill(context, '#5a7ba3', x, SIGN_HEIGHT, 1, height - SIGN_HEIGHT - 1);
+    for (const y of [beam + 29, height - 5]) {
+        fill(context, '#ffb04d', 4, y, width - 7, 1);
+        fill(context, '#dd8630', 4, y + 1, width - 7, 2);
+        fill(context, '#7e4614', 4, y + 3, width - 7, 1);
     }
-    context.drawImage(drawSign(label, font, { value: count, minWidth: width }), 0, 0);
+    for (const x of [1, width - 3]) {
+        fill(context, '#3d5471', x, beam, 3, height - beam);
+        fill(context, '#5a7ba3', x, beam, 1, height - beam);
+        for (let y = beam + 4; y < height; y += 6) fill(context, '#22303f', x + 1, y, 1, 2);
+    }
     return canvas;
 };
 
-/** Middle of a box on a shelf, from the top left corner of the shelf. */
-export const shelfBox = (index: number) => ({
-    x: 15 + (index % SHELF.perRow) * 22,
-    y: SIGN_HEIGHT + (index < SHELF.perRow ? 20 : 45),
-});
-
-export const drawSafe = (label: string, count: string, font: string): HTMLCanvasElement => {
+/** A small safe. It shines when there is something inside. */
+export const drawSafe = (isFull: boolean): HTMLCanvasElement => {
     const { width, height } = SAFE;
-    const { canvas, context } = createCanvas(width + 5, height + 4);
-    fill(context, SHADOW, 5, height, width, 4);
-    plate(context, '#4c5258', 0, 0, width, height);
-    fill(context, '#5f666d', 1, SIGN_HEIGHT, width - 2, 1);
-    for (let place = 0; place < 3; place++) {
-        const { x, y } = safeBox(place);
-        plate(context, '#2a2e36', x - 16, y - 22, 32, 44);
-        disc(context, '#6d7280', x, y, 6);
-        disc(context, '#2a2e36', x, y, 5);
-    }
-    context.drawImage(drawSign(label, font, { value: count, minWidth: width }), 0, 0);
+    const { canvas, context } = createCanvas(width + 4, height + 4);
+    fill(context, SHADOW, 4, height - 1, width, 4);
+    plate(context, '#2f343a', 4, height - 6, 7, 5);
+    plate(context, '#2f343a', width - 11, height - 6, 7, 5);
+    plate(context, '#56707f', 0, 0, width, height - 4);
+    fill(context, '#7e9dac', 1, 1, width - 2, 1);
+    fill(context, '#7e9dac', 1, 1, 1, height - 6);
+    fill(context, '#3c505c', 1, height - 7, width - 2, 2);
+    plate(context, '#486170', 5, 5, width - 10, height - 14);
+    fill(context, '#5f7f90', 6, 6, width - 12, 1);
+    const x = Math.floor(width / 2) - 3;
+    disc(context, INK, x, 19, 8);
+    disc(context, isFull ? YELLOW : '#b9c2c6', x, 19, 7);
+    disc(context, isFull ? '#d89a2a' : '#7f8a90', x, 19, 4);
+    fill(context, INK, x, 13, 1, 13);
+    fill(context, INK, x - 6, 19, 13, 1);
+    plate(context, '#c9a23f', width - 12, 14, 4, 11);
     return canvas;
 };
 
+/** A workbench with tools. Upgrades are made here. */
+export const drawWorkbench = (): HTMLCanvasElement => {
+    const { width, height } = WORKBENCH;
+    const { canvas, context } = createCanvas(width + 4, height + 4);
+    fill(context, SHADOW, 4, height, width, 3);
+    // The legs, the drawer and the top.
+    plate(context, '#6b4528', 3, 20, 7, height - 20);
+    plate(context, '#6b4528', width - 10, 20, 7, height - 20);
+    plate(context, '#7d5638', 9, 21, width - 18, 10);
+    fill(context, '#c9a23f', Math.floor(width / 2) - 3, 25, 7, 2);
+    plate(context, '#a8744a', 0, 15, width, 7);
+    fill(context, '#cf9864', 1, 16, width - 2, 1);
+    // The vice, the wrench and the red box of tools.
+    plate(context, '#6d8794', 6, 7, 14, 9);
+    fill(context, '#93b0bd', 7, 8, 12, 1);
+    plate(context, '#4b5f69', 9, 3, 8, 5);
+    plate(context, '#c6473a', 44, 5, 22, 11);
+    fill(context, '#ea6c58', 45, 6, 20, 1);
+    fill(context, INK, 50, 2, 10, 1);
+    fill(context, INK, 50, 2, 1, 3);
+    fill(context, INK, 59, 2, 1, 3);
+    plate(context, '#e8c04a', 53, 9, 4, 3);
+    plate(context, '#b9c2c6', 24, 11, 15, 4);
+    disc(context, INK, 25, 12, 3);
+    disc(context, '#b9c2c6', 25, 12, 2);
+    fill(context, INK, 23, 12, 3, 1);
+    return canvas;
+};
+
+/** The black market: a dark stall with a lamp. Goods are put on the counter. */
 export const drawMarket = (label: string, offer: string, font: string): HTMLCanvasElement => {
     const { width, height } = MARKET;
     const { canvas, context } = createCanvas(width + 6, height + 4);
     fill(context, SHADOW, 6, height, width, 4);
-    plate(context, '#3f2f39', 0, 0, width, height);
-    for (let x = 1, stripe = 0; x < width + 5; x += 8, stripe++) {
-        const wide = Math.min(8, width + 5 - x);
-        fill(context, stripe % 2 ? '#7a2c33' : '#d9cdb8', x, SIGN_HEIGHT, wide, 12);
-        fill(context, 'rgb(0 0 0 / 0.25)', x, SIGN_HEIGHT + 11, wide, 1);
+    plate(context, '#35223f', 3, 10, width - 6, height - 10);
+    fill(context, '#1b1322', 7, 26, width - 14, 26);
+    // The lamp and its light, in hard steps.
+    const lamp = width - 34;
+    for (const [half, alpha] of [[24, 0.1], [15, 0.14], [8, 0.2]] as const) {
+        fill(context, `rgb(255 178 74 / ${alpha})`, lamp - half, 27, half * 2 + 1, 25);
     }
-    fill(context, INK, 0, SIGN_HEIGHT + 12, width + 5, 1);
-    fill(context, '#19151a', 8, 31, width - 16, 20);
+    fill(context, INK, lamp, 26, 1, 4);
+    plate(context, '#ffd27a', lamp - 3, 30, 7, 6);
     // The dealer.
-    const middle = Math.floor(width / 2);
-    fill(context, '#3a343c', middle - 6, 42, 13, 9);
-    disc(context, '#554c56', middle, 38, 6);
-    fill(context, YELLOW, middle - 3, 36, 2, 2);
-    fill(context, YELLOW, middle + 2, 36, 2, 2);
-    plate(context, '#6b4a30', 4, 51, width - 8, 9);
-    fill(context, '#8f6440', 5, 52, width - 10, 1);
+    const dealer = Math.floor(width / 2) - 4;
+    fill(context, INK, dealer - 9, 41, 19, 11);
+    fill(context, '#4d3a63', dealer - 8, 42, 17, 10);
+    disc(context, INK, dealer, 36, 7);
+    disc(context, '#5f4a7a', dealer, 36, 6);
+    fill(context, '#1b1322', dealer - 4, 34, 9, 5);
+    fill(context, YELLOW, dealer - 3, 35, 2, 2);
+    fill(context, YELLOW, dealer + 2, 35, 2, 2);
+    // The counter.
+    plate(context, '#7a4f33', 0, 52, width, height - 52);
+    fill(context, '#a8744a', 1, 53, width - 2, 2);
+    for (let x = 14; x < width; x += 26) fill(context, '#5d3a24', x, 56, 1, height - 57);
     const text = drawText(offer, font, YELLOW);
-    context.drawImage(text, Math.floor((width - text.width) / 2), 63);
+    context.drawImage(text, Math.floor((width - text.width) / 2), 58);
+    // The awning and the sign.
+    for (let x = 0, stripe = 0; x < width; x += 10, stripe++) {
+        const wide = Math.min(10, width - x);
+        fill(context, INK, x, 13, wide, 13);
+        fill(context, stripe % 2 ? '#8e3a6b' : '#e8dcc2', x, 13, wide, 10);
+        fill(context, stripe % 2 ? '#8e3a6b' : '#e8dcc2', x + 1, 23, wide - 2, 2);
+        fill(context, 'rgb(0 0 0 / 0.22)', x, 21, wide, 2);
+    }
     context.drawImage(drawSign(label, font, { minWidth: width }), 0, 0);
     return canvas;
 };
