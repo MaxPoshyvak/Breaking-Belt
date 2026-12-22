@@ -259,6 +259,8 @@ Details:
 - If `settledAt` is older than 7 days, start from 7 days ago.
 - Read minutes in chunks of 6 hours. Once all lines are stopped, skip ordinary boxes and check only rare ones.
 - Keyword filters: the backend finds matching event ids with one query per window and passes them in as `matches`. The engine does no I/O.
+- `bun run measure:settle` measures an absence of 7 days on a full belt, in a database of its own.
+- "While you were away" is shown after a break of 10 minutes or more (`AWAY_MINUTES`), if the arms took anything. The value is what the new boxes would bring by truck. The server repeats the report for 5 minutes in case an answer is lost; the browser shows it once, in one tab.
 - The same function runs in the browser between server syncs, so the animation shows what the server will calculate.
 - `settle` runs at the start of every factory read and every mutation, inside the same transaction.
 
@@ -328,6 +330,8 @@ AI RSS ────────┴─> worker: classify → belt → Postgres
 
 If the worker was down, the minutes are missing and nothing is caught for them. The Wikipedia stream resumes, but do not rebuild past belt minutes.
 
+The counters and the place in the stream are saved in one transaction, and only if the place is still where this worker left it. So a restart, or a frozen worker that wakes up after another one took over, never counts an event twice.
+
 ### Hosting
 
 Everything runs on free plans.
@@ -347,13 +351,14 @@ Everything runs on free plans.
 ```text
 User          id, isGuest, tokenVersion, locale, timezone, createdAt, lastSeenAt
 Identity      id, userId, provider, providerUserId, telegramId?, canMessage     unique(provider, providerUserId)
-Factory       id, userId (unique), moneyCents, warehouseLevel, truckLevel, truckReadyAt, settledAt, takenSlots (json), version
+Factory       id, userId (unique), moneyCents, warehouseLevel, truckLevel, truckReadyAt, settledAt, takenSlots (json), away (json)?, version
 Line          factoryId, position, armLevel, filterLevel, filter (json), armReadyAt, packBuffer (json)   key(factoryId, position)
 LineMachine   factoryId, line, slot, kind                                        key(factoryId, line, slot)
 Stack         factoryId, type, packed, count                                     key(factoryId, type, packed)
 SafeItem      factoryId, eventId, type, title, url, caughtAt                     key(factoryId, eventId)
 Event         id, type, source, title, url, occurredAt, meta (json), storyKey?, createdAt   kept 8 days
 BeltMinute    minute (pk), boxes (json)                                          kept 7 days
+StreamPosition source (pk), position, savedAt
 TypeDayCount  type, day, count                                                   kept forever
 TypePrice     type, day, multiplier
 ActionLog     factoryId, idempotencyKey, response, createdAt                     unique(factoryId, idempotencyKey), kept 24 h
@@ -422,10 +427,10 @@ A single throwaway page, no backend: the browser reads the Wikipedia stream, box
 
 ### M3 — Away
 
-- [ ] `settle` with the split property from §10 covered by tests
+- [x] `settle` with the split property from §10 covered by tests
 - [ ] A 7-day absence settles in under 1 second
-- [ ] "While you were away" report
-- [ ] Two tabs cannot sell the same stock
+- [x] "While you were away" report
+- [x] Two tabs cannot sell the same stock
 
 ### M4 — Accounts and Telegram
 

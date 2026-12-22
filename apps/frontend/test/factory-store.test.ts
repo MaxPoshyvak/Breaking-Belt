@@ -40,7 +40,7 @@ const onServer = (until: number) => {
     const maps = new Set([...boxes.values()].filter(({ title }) => title === 'a map').map(({ eventId }) => eventId));
     return settle(FACTORY, boxes, new Map([[2, maps]]), until).state;
 };
-const view = { factory: FACTORY, multipliers: BASE_MULTIPLIERS, safeDetails: [] };
+const view = { factory: FACTORY, multipliers: BASE_MULTIPLIERS, safeDetails: [], away: null };
 
 const open = () => {
     const timeline = new BeltTimeline();

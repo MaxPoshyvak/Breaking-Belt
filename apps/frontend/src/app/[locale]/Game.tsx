@@ -8,6 +8,7 @@ import { NewLineDialog } from '@/features/buy-upgrade';
 import { MachineDialog } from '@/features/place-machine';
 import { useDesktops, type Side } from '@/shared/hooks/useDesktops';
 import { useViewport } from '@/shared/lib/pixi/useViewport';
+import { AwayReport } from '@/widgets/away-report';
 import { EventCard } from '@/widgets/event-card';
 import { FactoryScene } from '@/widgets/factory-scene';
 import { Hud } from '@/widgets/hud';
@@ -90,6 +91,7 @@ export const Game = () => {
                     onToggleWarehouse={() => look(isWarehouse ? 'left' : 'right')}
                     onOpenBox={openBox}
                 />
+                <AwayReport />
                 {open?.kind === 'box' && <EventCard key={open.eventId} id={open.eventId} onClose={close} />}
                 {open?.kind === 'line' && <LineDialog position={open.position} onClose={close} />}
                 {open?.kind === 'place' && <MachineDialog place={open.place} onClose={close} />}

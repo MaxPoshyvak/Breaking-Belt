@@ -45,6 +45,15 @@ The script builds the images, copies the database to `backups/` (7 last copies s
 If it does not become healthy in 3 minutes, the previous version comes back. Migrations are not undone.
 The daily copy also goes outside the machine once `env/backup.env` has `BACKUP_UPLOAD_URL`. Needed before players have accounts (M4).
 
+## Speed of long absences
+
+Fills a separate database with 7 days of belt, measures, and deletes it. The game keeps running, but the database is busy for about a minute.
+
+```sh
+cd /opt/breaking-belt/releases/$(cat /opt/breaking-belt/current)
+ENV_FILE=/opt/breaking-belt/env/app.env TAG=$(cat /opt/breaking-belt/current) docker compose -f docker-compose.prod.yml exec backend node dist/commands/measure-settle
+```
+
 ## Vercel
 
 A push to `main` deploys by itself. Set new variables here and on the machine before that. The game needs three:

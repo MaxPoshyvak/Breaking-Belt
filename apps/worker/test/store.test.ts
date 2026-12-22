@@ -22,7 +22,7 @@ describe.skipIf(!databaseUrl)('world store', () => {
     const prisma = createPrisma(databaseUrl ?? 'postgresql://none');
     const store = new WorldStore(prisma);
     beforeEach(async () => {
-        await prisma.$executeRaw`TRUNCATE "Event", "BeltMinute", "TypeDayCount", "TypePrice" RESTART IDENTITY`;
+        await prisma.$executeRaw`TRUNCATE "Event", "BeltMinute", "TypeDayCount", "TypePrice", "StreamPosition", "User" RESTART IDENTITY CASCADE`;
     });
     afterAll(() => prisma.$disconnect());
 
@@ -72,9 +72,66 @@ describe.skipIf(!databaseUrl)('world store', () => {
         await prisma.event.updateMany({ where: { id: 1 }, data: { createdAt: MINUTE } });
         await prisma.event.updateMany({ where: { id: 2 }, data: { createdAt: new Date('2026-12-30T11:00:00Z') } });
         await store.saveCounts([{ type: 'edit', day: '2026-01-01', count: 1 }]);
-        expect(await store.deleteOld(now)).toEqual({ events: 1, minutes: 1, actions: 0 });
-        expect(await store.deleteOld(now)).toEqual({ events: 0, minutes: 0, actions: 0 });
+        expect(await store.deleteOld(now)).toEqual({ events: 1, minutes: 1, actions: 0, guests: 0 });
+        expect(await store.deleteOld(now)).toEqual({ events: 0, minutes: 0, actions: 0, guests: 0 });
         expect(await prisma.typeDayCount.count()).toBe(1);
+    });
+
+    test('guests who stay away for 90 days and old answers are deleted, everything else stays', async () => {
+        const now = new Date('2026-12-30T12:00:00Z');
+        const daysAgo = (days: number) => new Date(now.getTime() - days * 86_400_000);
+        const addPlayer = async (isGuest: boolean, lastSeenAt: Date) => {
+            const time = { truckReadyAt: now, settledAt: now };
+            const { factory } = await prisma.user.create({
+                data: {
+                    isGuest,
+                    lastSeenAt,
+                    factory: { create: { moneyCents: 0, warehouseLevel: 1, truckLevel: 1, ...time, takenSlots: [] } },
+                },
+                include: { factory: true },
+            });
+            for (const createdAt of [daysAgo(0.9), daysAgo(1.1)]) {
+                const idempotencyKey = crypto.randomUUID();
+                await prisma.actionLog.create({ data: { factoryId: factory!.id, idempotencyKey, response: {}, createdAt } });
+            }
+            await prisma.stack.create({ data: { factoryId: factory!.id, type: 'edit', packed: false, count: 1 } });
+        };
+        await addPlayer(true, daysAgo(91));
+        await addPlayer(true, daysAgo(89));
+        await addPlayer(false, daysAgo(400));
+
+        // Two at the same time: a retry may meet the first run.
+        await Promise.all([store.deleteOld(now), store.deleteOld(now)]);
+        expect(await prisma.user.findMany({ orderBy: { lastSeenAt: 'asc' } })).toMatchObject([{ isGuest: false }, { isGuest: true }]);
+        const left = [prisma.factory.count(), prisma.stack.count(), prisma.actionLog.count()];
+        expect(await Promise.all(left)).toEqual([2, 2, 2]);
+    });
+
+    test('counters and the place in the stream are saved together, and never twice', async () => {
+        const counts = [{ type: 'edit' as const, day: '2026-12-22', count: 5 }];
+        const total = async () => (await prisma.typeDayCount.findFirst())?.count;
+        expect(await store.getPosition()).toBeNull();
+        expect(await store.saveCounts(counts, { from: null, to: 'a' })).toBe(true);
+        expect(await store.saveCounts(counts, { from: 'a', to: 'b' })).toBe(true);
+        expect(await total()).toBe(10);
+
+        // A worker that was frozen wakes up and wants to save what its successor has counted again.
+        expect(await store.saveCounts(counts, { from: 'a', to: 'c' })).toBe(false);
+        expect(await store.saveCounts(counts, { from: null, to: 'c' })).toBe(false);
+        expect(await total()).toBe(10);
+        expect((await store.getPosition())?.position).toBe('b');
+
+        const wrong = [{ type: 'edit' as const, day: 'not a day', count: 5 }];
+        await expect(store.saveCounts(wrong, { from: 'b', to: 'c' })).rejects.toThrow();
+        expect((await store.getPosition())?.position).toBe('b');
+    });
+
+    test('hot topics of the last hours are known after a restart', async () => {
+        const now = new Date();
+        await store.placeBox(MINUTE, 0, { ...event, type: 'hot_topic', occurredAt: now });
+        await store.placeBox(MINUTE, 1, event);
+        expect(await store.getHotTopics(now)).toEqual([{ source: event.source, title: event.title, occurredAt: now }]);
+        expect(await store.getHotTopics(new Date(now.getTime() + 7 * 3_600_000))).toEqual([]);
     });
 
     test('prices start to move after a week of counters, step by step', async () => {

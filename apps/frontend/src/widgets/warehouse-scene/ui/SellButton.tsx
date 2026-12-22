@@ -7,7 +7,6 @@ import type { FactorySnapshot } from '@/entities/factory';
 import { loadSlots, loadStacks, useSellBoxes, type Load } from '@/features/sell-boxes';
 import { useMoney } from '@/shared/hooks/useMoney';
 import { Button } from '@/shared/ui/Button';
-import { ErrorText } from '@/shared/ui/ErrorText';
 
 interface Props {
     via: SaleVia;
@@ -25,19 +24,16 @@ const TEXT = {
 export const SellButton = ({ via, snapshot, load, onSold }: Props) => {
     const t = useTranslations('warehouse');
     const money = useMoney();
-    const { sell, isPending, errorCode } = useSellBoxes();
+    const { sell, isPending } = useSellBoxes();
     const isEmpty = loadSlots(load) === 0;
     const amount = totalValue(loadStacks(load, snapshot.factory), snapshot.multipliers, via);
     return (
-        <>
-            <Button
-                className="w-full py-2 text-money"
-                disabled={isEmpty || isPending}
-                onClick={() => sell({ via, ...load }, onSold)}
-            >
-                {isEmpty ? t(TEXT[via].empty) : t(TEXT[via].full, { amount: money(amount) })}
-            </Button>
-            <ErrorText code={errorCode} />
-        </>
+        <Button
+            className="w-full py-2 text-money"
+            disabled={isEmpty || isPending}
+            onClick={() => sell({ via, ...load }, onSold)}
+        >
+            {isEmpty ? t(TEXT[via].empty) : t(TEXT[via].full, { amount: money(amount) })}
+        </Button>
     );
 };

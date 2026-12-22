@@ -13,7 +13,8 @@
         "rareCaught": "Rare box in the safe: {title}",
         "look": "Look",
         "full": "The warehouse is full, the lines have stopped",
-        "sellBest": "Sell for {amount}"
+        "sellBest": "Sell for {amount}",
+        "gotIt": "Got it"
     },
     "scene": {
         "label": "Factory belt. Up and down arrows pick a box, Enter opens it, the right arrow opens the warehouse.",
@@ -87,9 +88,9 @@
         "SLOT_TAKEN": "This place is taken.",
         "PACKER_ON_LINE": "This line already has a packer.",
         "WAREHOUSE_FULL": "There is no room in the warehouse for the boxes from the packer.",
-        "NOT_ENOUGH_STOCK": "Some of these boxes are already sold.",
+        "NOT_ENOUGH_STOCK": "Some of these boxes are already sold, maybe in another tab. The warehouse now shows what is left.",
         "NOTHING_TO_SELL": "There is nothing to sell yet.",
-        "TRUCK_AWAY": "The truck is still on its way.",
+        "TRUCK_AWAY": "The truck has already left, maybe from another tab.",
         "TRUCK_TOO_SMALL": "This does not fit in the truck."
     },
     "filter": {
@@ -184,5 +185,12 @@
         "toTruck": "To the truck",
         "toMarket": "To the black market",
         "marketEmpty": "The counter is empty"
+    },
+    "away": {
+        "title": "While you were away",
+        "caught": "The arms caught {count, plural, one {# box} other {# boxes}}.",
+        "value": "By truck they bring about <money>{amount}</money>.",
+        "rare": "{count, plural, one {A rare one is among them:} other {Rare ones are among them:}}",
+        "close": "To work"
     }
 }

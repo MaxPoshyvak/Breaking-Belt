@@ -12,8 +12,8 @@ import { isObscene } from './blocklist';
 import { DayCounters } from './counters';
 import { EventPool } from './pool';
 
-const POSITION_KEY = 'wikipedia:position';
-const POSITION_MAX_AGE_SECONDS = 3600;
+/** After a longer break the stream starts from now. */
+const POSITION_MAX_AGE_MS = 3_600_000;
 const SAVE_EVERY_MS = 60_000;
 
 /** Everything that must exist only once: the Wikipedia connection, the counters and the belt. */
@@ -23,6 +23,8 @@ export class World {
     private readonly hotTopics = new HotTopics();
     private readonly belt: BeltBuilder;
     private stream: WikipediaStream | undefined;
+    /** The place in the stream as it is in the database. */
+    private savedPosition: string | null = null;
     private saveTimer: ReturnType<typeof setInterval> | undefined;
     private received = 0;
     private bad = 0;
@@ -38,10 +40,17 @@ export class World {
     }
 
     async start() {
+        const now = new Date();
+        const saved = await this.store.getPosition();
+        this.savedPosition = saved?.position ?? null;
+        for (const { source, title, occurredAt } of await this.store.getHotTopics(now)) {
+            this.hotTopics.remember(`${source}:${title}`, occurredAt.getTime());
+        }
+        const isFresh = saved !== null && now.getTime() - saved.savedAt.getTime() < POSITION_MAX_AGE_MS;
         this.stream = new WikipediaStream({
             url: WIKIPEDIA_STREAM_URL,
             userAgent: this.userAgent,
-            lastEventId: (await this.redis.get(POSITION_KEY)) ?? undefined,
+            lastEventId: isFresh ? saved.position : undefined,
             onMessage: (data) => this.onChange(data),
         });
         this.stream.start();
@@ -79,7 +88,7 @@ export class World {
         if (!isObscene(event.title)) this.pool.add(event, Date.now());
     }
 
-    /** Saves the counters, then the place in the stream they belong to. */
+    /** Saves the counters together with the place in the stream they belong to. */
     private async save() {
         const counts = this.counters.take();
         const position = this.stream?.lastEventId;
@@ -88,17 +97,17 @@ export class World {
         this.bad = 0;
         log.info('Last minute', { received, bad, counts: Object.fromEntries(counts.map((c) => [c.type, c.count])) });
         try {
-            await this.store.saveCounts(counts);
+            const move = position ? { from: this.savedPosition, to: position } : undefined;
+            if (await this.store.saveCounts(counts, move)) {
+                this.savedPosition = position ?? this.savedPosition;
+                return;
+            }
+            // Better to lose a minute of counters than to count it twice.
+            log.warn('Another worker has saved the counters, ours are dropped');
+            this.savedPosition = (await this.store.getPosition())?.position ?? null;
         } catch (error) {
             this.counters.restore(counts);
             log.error('Could not save the counters', { error: errorText(error) });
-            return;
-        }
-        if (!position) return;
-        try {
-            await this.redis.set(POSITION_KEY, position, 'EX', POSITION_MAX_AGE_SECONDS);
-        } catch (error) {
-            log.error('Could not save the stream position', { error: errorText(error) });
         }
     }
 }

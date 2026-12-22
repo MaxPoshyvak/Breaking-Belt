@@ -1,8 +1,21 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@my-app/database';
-import { buyLine, buyMachine, buyUpgrade, GameError, moveMachine, sell, setFilter } from '@my-app/engine';
 import {
+    buyLine,
+    buyMachine,
+    buyUpgrade,
+    GameError,
+    moveMachine,
+    sell,
+    setFilter,
+    summarizeCatches,
+    wasAway,
+    type Catch,
+} from '@my-app/engine';
+import {
+    awayReportSchema,
     factoryViewSchema,
+    type AwayReport,
     type BuyMachineRequest,
     type FactoryState,
     type FactoryView,
@@ -22,6 +35,8 @@ type Tx = Prisma.TransactionClient;
 type Change = (state: FactoryState, now: number, multipliers: PriceMultipliers) => FactoryState;
 
 const NOT_FOUND_CODES = new Set(['LINE_NOT_FOUND', 'MACHINE_NOT_FOUND']);
+/** A lost answer is asked for again within this time. */
+const REPORT_KEEP_MS = 5 * 60_000;
 const TRANSACTION = { maxWait: 5_000, timeout: 20_000 };
 
 @Injectable()
@@ -33,11 +48,10 @@ export class FactoryService {
     ) {}
 
     getFactory(userId: string): Promise<FactoryView> {
-        return this.prisma.$transaction(async (tx) => {
-            const view = await this.update(tx, await this.lock(tx, userId), (state) => state);
-            await tx.user.update({ where: { id: userId }, data: { lastSeenAt: new Date() } });
-            return view;
-        }, TRANSACTION);
+        return this.prisma.$transaction(
+            async (tx) => this.update(tx, await this.lock(tx, userId), (state) => state),
+            TRANSACTION,
+        );
     }
 
     upgrade = (userId: string, key: string, request: UpgradeRequest) =>
@@ -81,16 +95,41 @@ export class FactoryService {
     }
 
     private async update(tx: Tx, factoryId: string, change: Change): Promise<FactoryView> {
-        const row = await tx.factory.findUniqueOrThrow({ where: { id: factoryId }, include: factoryParts });
+        const row = await tx.factory.findUniqueOrThrow({
+            where: { id: factoryId },
+            include: { ...factoryParts, user: { select: { lastSeenAt: true } } },
+        });
         const before = toState(row);
         // Only now, because the lock may have taken a while.
         const now = Date.now();
         const multipliers = await this.prices.getMultipliers(tx);
         const settled = await this.history.settle(tx, before, now);
-        const factory = this.apply(() => change(settled, now, multipliers));
+        const away = wasAway(row.user.lastSeenAt.getTime(), now)
+            ? await this.report(tx, settled.catches, multipliers, now)
+            : this.keepReport(row.away, now);
+        const factory = this.apply(() => change(settled.state, now, multipliers));
         const safeDetails = await this.saveSafe(tx, factoryId, factory, row.safeItems);
-        await this.save(tx, factoryId, before, factory);
-        return { factory, multipliers, safeDetails };
+        await this.save(tx, factoryId, before, factory, away, now);
+        return { factory, multipliers, safeDetails, away };
+    }
+
+    private async report(
+        tx: Tx,
+        catches: readonly Catch[],
+        multipliers: PriceMultipliers,
+        now: number,
+    ): Promise<AwayReport | null> {
+        const summary = summarizeCatches(catches, multipliers);
+        if (!summary) return null;
+        const events = await tx.event.findMany({ where: { id: { in: summary.rare.map(({ eventId }) => eventId) } } });
+        const titles = new Map(events.map(({ id, title }) => [id, title]));
+        const rare = summary.rare.map((box) => ({ ...box, title: titles.get(box.eventId) ?? '' }));
+        return { ...summary, rare, until: now };
+    }
+
+    private keepReport(stored: unknown, now: number): AwayReport | null {
+        const report = awayReportSchema.safeParse(stored);
+        return report.success && now - report.data.until < REPORT_KEEP_MS ? report.data : null;
     }
 
     private apply(change: () => FactoryState): FactoryState {
@@ -103,9 +142,24 @@ export class FactoryService {
         }
     }
 
-    private async save(tx: Tx, factoryId: string, before: FactoryState, after: FactoryState) {
+    private async save(
+        tx: Tx,
+        factoryId: string,
+        before: FactoryState,
+        after: FactoryState,
+        away: AwayReport | null,
+        now: number,
+    ) {
         const { lines, stacks, ...columns } = toRows(after);
-        await tx.factory.update({ where: { id: factoryId }, data: { ...columns, version: { increment: 1 } } });
+        await tx.factory.update({
+            where: { id: factoryId },
+            data: {
+                ...columns,
+                version: { increment: 1 },
+                away: away ?? Prisma.DbNull,
+                user: { update: { lastSeenAt: new Date(now) } },
+            },
+        });
         for (const line of lines) {
             const { position, ...data } = line;
             await tx.line.upsert({
