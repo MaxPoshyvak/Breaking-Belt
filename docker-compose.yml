@@ -1,44 +1,34 @@
-version: '3.8'
-
+# Local PostgreSQL and Redis. `bun run dev` starts them, then runs the apps.
+# The outside ports are unusual on purpose, so that other projects on the same computer don't collide.
 services:
     db:
-        image: postgres:16
+        image: postgres:16-alpine
         restart: unless-stopped
         environment:
-            POSTGRES_USER: admin
-            POSTGRES_PASSWORD: ${DB_PASSWORD} # Пароль береться з файлу .env у корені
-            POSTGRES_DB: my_database
+            POSTGRES_USER: user
+            POSTGRES_PASSWORD: password
+            POSTGRES_DB: breaking_belt
+        ports:
+            - '127.0.0.1:5442:5432'
         volumes:
             - db-data:/var/lib/postgresql/data
-        expose:
-            - '5432'
+        healthcheck:
+            # Over TCP: the first start runs a temporary server that listens only on the socket.
+            test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'user', '-d', 'breaking_belt']
+            interval: 2s
+            timeout: 3s
+            retries: 30
 
-    api:
-        build:
-            context: . # 👑 МАГІЯ: Віддаємо Докеру ВЕСЬ монорепозиторій
-            dockerfile: ./apps/backend/Dockerfile # Але інструкцію беремо саме для бекенду
+    redis:
+        image: redis:7-alpine
         restart: unless-stopped
         ports:
-            - '4000:4000'
-        depends_on:
-            - db
-        environment:
-            DATABASE_URL: postgres://admin:${DB_PASSWORD}@db:5432/my_database
-            PORT: 4000
-
-    web:
-        build:
-            context: .
-            dockerfile: ./apps/frontend/Dockerfile
-        restart: unless-stopped
-        ports:
-            - '3000:3000'
-        depends_on:
-            - api
-        environment:
-            # Важливо: браузер клієнта має стукати на localhost, а не на ім'я контейнера!
-            NEXT_PUBLIC_API_URL: http://localhost:4000/api
-            DATABASE_URL: postgres://admin:${DB_PASSWORD}@db:5432/my_database
+            - '127.0.0.1:6389:6379'
+        healthcheck:
+            test: ['CMD', 'redis-cli', 'ping']
+            interval: 2s
+            timeout: 3s
+            retries: 30
 
 volumes:
     db-data:

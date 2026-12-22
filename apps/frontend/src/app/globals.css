@@ -1,1 +1,43 @@
 @import 'tailwindcss';
+
+/* Colors and sizes come from docs/style.md. */
+@theme {
+    --color-ink: #1a1918;
+    --color-ground: #574c3a;
+    --color-steel: #31312f;
+    --color-steel-light: #42423f;
+    --color-steel-edge: #55554f;
+    --color-steel-shade: #242422;
+    --color-rivet: #8b8a82;
+    --color-hud: #3e3e3c;
+    --color-notice: #4a422c;
+    --color-cream: #ece4d0;
+    --color-money: #ffcc57;
+
+    --font-sans: var(--font-onest), system-ui, sans-serif;
+    --font-logo: var(--font-press-start), monospace;
+
+    /* One art pixel. The game page sets the real size. */
+    --spacing-u: var(--u, 2px);
+    --spacing-hud: max(calc(var(--u, 2px) * 24), 3rem);
+}
+
+@layer base {
+    body {
+        @apply min-h-dvh bg-ground font-sans text-base text-cream;
+    }
+
+    :focus-visible {
+        @apply outline-2 outline-offset-2 outline-money;
+    }
+}
+
+@layer components {
+    .plate {
+        border: var(--spacing-u) solid var(--color-ink);
+        background-color: var(--color-steel);
+        box-shadow:
+            inset 0 var(--spacing-u) 0 var(--color-steel-edge),
+            inset 0 calc(var(--spacing-u) * -1) 0 var(--color-steel-shade);
+    }
+}

@@ -1,0 +1,20 @@
+{
+    "name": "@my-app/engine",
+    "version": "1.0.0",
+    "private": true,
+    "main": "dist/index.js",
+    "types": "dist/index.d.ts",
+    "type": "commonjs",
+    "scripts": {
+        "build": "tsc -p tsconfig.build.json",
+        "typecheck": "tsc -p tsconfig.json --noEmit",
+        "test": "bun test"
+    },
+    "dependencies": {
+        "@my-app/types": "workspace:*"
+    },
+    "devDependencies": {
+        "@types/bun": "1.5.0",
+        "typescript": "6.0.3"
+    }
+}

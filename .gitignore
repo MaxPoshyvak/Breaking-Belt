@@ -4,6 +4,7 @@ node_modules/
 packages/database/generated/
 packages/database/.prisma/
 .env
+.env.production
 *.log
 dist/
 *.tsbuildinfo
@@ -11,3 +12,7 @@ dist/
 
 # Local docs, not published
 /docs/design.pdf
+.DS_Store
+
+# `next dev` writes this one by itself
+apps/frontend/AGENTS.md

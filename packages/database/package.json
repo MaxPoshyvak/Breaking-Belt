@@ -1,25 +1,26 @@
 {
     "name": "@my-app/database",
     "version": "1.0.0",
+    "private": true,
     "main": "dist/index.js",
     "types": "dist/index.d.ts",
     "type": "commonjs",
     "scripts": {
-        "dev": "bun run build",
-        "generate": "bunx prisma generate",
-        "migrate": "bunx prisma migrate dev --name",
-        "build": "bunx prisma generate && bunx tsc -p tsconfig.json"
+        "generate": "prisma generate",
+        "migrate": "prisma migrate dev",
+        "deploy": "prisma migrate deploy",
+        "build": "prisma generate && tsc -p tsconfig.json",
+        "typecheck": "tsc -p tsconfig.json --noEmit"
     },
     "dependencies": {
-        "@prisma/adapter-pg": "latest",
-        "@prisma/client": "latest",
-        "@prisma/client-runtime-utils": "latest",
-        "@types/node": "^26.6.12",
-        "dotenv": "^18.0.10",
-        "pg": "latest"
+        "@prisma/adapter-pg": "7.10.1",
+        "@prisma/client": "7.10.1",
+        "dotenv": "18.0.10",
+        "pg": "8.23.1"
     },
     "devDependencies": {
-        "prisma": "latest",
-        "typescript": "^6.0.0"
+        "@types/node": "26.6.12",
+        "prisma": "7.10.1",
+        "typescript": "6.0.3"
     }
 }

@@ -1,0 +1,251 @@
+{
+  "edit": {
+    "$schema": "/mediawiki/recentchange/1.0.0",
+    "meta": {
+      "uri": "https://en.wikipedia.org/wiki/Thirbam_Malla",
+      "request_id": "8785fdaf-7c88-4435-af22-b1cb22c1f41a",
+      "id": "663f2c37-464b-44fc-8699-f940302e7557",
+      "domain": "en.wikipedia.org",
+      "stream": "mediawiki.recentchange",
+      "dt": "2026-12-22T12:48:02.932Z",
+      "topic": "codfw.mediawiki.recentchange",
+      "partition": 0,
+      "offset": 2269910269
+    },
+    "id": 2103808576,
+    "type": "edit",
+    "namespace": 0,
+    "title": "Thirbam Malla",
+    "title_url": "https://en.wikipedia.org/wiki/Thirbam_Malla",
+    "comment": "removed",
+    "timestamp": 1797943680,
+    "user": "Example editor",
+    "bot": false,
+    "notify_url": "https://en.wikipedia.org/w/index.php?diff=1392837255&oldid=1386298849",
+    "minor": false,
+    "length": {
+      "old": 17576,
+      "new": 17580
+    },
+    "revision": {
+      "old": 1386298849,
+      "new": 1392837255
+    },
+    "server_url": "https://en.wikipedia.org",
+    "server_name": "en.wikipedia.org",
+    "server_script_path": "/w",
+    "wiki": "enwiki",
+    "parsedcomment": "removed"
+  },
+  "big": {
+    "$schema": "/mediawiki/recentchange/1.0.0",
+    "meta": {
+      "uri": "https://en.wikipedia.org/wiki/2026%E2%80%9327_Michigan_Wolverines_men%27s_basketball_team",
+      "request_id": "043970d8-7aa0-4b6e-b818-01c2c4f16124",
+      "id": "245ab865-be12-4b4a-8afc-13021addcc21",
+      "domain": "en.wikipedia.org",
+      "stream": "mediawiki.recentchange",
+      "dt": "2026-12-22T12:48:11.553Z",
+      "topic": "codfw.mediawiki.recentchange",
+      "partition": 0,
+      "offset": 2269910619
+    },
+    "id": 2103808599,
+    "type": "edit",
+    "namespace": 0,
+    "title": "2026–27 Michigan Wolverines men's basketball team",
+    "title_url": "https://en.wikipedia.org/wiki/2026%E2%80%9327_Michigan_Wolverines_men%27s_basketball_team",
+    "comment": "removed",
+    "timestamp": 1797943688,
+    "user": "Example editor",
+    "bot": false,
+    "notify_url": "https://en.wikipedia.org/w/index.php?diff=1392837267&oldid=1392760392",
+    "minor": false,
+    "length": {
+      "old": 77727,
+      "new": 78879
+    },
+    "revision": {
+      "old": 1392760392,
+      "new": 1392837267
+    },
+    "server_url": "https://en.wikipedia.org",
+    "server_name": "en.wikipedia.org",
+    "server_script_path": "/w",
+    "wiki": "enwiki",
+    "parsedcomment": "removed"
+  },
+  "new": {
+    "$schema": "/mediawiki/recentchange/1.0.0",
+    "meta": {
+      "uri": "https://fr.wikipedia.org/wiki/Golon",
+      "request_id": "d9c83f66-71a9-4235-8ca8-21e3d182a60d",
+      "id": "a4f934dc-57a5-4558-96c1-0980f13844b3",
+      "domain": "fr.wikipedia.org",
+      "stream": "mediawiki.recentchange",
+      "dt": "2026-12-22T12:48:03.640Z",
+      "topic": "codfw.mediawiki.recentchange",
+      "partition": 0,
+      "offset": 2269910296
+    },
+    "id": 589756511,
+    "type": "new",
+    "namespace": 0,
+    "title": "Golon",
+    "title_url": "https://fr.wikipedia.org/wiki/Golon",
+    "comment": "removed",
+    "timestamp": 1797943683,
+    "user": "Example editor",
+    "bot": false,
+    "notify_url": "https://fr.wikipedia.org/w/index.php?oldid=242592549&rcid=589756511",
+    "minor": false,
+    "patrolled": true,
+    "length": {
+      "new": 240
+    },
+    "revision": {
+      "new": 242592549
+    },
+    "server_url": "https://fr.wikipedia.org",
+    "server_name": "fr.wikipedia.org",
+    "server_script_path": "/w",
+    "wiki": "frwiki",
+    "parsedcomment": "removed"
+  },
+  "bot": {
+    "$schema": "/mediawiki/recentchange/1.0.0",
+    "meta": {
+      "uri": "https://de.wikipedia.org/wiki/Lade_Kirke",
+      "request_id": "72ff581b-11e5-44e4-ba06-d9e762772daf",
+      "id": "a79e749c-25e6-474e-9c3f-8bfe53fcd057",
+      "domain": "de.wikipedia.org",
+      "stream": "mediawiki.recentchange",
+      "dt": "2026-12-22T12:48:05.766Z",
+      "topic": "codfw.mediawiki.recentchange",
+      "partition": 0,
+      "offset": 2269910377
+    },
+    "id": 387938375,
+    "type": "edit",
+    "namespace": 0,
+    "title": "Lade Kirke",
+    "title_url": "https://de.wikipedia.org/wiki/Lade_Kirke",
+    "comment": "removed",
+    "timestamp": 1797943684,
+    "user": "Example editor",
+    "bot": true,
+    "notify_url": "https://de.wikipedia.org/w/index.php?diff=273281807&oldid=259422743",
+    "minor": false,
+    "length": {
+      "old": 5468,
+      "new": 5879
+    },
+    "revision": {
+      "old": 259422743,
+      "new": 273281807
+    },
+    "server_url": "https://de.wikipedia.org",
+    "server_name": "de.wikipedia.org",
+    "server_script_path": "/w",
+    "wiki": "dewiki",
+    "parsedcomment": "removed"
+  },
+  "talk": {
+    "$schema": "/mediawiki/recentchange/1.0.0",
+    "meta": {
+      "uri": "https://fr.wikipedia.org/wiki/Cat%C3%A9gorie:Cat%C3%A9gorie_Commons_avec_lien_local_diff%C3%A9rent_sur_Wikidata",
+      "request_id": "99cc2c08-4e41-4c71-b6e8-a50427783ddf",
+      "id": "afd426db-9ff5-4596-b3b3-0e17a59ce39e",
+      "domain": "fr.wikipedia.org",
+      "stream": "mediawiki.recentchange",
+      "dt": "2026-12-22T12:48:03.213Z",
+      "topic": "codfw.mediawiki.recentchange",
+      "partition": 0,
+      "offset": 2269910276
+    },
+    "id": 589756509,
+    "type": "categorize",
+    "namespace": 14,
+    "title": "Catégorie:Catégorie Commons avec lien local différent sur Wikidata",
+    "title_url": "https://fr.wikipedia.org/wiki/Cat%C3%A9gorie:Cat%C3%A9gorie_Commons_avec_lien_local_diff%C3%A9rent_sur_Wikidata",
+    "comment": "removed",
+    "timestamp": 1797943678,
+    "user": "Example editor",
+    "bot": false,
+    "notify_url": "https://fr.wikipedia.org/w/index.php?diff=242592548&oldid=242592483&rcid=589756509",
+    "server_url": "https://fr.wikipedia.org",
+    "server_name": "fr.wikipedia.org",
+    "server_script_path": "/w",
+    "wiki": "frwiki",
+    "parsedcomment": "removed"
+  },
+  "log": {
+    "$schema": "/mediawiki/recentchange/1.0.0",
+    "meta": {
+      "uri": "https://fr.wikipedia.org/wiki/Sp%C3%A9cial:Connexion",
+      "request_id": "41ce4047-dd86-42de-8bc9-379ab979b91a",
+      "id": "79f58e8a-68b1-4bc2-a473-6a9a4022e70b",
+      "domain": "fr.wikipedia.org",
+      "stream": "mediawiki.recentchange",
+      "dt": "2026-12-22T12:56:34.451Z",
+      "topic": "eqiad.mediawiki.recentchange",
+      "partition": 0,
+      "offset": 6652861086
+    },
+    "type": "log",
+    "namespace": -1,
+    "title": "Spécial:Connexion",
+    "title_url": "https://fr.wikipedia.org/wiki/Sp%C3%A9cial:Connexion",
+    "comment": "removed",
+    "timestamp": 1797944194,
+    "user": "Example editor",
+    "bot": false,
+    "log_id": 0,
+    "log_type": "abusefilter",
+    "log_action": "hit",
+    "log_params": {},
+    "log_action_comment": "removed",
+    "server_url": "https://fr.wikipedia.org",
+    "server_name": "fr.wikipedia.org",
+    "server_script_path": "/w",
+    "wiki": "frwiki",
+    "parsedcomment": "removed"
+  },
+  "wikidata": {
+    "$schema": "/mediawiki/recentchange/1.0.0",
+    "meta": {
+      "uri": "https://www.wikidata.org/wiki/Q142876558",
+      "request_id": "9465e809-c99a-498a-a056-b77f157c2225",
+      "id": "802bd185-697f-4209-b0d5-735fc7e1a547",
+      "domain": "www.wikidata.org",
+      "stream": "mediawiki.recentchange",
+      "dt": "2026-12-22T12:48:03.061Z",
+      "topic": "codfw.mediawiki.recentchange",
+      "partition": 0,
+      "offset": 2269910272
+    },
+    "id": 2667209835,
+    "type": "new",
+    "namespace": 0,
+    "title": "Q142876558",
+    "title_url": "https://www.wikidata.org/wiki/Q142876558",
+    "comment": "removed",
+    "timestamp": 1797943682,
+    "user": "Example editor",
+    "bot": false,
+    "notify_url": "https://www.wikidata.org/w/index.php?oldid=2585687944&rcid=2667209835",
+    "minor": false,
+    "patrolled": true,
+    "length": {
+      "new": 7246
+    },
+    "revision": {
+      "new": 2585687944
+    },
+    "server_url": "https://www.wikidata.org",
+    "server_name": "www.wikidata.org",
+    "server_script_path": "/w",
+    "wiki": "wikidatawiki",
+    "parsedcomment": "removed"
+  }
+}

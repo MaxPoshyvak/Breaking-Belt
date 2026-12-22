@@ -1,21 +1,26 @@
-import { z } from 'zod';
 import dotenv from 'dotenv';
-
-dotenv.config();
+import { z } from 'zod';
 
 const envSchema = z.object({
-    PORT: z.string().default('4000'),
     NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
-    DATABASE_URL: z.string().url(),
-    JWT_SECRET: z.string().min(10),
+    PORT: z.coerce.number().int().positive().default(4000),
+    DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+    REDIS_URL: z.url({ protocol: /^rediss?$/ }),
+    CORS_ORIGINS: z
+        .string()
+        .transform((value) => value.split(',').map((origin) => origin.trim().replace(/\/$/, '')))
+        .pipe(z.array(z.url({ protocol: /^https?$/ })).min(1)),
 });
 
-const _env = envSchema.safeParse(process.env);
+export type Env = z.infer<typeof envSchema>;
 
-if (!_env.success) {
-    console.error('❌ Помилка в змінних оточення (.env):');
-    console.error(_env.error.format());
+export const ENV = Symbol('ENV');
+
+export const readEnv = (): Env => {
+    dotenv.config({ quiet: true });
+    const result = envSchema.safeParse(process.env);
+    if (result.success) return result.data;
+    // Names and reasons only. The values may be secrets.
+    console.error(`Wrong environment variables:\n${z.prettifyError(result.error)}`);
     process.exit(1);
-}
-
-export const env = _env.data;
+};

@@ -1,0 +1,28 @@
+{
+    "name": "worker",
+    "version": "1.0.0",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "dev": "bun --watch src/main.ts",
+        "start": "bun src/main.ts",
+        "not-a-release": "bun src/commands/not-a-release.ts",
+        "typecheck": "tsc -p tsconfig.json --noEmit",
+        "test": "bun test"
+    },
+    "dependencies": {
+        "@my-app/database": "workspace:*",
+        "@my-app/engine": "workspace:*",
+        "@my-app/types": "workspace:*",
+        "@prisma/adapter-pg": "7.10.1",
+        "bullmq": "6.9.0",
+        "eventsource-parser": "4.1.3",
+        "fast-xml-parser": "5.12.1",
+        "ioredis": "6.2.0",
+        "zod": "4.6.7"
+    },
+    "devDependencies": {
+        "@types/bun": "1.5.0",
+        "typescript": "6.0.3"
+    }
+}

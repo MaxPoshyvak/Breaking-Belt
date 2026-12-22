@@ -1,31 +1,23 @@
 import 'reflect-metadata';
+import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
-import { AppModule } from './app.module';
-import { env } from './config/env';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
-import cookieParser from 'cookie-parser';
+import { cleanupOpenApiDoc } from 'nestjs-zod';
+import { AppModule } from './app.module';
+import { readEnv } from './config/env';
+import { setupApp } from './setup-app';
 
-async function bootstrap() {
-    const app = await NestFactory.create(AppModule);
-    app.use(cookieParser());
-    app.enableCors({
-        origin: 'http://localhost:3000',
-        credentials: true,
-    });
+const bootstrap = async () => {
+    const env = readEnv();
+    // Server-sent events never end by themselves, so open connections are cut on shutdown.
+    const app = await NestFactory.create(AppModule.forRoot(env), { forceCloseConnections: true });
+    setupApp(app, env);
 
-    const config = new DocumentBuilder()
-        .setTitle('API Documentation')
-        .setDescription('The API description')
-        .setVersion('1.0')
-        .build();
+    const config = new DocumentBuilder().setTitle('Breaking Belt API').setVersion('1.0').build();
+    SwaggerModule.setup('api-docs', app, () => cleanupOpenApiDoc(SwaggerModule.createDocument(app, config)));
 
-    const document = SwaggerModule.createDocument(app, config);
-    SwaggerModule.setup('api-docs', app, document);
-    app.setGlobalPrefix('api');
+    await app.listen(env.PORT);
+    new Logger('Main').log(`API on port ${env.PORT}, ${env.NODE_ENV}`);
+};
 
-    await app.listen(env.PORT, () => {
-        console.log(`🚀 Сервер на порту ${env.PORT} | режим: ${env.NODE_ENV}`);
-    });
-}
-
-bootstrap();
+void bootstrap();

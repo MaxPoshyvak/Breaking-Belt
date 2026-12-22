@@ -1,14 +1,15 @@
 {
     "compilerOptions": {
-        "module": "commonjs",
-        "target": "ES2021",
+        "module": "node16",
+        "moduleResolution": "node16",
+        "target": "ES2022",
+        "lib": ["ES2022", "DOM"],
+        "types": ["bun"],
         "declaration": true,
-        "outDir": "./dist",
-        "rootDir": "./",
         "esModuleInterop": true,
         "skipLibCheck": true,
-        "strict": true
+        "strict": true,
+        "noUncheckedIndexedAccess": true
     },
-    "include": ["*.ts"],
-    "exclude": ["node_modules", "dist"]
+    "include": ["src/**/*.ts"]
 }

@@ -1,0 +1,10 @@
+{
+    "hits": [
+        { "objectID": "101", "title": "Claude Opus 5.6", "url": "https://www.anthropic.com/news/claude-opus-5-6?utm_source=hn", "points": 900, "created_at_i": 1797840000 },
+        { "objectID": "102", "title": "Why I stopped using LLMs", "url": "https://example.com/llms", "points": 150, "created_at_i": 1797840100 },
+        { "objectID": "103", "title": "Ask HN: Which AI tools do you use?", "points": 60, "created_at_i": 1797840200 },
+        { "objectID": "104", "title": "A new SQLite release", "url": "https://sqlite.org/", "points": 400, "created_at_i": 1797840300 },
+        { "objectID": "105", "title": "GPT-6.2 is here", "url": "https://example.com/gpt", "points": 3, "created_at_i": 1797840400 },
+        { "objectID": "bad", "title": "AI" }
+    ]
+}

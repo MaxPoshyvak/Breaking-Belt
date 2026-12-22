@@ -76,9 +76,9 @@ Checked against the full Ukrainian alphabet, including Ґ Є І Ї Й and the ap
 
 | Font | Use | Note |
 |---|---|---|
-| Tiny5 | labels in the scenes, HUD, buttons | complete, clear Й Ї Ґ, narrow enough for Ukrainian |
+| Tiny5 | labels in the scenes | complete, clear Й Ї Ґ, narrow enough for Ukrainian |
 | Press Start 2P | logo and large headings | complete, but capital Й Ї Ґ look like small letters: don't set Ukrainian in all caps |
-| Onest | box cards, dialogs, settings, any longer text | normal readable font, complete |
+| Onest | HUD, buttons, box cards, dialogs, settings, any longer text | normal readable font, complete |
 
 - Do **not** use Pixelify Sans: the package we tested lacks the capital letters І, О, П.
 - All three come from Google Fonts. Load them with `next/font`, subsets `latin` and `cyrillic`.
@@ -94,29 +94,34 @@ Checked against the full Ukrainian alphabet, including Ґ Є І Ї Й and the ap
 - The server closes connections after 15 minutes. Reconnect with `Last-Event-ID` to continue from the same place.
 - Send a descriptive `User-Agent` with a contact: the public address of the game, not a personal email.
 - Drop events where `meta.domain === 'canary'`, bot edits, and anything outside the article namespace (`namespace !== 0`).
-- Use only `type: edit` and `type: new`. Start with `enwiki`, `ukwiki`, `cswiki`, `dewiki`; the list lives in config.
+- Use only `type: edit` and `type: new`. The belt takes 12 Wikipedias: English, Ukrainian, Czech, German, French, Spanish, Italian, Polish, Portuguese, Dutch, Swedish and Finnish. The list lives in `apps/worker/src/config/sources.ts`.
 
 **AI news** — RSS, polled every 5 minutes
 
 - `https://openai.com/news/rss.xml`
 - `https://deepmind.google/blog/rss.xml`
 - `https://huggingface.co/blog/feed.xml`
-- One or two newsroom AI sections and Hacker News items matching AI keywords, for volume
+- `https://blog.google/innovation-and-ai/technology/ai/rss/`
+- `https://mistral.ai/news/rss`
+- `https://techcrunch.com/category/artificial-intelligence/feed/` (its terms ask for the source name and a link to the article, the box card shows both)
+- Hacker News items with 20+ points matching AI keywords. If a story lives on a site we don't link to, the box opens its Hacker News discussion
 - Anthropic has no official RSS feed. Catch Claude releases through news and Hacker News items that link to `anthropic.com`.
-- Check every feed URL and its terms before wiring it in. Deduplicate by canonical URL.
+- Check every feed URL and its terms before wiring it in. Deduplicate by canonical URL. Stories older than 12 hours are ignored.
 
 ### 5.2 Types
 
 | Code | Rule | Base price | Target on belt |
 |---|---|---|---|
 | `edit` | Wikipedia edit, small | $2 | 18 / min |
-| `big_edit` | Wikipedia edit that adds a lot of text (start: 2,000+ bytes) | $5 | 6 / min |
+| `big_edit` | Wikipedia edit that adds a lot of text (1,000+ bytes) | $5 | 6 / min |
 | `new_article` | `type: new` | $8 | 4–5 / min |
 | `hot_topic` | same article edited by 5+ different people within 60 min; at most once per article per 6 h | $25 | 1–2 / min |
 | `ai_news` | item from an AI source | $40 | 1 per 4 min |
 | `ai_release` | new AI model: official source or link to it, plus release keywords | $500 | rare |
 
 `ai_release` is the only **rare** type in v1. Prices, thresholds and rates are starting guesses. Measure the real rates in the first week and tune the thresholds.
+
+First measurement on 2026-12-22, about 14 minutes with these 12 Wikipedias and 1,000 bytes: `big_edit` 4 times a minute, `new_article` 4 times a minute. A free place goes to the other types.
 
 Keyword rules make mistakes, so there is a small admin action "not a release" that reclassifies an event to `ai_news`. In v1 it is a command in `apps/worker`, there is no admin screen. Boxes that are already caught do not change.
 
@@ -336,7 +341,7 @@ Line          id, factoryId, position, armLevel, filterLevel, filter (json), arm
 LineMachine   id, factoryId, kind, lineId?, slot?                                unique(lineId, slot)
 Stack         factoryId, type, packed, scanned, count                            unique(factoryId, type, packed, scanned)
 SafeItem      id, factoryId, eventId, title, url, caughtAt
-Event         id, type, source, title, url, occurredAt, meta (json)              kept 7 days
+Event         id, type, source, title, url, occurredAt, meta (json), storyKey?, createdAt   kept 8 days
 BeltMinute    minute (pk), boxes (json)                                          kept 7 days
 TypeDayCount  type, day, count                                                   kept forever
 TypePrice     type, day, multiplier
@@ -353,6 +358,7 @@ GET    /belt/stream                     SSE, public
 GET    /belt/recent                     last 2 minutes, public
 GET    /events/:id                      box card, public
 GET    /prices                          public
+GET    /health                          public, 503 when the belt has stopped
 
 POST   /auth/guest | /auth/oauth | /auth/refresh | /auth/upgrade-token
 POST   /auth/logout-all                 raises tokenVersion
@@ -449,4 +455,4 @@ Orders, scanner, museum of rare boxes with a public page, earthquakes, launches,
 
 - Real event rates and thresholds: measure in M1.
 - Final look of the warehouse screen.
-- Which newsroom feeds to use for AI news.
+- Look of the scene labels: Tiny5 is small, see how it reads.
