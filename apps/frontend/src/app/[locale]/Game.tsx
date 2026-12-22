@@ -17,7 +17,7 @@ import { FirstVisit } from '@/widgets/first-visit';
 import { Hud } from '@/widgets/hud';
 import { LineDialog } from '@/widgets/line-dialog';
 import { WarehouseScene } from '@/widgets/warehouse-scene';
-import { tiny5 } from './fonts';
+import { galmuri } from './fonts';
 import { useGameSounds } from './useGameSounds';
 
 type Open =
@@ -75,7 +75,7 @@ export const Game = () => {
                         <FactoryScene
                             timeline={timeline}
                             viewport={viewport}
-                            labelFont={tiny5.style.fontFamily}
+                            labelFont={galmuri.style.fontFamily}
                             isAway={isWarehouse}
                             isPaused={isWarehouse && !isMoving}
                             moving={open?.kind === 'move' ? open.from : null}
@@ -89,7 +89,7 @@ export const Game = () => {
                             <WarehouseScene
                                 timeline={timeline}
                                 viewport={viewport}
-                                labelFont={tiny5.style.fontFamily}
+                                labelFont={galmuri.style.fontFamily}
                                 isAway={!isWarehouse}
                                 isPaused={!isWarehouse && !isMoving}
                                 onOpenBox={openBox}

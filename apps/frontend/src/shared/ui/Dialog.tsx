@@ -1,10 +1,15 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
 import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { CloseButton } from './CloseButton';
 import { Plate } from './Plate';
 
 interface Props {
+    /** Without a title something inside must have this id. */
     titleId: string;
+    title?: ReactNode;
+    titleClass?: string;
     /** A modal dialog dims the factory. Otherwise it stays usable around the dialog. */
     modal?: boolean;
     /** Puts a wooden frame around the plate. */
@@ -14,9 +19,13 @@ interface Props {
     children: ReactNode;
 }
 
-/** Opens when it is mounted. Escape closes it, and the focus goes back to where it was. */
-export const Dialog = ({ titleId, modal = false, framed = false, className = '', onClose, children }: Props) => {
+/**
+ * Opens when it is mounted. Escape and the cross close it, and the focus goes back to where it was.
+ * The title and the cross stay in sight while the rest scrolls.
+ */
+export const Dialog = ({ titleId, title, titleClass = 'text-2xl font-semibold', modal = false, framed = false, className = '', onClose, children }: Props) => {
     const ref = useRef<HTMLDialogElement>(null);
+    const t = useTranslations('dialog');
 
     useEffect(() => {
         const dialog = ref.current;
@@ -44,10 +53,20 @@ export const Dialog = ({ titleId, modal = false, framed = false, className = '',
                 event.preventDefault();
                 onClose();
             }}
-            className={`max-h-[calc(100dvh-1rem)] overflow-y-auto bg-transparent text-cream backdrop:bg-ink/50 ${className}`}
+            className={`max-h-[calc(100dvh-1rem)] overflow-hidden bg-transparent open:flex text-cream backdrop:bg-ink/50 ${className}`}
         >
-            <div className={framed ? 'frame' : ''}>
-                <Plate className="flex flex-col gap-3 p-6">{children}</Plate>
+            <div className={`flex min-h-0 w-full flex-col ${framed ? 'frame' : ''}`}>
+                <Plate className="flex min-h-0 flex-col">
+                    <div className="absolute top-3 right-3 z-10">
+                        <CloseButton label={t('close')} onClick={onClose} />
+                    </div>
+                    {title && (
+                        <h2 id={titleId} className={`shrink-0 pt-5 pr-16 pb-3 pl-6 ${titleClass}`}>
+                            {title}
+                        </h2>
+                    )}
+                    <div className={`flex min-h-0 flex-col gap-3 overflow-y-auto px-6 pb-6 ${title ? 'pt-1' : 'pt-6'}`}>{children}</div>
+                </Plate>
             </div>
         </dialog>
     );

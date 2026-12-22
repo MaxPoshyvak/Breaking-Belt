@@ -43,7 +43,9 @@ Line 1 with a level 1 arm and filter set to Wikipedia, three empty machine slots
 - Lines are horizontal, go **right** to the warehouse, and stack **downwards**. A new line is always added below the last one.
 - Vertical scroll shows more lines. The factory and the warehouse lie side by side and move together, like desktops on a Mac: with the `→` and `←` keys, the HUD button, a sideways swing on the touchpad or a finger.
 - Clicking any box opens a card: what happened, when, link to the source.
-- An empty slot shows `+` and opens the machine picker.
+- Pointing at a box or a product shows its name and its price by truck today. After a machine has worked on it, the sign also lists what every machine has added. When a machine makes a thing dearer, the money it added floats up next to it.
+- An empty slot shows `+` and opens the machine picker: a card for every machine with a picture, what it does and its main effect. It fits on a laptop screen without scrolling.
+- Every window has a cross at the top right. The cross and the title stay in sight while the rest scrolls.
 - HUD: money, warehouse fill, small notices ("Truck is waiting"), one settings button.
 
 ### Warehouse (to the right of the factory, same page)
@@ -86,12 +88,12 @@ Checked against the full Ukrainian alphabet, including Ґ Є І Ї Й and the ap
 
 | Font | Use | Note |
 |---|---|---|
-| Tiny5 | labels in the scenes | complete, clear Й Ї Ґ, narrow enough for Ukrainian |
+| Galmuri9 | labels in the scenes, digits and `$` drawn twice as thick | complete, letters 9 pixels tall. Chosen after Tiny5, whose letters of 5 pixels were hard to read |
 | Press Start 2P | logo and large headings | complete, but capital Й Ї Ґ look like small letters: don't set Ukrainian in all caps |
 | Onest | HUD, buttons, box cards, dialogs, settings, any longer text | normal readable font, complete |
 
 - Do **not** use Pixelify Sans: the package we tested lacks the capital letters І, О, П.
-- All three come from Google Fonts. Load them with `next/font`, subsets `latin` and `cyrillic`.
+- Onest and Press Start 2P come from Google Fonts. Load them with `next/font`, subsets `latin` and `cyrillic`. Galmuri9 is not there: a copy cut down to Latin and Cyrillic lies next to the page with its license (OFL).
 - Pixel fonts are used only at whole multiples of their pixel grid, so the pixels stay square.
 - Pixi must wait until the fonts are loaded before drawing text.
 
@@ -209,7 +211,7 @@ Three slots per line, processed left to right.
 - It has one recipe at a time. The first part comes from the upper line, the second from the lower one; a button swaps them. A part on the wrong line rides past, so the player has to plan which line catches what.
 - The product always leaves on the lower line and goes through the machines to the right of the combiner. The upper line goes on with everything that the combiner did not take.
 - It takes only plain boxes and plain products. Scanned things and packs ride past.
-- Each tray holds 10 of its part. For a part that has no room the player chooses: it rides on to the warehouse (the default), or the arm leaves it on the belt. The second way keeps the warehouse free during a long absence.
+- Each tray holds 10 of its part. A part that has no room is surplus: it rides on through the next machines to the warehouse and is sold as usual. The last half of the warehouse (`COMBINER.keptPercent`) is kept from surplus: from there on the arm leaves it on the belt, so that a long absence still has room for products. There is no setting for this. In a simulation of 8 layouts and nights of 2, 8 and 24 hours, keeping nothing earned 79% of the best result, keeping half 92%, and keeping more left the arms standing in front of a half-empty warehouse.
 - Changing the recipe is free. The old parts go to the warehouse, so there must be room for them. When the combiner moves, the parts stay inside.
 
 | Product | Code | Parts | Multiplier | Base price |
@@ -267,11 +269,14 @@ The game says what is missing: the window of the combiner lists first the recipe
 | Warehouse | 100 → 160 → 250 → 400 → 600 slots | $120, $800, $4,000, $16,000 |
 | Truck | 20 → 30 → 45 → 60 slots | $200, $1,500, $8,000 |
 | New line | 2nd, 3rd | $400, $8,000 |
+| Line belts, all lines at once | ×1 → ×1.5 → ×2 → ×3 speed | $80, $400, $2,000 |
 | Packer | 1st, 2nd, 3rd | $1,000, $3,000, $9,000 |
 | Combiner | 1st, 2nd | $700, $20,000 |
 | Scanner | 1st, 2nd, 3rd | $3,000, $15,000, $40,000 |
 
-Total: $189,850. All of these numbers live in `packages/engine/src/balance.ts` and nowhere else.
+The speed of the line belts is only for looks: what an arm takes is counted at once, so a faster belt brings no more money, and the game says so. The main belt is the same for all players and is never faster.
+
+Total: $192,330. All of these numbers live in `packages/engine/src/balance.ts` and nowhere else.
 
 Pace from a simple simulation (greedy player, no rare boxes or orders), made before the combiner and the scanner:
 
@@ -404,7 +409,7 @@ Everything runs on free plans.
 User          id, isGuest, tokenVersion, locale?, timezone?, digestDay?, deleteAfter?, createdAt, lastSeenAt
 Identity      id, userId, provider, providerUserId, telegramId?, canMessage     unique(provider, providerUserId), unique(userId, provider)
 UpgradeToken  userId (pk), tokenHash, expiresAt                                 works once, 10 minutes
-Factory       id, userId (unique), moneyCents, warehouseLevel, truckLevel, truckReadyAt, settledAt, takenSlots (json), away (json)?, version
+Factory       id, userId (unique), moneyCents, warehouseLevel, truckLevel, lineBeltLevel, truckReadyAt, settledAt, takenSlots (json), away (json)?, version
 Line          factoryId, position, armLevel, filterLevel, filter (json), armReadyAt, packBuffer (json)   key(factoryId, position)
 LineMachine   factoryId, line, slot, kind, state (json)                          key(factoryId, line, slot)
 Stack         factoryId, type, scanned, packed, count                            key(factoryId, type, scanned, packed)
@@ -441,10 +446,10 @@ GET    /factory                         settles, returns state + away report
 POST   /factory/lines
 POST   /factory/upgrades                { kind, line? }
 PATCH  /factory/lines/:position/filter
-POST   /factory/machines                buy { kind, line, slot }, a combiner also { recipe, isFlipped, leavesSurplus }
+POST   /factory/machines                buy { kind, line, slot }, a combiner also { recipe, isFlipped }
 PATCH  /factory/machines                move { from: { line, slot }, to: { line, slot } }
 DELETE /factory/machines/:line/:slot    gives back a part of the price
-PATCH  /factory/combiners               { place: { line, slot }, settings: { recipe, isFlipped, leavesSurplus } }
+PATCH  /factory/combiners               { place: { line, slot }, settings: { recipe, isFlipped } }
 POST   /factory/sales                   { via: 'truck' | 'black_market', stacks | 'best', safeEventIds? }
 ```
 
@@ -546,4 +551,3 @@ Email notifications are dropped: the game keeps no emails, and Telegram does the
 
 - Real event rates and thresholds: measure in M1.
 - Final look of the warehouse screen.
-- Look of the scene labels: Tiny5 is small, see how it reads.

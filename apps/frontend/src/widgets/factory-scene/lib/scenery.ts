@@ -52,29 +52,6 @@ export const drawEdgeGrass = (context: Context, x: number, y: number, width: num
     }
 };
 
-/** Planks with nails. `isTall`: the planks go across a vertical belt. */
-export const drawPlanks = (context: Context, x: number, y: number, width: number, height: number, plank: number) => {
-    const random = createRandom(x * 13 + y * 7 + 5);
-    const colors = ['#8b6240', '#83593a', '#916846', '#7c5436'];
-    fill(context, INK, x, y, width, height);
-    for (let top = y + 1; top < y + height - 1; top += plank) {
-        const rows = Math.min(plank - 1, y + height - 1 - top);
-        for (let left = x + 1 - Math.floor(random() * 50); left < x + width - 1; ) {
-            const length = 46 + Math.floor(random() * 40);
-            const from = Math.max(left, x + 1);
-            const to = Math.min(left + length - 1, x + width - 1);
-            left += length;
-            if (to <= from) continue;
-            fill(context, colors[Math.floor(random() * colors.length)]!, from, top, to - from, rows);
-            fill(context, 'rgb(255 214 160 / 0.16)', from, top, to - from, 1);
-            fill(context, 'rgb(40 20 8 / 0.22)', from + 6, top + Math.floor(rows / 2), Math.max(0, Math.min(18, to - from - 12)), 1);
-            fill(context, '#4a3020', from + 1, top + 1, 1, 1);
-            fill(context, '#4a3020', to - 2, top + 1, 1, 1);
-        }
-        fill(context, '#5a3c26', x + 1, top + rows, width - 2, 1);
-    }
-};
-
 const CAT = {
     '#': INK, o: '#e08a3a', l: '#f5ae5c', d: '#b2622a', w: '#f9e2bd', p: '#e58b8b', '-': SHADE,
 };

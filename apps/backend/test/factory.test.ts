@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { BASE_MULTIPLIERS, COMBINER, HISTORY_DAYS, REFUND_PERCENT, SCANNER, settle, SLOT_MS, slotStart, stackValue, TRUCK, type SettleBox } from '@my-app/engine';
+import { BASE_MULTIPLIERS, COMBINER, HISTORY_DAYS, LINE_BELT, REFUND_PERCENT, SCANNER, settle, SLOT_MS, slotStart, stackValue, TRUCK, type SettleBox } from '@my-app/engine';
 import {
     CLIENT_IP_HEADER,
     SERVER_SECRET_HEADER,
@@ -219,7 +219,7 @@ describe.skipIf(!databaseUrl || !redisUrl)('factory', () => {
         await prisma.line.updateMany({ data: { filterLevel: 2, armLevel: 5 } });
         await act('PATCH', '/lines/1/filter', { filter: { kind: 'type', type: 'edit' } });
         await act('PATCH', '/lines/2/filter', { filter: { kind: 'type', type: 'new_article' } });
-        const settings = { recipe: 'checked_article', isFlipped: false, leavesSurplus: true };
+        const settings = { recipe: 'checked_article', isFlipped: false };
         const place = { line: 1, slot: 1 };
         expect(await act('POST', '/machines', { kind: 'combiner', ...place })).toMatchObject({ status: 400 });
         const below = await act('POST', '/machines', { kind: 'combiner', line: 2, slot: 1, ...settings });
@@ -237,14 +237,16 @@ describe.skipIf(!databaseUrl || !redisUrl)('factory', () => {
         await leaveFor(5 * MINUTE_MS);
         await fillBelt(Array.from({ length: 200 }, (_, index) => (index % 4 === 0 ? 'new_article' : 'edit')));
         const { factory } = (await act('GET', '')).data;
-        expect(factory.stacks.find(({ type, scanned }) => type === 'checked_article' && scanned)!.count).toBeGreaterThan(5);
+        // Articles that the combiner has no room for ride on through the scanner too.
+        for (const type of ['checked_article', 'new_article'])
+            expect(factory.stacks.find((stack) => stack.type === type && stack.scanned)!.count).toBeGreaterThan(2);
         expect(factory.machines[1]).toMatchObject({ readyAt: expect.any(Number) });
         const [{ trays }] = factory.machines as [Combiner];
         expect(trays[0] + trays[1]).toBeGreaterThan(0);
         expect((await act('GET', '')).data.factory.machines).toEqual(factory.machines);
 
         // Another recipe: what was in the trays goes to the warehouse.
-        const next: CombinerSettings = { recipe: 'digest', isFlipped: true, leavesSurplus: false };
+        const next: CombinerSettings = { recipe: 'digest', isFlipped: true };
         expect(await act('PATCH', '/combiners', { place: { line: 2, slot: 2 }, settings: next })).toMatchObject({ status: 404 });
         const changed = (await act('PATCH', '/combiners', { place, settings: next })).data;
         expect(changed.factory.machines[0]).toEqual({ kind: 'combiner', ...place, ...next, trays: [0, 0] });
@@ -255,6 +257,30 @@ describe.skipIf(!databaseUrl || !redisUrl)('factory', () => {
         expect(removed.factory.moneyCents).toBe(changed.factory.moneyCents + (SCANNER.costs[0] * REFUND_PERCENT) / 100);
         expect(removed.factory.machines).toEqual(changed.factory.machines.slice(0, 1));
         expect(await act('DELETE', '/machines/2/2')).toMatchObject({ status: 404, code: 'MACHINE_NOT_FOUND' });
+    });
+
+    test('a combiner that was saved with the old switch for surplus still works', async () => {
+        const { act } = await signIn();
+        await setMoney(100_000_000);
+        await act('POST', '/lines');
+        const settings: CombinerSettings = { recipe: 'digest', isFlipped: false };
+        await act('POST', '/machines', { kind: 'combiner', line: 1, slot: 1, ...settings });
+        await prisma.lineMachine.updateMany({ data: { state: { ...settings, leavesSurplus: true, trays: [10, 0] } } });
+        const { data } = await act('GET', '');
+        expect(data.factory.machines).toEqual([{ kind: 'combiner', line: 1, slot: 1, ...settings, trays: [10, 0] }]);
+        // An old page still sends the switch.
+        const old = { place: { line: 1, slot: 1 }, settings: { ...settings, isFlipped: true, leavesSurplus: true } };
+        expect((await act('PATCH', '/combiners', old)).data.factory.machines[0]).toMatchObject({ isFlipped: true });
+    });
+
+    test('the speed of the lines is bought once for all of them', async () => {
+        const { act } = await signIn();
+        await setMoney(LINE_BELT.costs[0] + 1);
+        expect((await act('GET', '')).data.factory.lineBeltLevel).toBe(1);
+        const bought = await act('POST', '/upgrades', { kind: 'lineBelt' });
+        expect(bought.data.factory).toMatchObject({ lineBeltLevel: 2, moneyCents: 1 });
+        expect((await act('GET', '')).data.factory.lineBeltLevel).toBe(2);
+        expect(await act('POST', '/upgrades', { kind: 'lineBelt' })).toMatchObject({ status: 409, code: 'NOT_ENOUGH_MONEY' });
     });
 
     test('keywords pick boxes by title', async () => {

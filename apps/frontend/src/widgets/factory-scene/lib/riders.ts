@@ -1,5 +1,4 @@
 import type { Catch, Goods, Step } from '@my-app/engine';
-import { LINE_SPEED } from '@/entities/belt-event';
 import { SWING_MS } from './arm-motion';
 import { DROP_X, MACHINE, machineX } from './layout';
 import type { LineView, Machine } from './line-view';
@@ -31,6 +30,8 @@ export interface WorkEvents {
     onScan: (x: number, y: number) => void;
     /** A new product comes out. `y` is the line it comes out on. */
     onCombine: (x: number, y: number) => void;
+    /** A machine has made a thing dearer. `goods` is what it is now. */
+    onGain: (goods: Goods, x: number, y: number) => void;
 }
 
 export type DrawGoods = (goods: Goods, eventId: number, x: number, y: number) => void;
@@ -38,8 +39,8 @@ export type DrawGoods = (goods: Goods, eventId: number, x: number, y: number) =>
 /** A box that was put down jumps a little. */
 const HOP = [-2, -1, 0, -1];
 const HOP_MS = 60;
-/** After it stood in a machine, a box slides forward a little until it is back in its place in the row. */
-const SLIDE_SPEED = LINE_SPEED * 0.6;
+/** After it stood in a machine, a box slides forward this much faster until it is back in its place in the row. */
+const SLIDE = 0.6;
 
 const KIND_OF = { scan: 'scanner', tray: 'combiner', combine: 'combiner', buffer: 'packer', pack: 'packer' } as const;
 const staysInside = (did: Step['did']) => did === 'tray' || did === 'buffer';
@@ -78,7 +79,8 @@ export class Riders {
     /** A box from before the tab was opened again is already on its way. */
     private start(caught: Catch, age: number, lines: readonly LineView[]): Rider {
         const goods = { type: caught.type, scanned: false, packed: false };
-        const rider: Rider = { caught, goods, line: caught.line, way: (age / 1000) * LINE_SPEED, step: 0, workedFor: 0, behind: 0, hasPassedNotifier: false };
+        const speed = lines[caught.line - 1]?.speed ?? 0;
+        const rider: Rider = { caught, goods, line: caught.line, way: (age / 1000) * speed, step: 0, workedFor: 0, behind: 0, hasPassedNotifier: false };
         for (let step = caught.steps[0]; step && rider.way > wayTo(step.slot); step = caught.steps[rider.step]) {
             if (staysInside(step.did)) {
                 rider.workedFor = Infinity;
@@ -104,9 +106,9 @@ export class Riders {
     private move(rider: Rider, lines: readonly LineView[], seconds: number) {
         const line = lines[rider.line - 1];
         if (!line?.isMoving) return;
-        const slide = rider.workedFor > 0 ? 0 : Math.min(rider.behind, seconds * SLIDE_SPEED);
+        const slide = rider.workedFor > 0 ? 0 : Math.min(rider.behind, seconds * line.speed * SLIDE);
         rider.behind -= slide;
-        rider.way += seconds * LINE_SPEED + slide;
+        rider.way += seconds * line.speed + slide;
         if (!rider.hasPassedNotifier && rider.way >= this.wayToNotifier(lines, rider)) {
             rider.hasPassedNotifier = true;
             line.notify();
@@ -140,7 +142,7 @@ export class Riders {
         return work.lift;
     }
 
-    private report({ did }: Step, machine: Machine, before: number, after: number, from: number, to: number) {
+    private report({ did, goods }: Step, machine: Machine, before: number, after: number, from: number, to: number) {
         const old = workAt(did, before);
         const now = workAt(did, after);
         // A box that has been inside for long does not keep the machine busy.
@@ -156,6 +158,7 @@ export class Riders {
             else this.events.onPull(x, from);
         }
         if (did === 'pack' && isPressed(after) && !isPressed(before)) this.events.onPress(x, to);
+        if (now.isChanged && !old.isChanged) this.events.onGain(goods, x, to);
         if (did === 'combine' && now.isChanged && !old.isChanged) this.events.onCombine(x, to);
     }
 

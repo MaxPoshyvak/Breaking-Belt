@@ -37,6 +37,8 @@ const LINK_TEXT = {
     ai_release: 'openSource',
 } as const;
 
+/** The cross of the window is at the top right. */
+const BESIDE_CROSS = 'pr-10';
 const TITLE = 'text-2xl leading-tight font-semibold wrap-anywhere';
 const LINK = 'self-start font-semibold text-money underline underline-offset-4';
 
@@ -60,7 +62,7 @@ export const EventDetails = ({ id, titleId, kept }: Props) => {
     if (error && kept) {
         return (
             <>
-                <h2 id={titleId} className={TITLE}>
+                <h2 id={titleId} className={`${TITLE} ${BESIDE_CROSS}`}>
                     {kept.title}
                 </h2>
                 <a href={kept.url} target="_blank" rel="noopener noreferrer" className={LINK}>
@@ -71,16 +73,16 @@ export const EventDetails = ({ id, titleId, kept }: Props) => {
     }
     if (error) {
         return (
-            <p id={titleId} role="alert">
+            <p id={titleId} role="alert" className={BESIDE_CROSS}>
                 {tError(error instanceof ApiError ? error.code : 'INTERNAL_ERROR')}
             </p>
         );
     }
-    if (!event) return <p id={titleId}>{t('loading')}</p>;
+    if (!event) return <p id={titleId} className={BESIDE_CROSS}>{t('loading')}</p>;
 
     return (
         <>
-            <p className="font-semibold text-money">{tType(event.type)}</p>
+            <p className={`font-semibold text-money ${BESIDE_CROSS}`}>{tType(event.type)}</p>
             <h2 id={titleId} className={TITLE}>
                 {event.title}
             </h2>

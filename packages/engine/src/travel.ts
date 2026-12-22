@@ -1,7 +1,7 @@
 import type { Combiner, FactoryState, GoodsType, PackKey, Stack } from '@my-app/types';
 import { COMBINER, LINES, PACKER, SCANNER } from './balance';
-import { machineAt, partLine, recipeOf } from './machines';
-import { freeSlots } from './warehouse';
+import { isProduct, machineAt, partLine, recipeOf } from './machines';
+import { freeSlots, keptSlots } from './warehouse';
 
 /** One thing in the warehouse, or on its way there. */
 export type Goods = Omit<Stack, 'count'>;
@@ -30,7 +30,7 @@ const NO_STEPS: Step[] = [];
 
 /**
  * Takes a box through the machines of its line, from left to right. Null when it has nowhere to go: the warehouse is
- * full, or a combiner does not want more of it. `isReady` says whether the scanner of a line can work now.
+ * full, or it is surplus of a combiner and the last places are kept for products. `isReady` says whether the scanner of a line can work now.
  */
 export const travel = (
     state: FactoryState,
@@ -51,6 +51,7 @@ export const travel = (
     let goods: Goods = { type, scanned: false, packed: false };
     let line = position;
     let isInside = false;
+    let isSurplus = false;
 
     for (let slot = 1; slot <= LINES.machineSlots && !isInside; slot++) {
         const machine = machineAt(state, { line, slot });
@@ -70,12 +71,13 @@ export const travel = (
                 goods = { type: machine.recipe, scanned: false, packed: false };
                 // The product always leaves on the lower line.
                 line = machine.line + 1;
+                isSurplus = false;
                 add('combine');
             } else if (trays[part] <= COMBINER.trayPlaces) {
                 change(machine, { ...machine, trays });
                 isInside = true;
                 add('tray');
-            } else if (machine.leavesSurplus) return null;
+            } else isSurplus = !isProduct(goods.type);
         } else if (machine?.kind === 'packer' && !goods.packed) {
             const key = packKeyOf(goods);
             const packLine = line;
@@ -88,7 +90,7 @@ export const travel = (
             add(isFull ? 'pack' : 'buffer');
         }
     }
-    if (!isInside && freeSlots(state) <= 0) return null;
+    if (!isInside && freeSlots(state) <= (isSurplus ? keptSlots(state) : 0)) return null;
     return { steps, stored: isInside ? null : goods, apply: () => ({ machines, lines }) };
 };
 

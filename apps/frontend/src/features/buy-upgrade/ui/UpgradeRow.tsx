@@ -1,6 +1,6 @@
 'use client';
 
-import { armPerMinute, findLine, TRUCK, upgradeCost, WAREHOUSE } from '@my-app/engine';
+import { armPerMinute, findLine, lineBeltPercent, TRUCK, upgradeCost, WAREHOUSE } from '@my-app/engine';
 import type { FactoryState, UpgradeRequest } from '@my-app/types';
 import { useTranslations } from 'next-intl';
 import { BuyButton, useFactory } from '@/entities/factory';
@@ -10,6 +10,7 @@ import { useBuyUpgrade } from '../hooks/useBuyUpgrade';
 const levelOf = (factory: FactoryState, upgrade: UpgradeRequest): number => {
     if (upgrade.kind === 'warehouse') return factory.warehouseLevel;
     if (upgrade.kind === 'truck') return factory.truckLevel;
+    if (upgrade.kind === 'lineBelt') return factory.lineBeltLevel;
     const line = findLine(factory, upgrade.line);
     return upgrade.kind === 'arm' ? line.armLevel : line.filterLevel;
 };
@@ -31,6 +32,8 @@ export const UpgradeRow = ({ upgrade }: { upgrade: UpgradeRequest }) => {
                 return t('slots', { count: WAREHOUSE.slots[level - 1] ?? 0 });
             case 'truck':
                 return t('slots', { count: TRUCK.slots[level - 1] ?? 0 });
+            case 'lineBelt':
+                return t('lineBeltValue', { times: lineBeltPercent(level) / 100 });
         }
     };
     const level = levelOf(factory, upgrade);
@@ -47,6 +50,7 @@ export const UpgradeRow = ({ upgrade }: { upgrade: UpgradeRequest }) => {
                 </div>
                 <BuyButton cost={cost} isPending={isPending} onBuy={() => buy(upgrade)} label={t(upgrade.kind)} />
             </div>
+            {upgrade.kind === 'lineBelt' && <p className="mt-1 text-sm">{t('lineBeltText')}</p>}
             <ErrorText code={errorCode} />
         </section>
     );

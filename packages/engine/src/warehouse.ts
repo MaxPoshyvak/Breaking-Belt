@@ -1,5 +1,5 @@
 import { GOODS_TYPES, type FactoryLine, type FactoryState, type FilterType, type Stack } from '@my-app/types';
-import { SAFE_PLACES, TRUCK, WAREHOUSE } from './balance';
+import { COMBINER, SAFE_PLACES, TRUCK, WAREHOUSE } from './balance';
 import { typesOf } from './filter';
 import { travel } from './travel';
 
@@ -9,6 +9,8 @@ export const truckSlots = (state: FactoryState): number => TRUCK.slots[state.tru
 /** A single box and a pack both take one slot. */
 export const countSlots = (stacks: readonly Stack[]): number => stacks.reduce((sum, { count }) => sum + count, 0);
 export const freeSlots = (state: FactoryState): number => warehouseSlots(state) - countSlots(state.stacks);
+/** Places that the surplus of a combiner never takes. */
+export const keptSlots = (state: FactoryState): number => Math.floor((warehouseSlots(state) * COMBINER.keptPercent) / 100);
 export const hasSafePlace = (state: FactoryState): boolean => state.safe.length < SAFE_PLACES;
 
 export const isSameStack = (a: Omit<Stack, 'count'>, b: Omit<Stack, 'count'>): boolean =>
@@ -47,7 +49,10 @@ const canTake = (state: FactoryState, { position }: FactoryLine, type: FilterTyp
 export const isLineStopped = (state: FactoryState, line: FactoryLine): boolean =>
     typesOf(line.filter).every((type) => !canTake(state, line, type));
 
-/** Why a line does not move. `waiting`: its combiner has enough of this part and waits for the other line. */
+/**
+ * Why a line does not move. `waiting`: its combiner has enough of this part, and the places that are left in the
+ * warehouse are kept for products.
+ */
 export const lineStop = (state: FactoryState, line: FactoryLine): 'full' | 'waiting' | null => {
     if (!isLineStopped(state, line)) return null;
     return freeSlots(state) > 0 ? 'waiting' : 'full';

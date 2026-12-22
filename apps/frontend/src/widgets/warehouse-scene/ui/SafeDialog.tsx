@@ -21,10 +21,7 @@ export const SafeDialog = ({ snapshot: { factory, safeDetails }, canLoad, onLook
     const tType = useTranslations('eventType');
     const titleId = useId();
     return (
-        <Dialog modal titleId={titleId} onClose={onClose} className="m-auto w-128 max-w-[calc(100vw-2rem)]">
-            <h2 id={titleId} className="text-2xl font-semibold">
-                {t('safe')} {factory.safe.length}/{SAFE_PLACES}
-            </h2>
+        <Dialog modal titleId={titleId} title={`${t('safe')} ${factory.safe.length}/${SAFE_PLACES}`} onClose={onClose} className="m-auto w-128 max-w-[calc(100vw-2rem)]">
             {factory.safe.length === 0 && <p>{t('safeEmpty')}</p>}
             {factory.safe.map(({ eventId, type }) => (
                 <section key={eventId} className="flex flex-col gap-2">
@@ -40,9 +37,6 @@ export const SafeDialog = ({ snapshot: { factory, safeDetails }, canLoad, onLook
                     </div>
                 </section>
             ))}
-            <Button className="mt-2 self-end" onClick={onClose}>
-                {t('sale.cancel')}
-            </Button>
         </Dialog>
     );
 };

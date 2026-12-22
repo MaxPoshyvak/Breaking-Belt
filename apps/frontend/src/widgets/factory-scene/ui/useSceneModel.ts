@@ -2,7 +2,9 @@
 
 import {
     armCooldownMs,
+    BASE_MULTIPLIERS,
     freeSlots,
+    lineBeltPercent,
     LINES,
     lineStop,
     machineAt,
@@ -14,8 +16,8 @@ import {
 } from '@my-app/engine';
 import { GOODS_TYPES, type Combiner, type FactoryLine, type FactoryState } from '@my-app/types';
 import { useTranslations } from 'next-intl';
-import { goodsKey } from '@/entities/belt-event';
-import { useFilterName, useGoodsName } from '@/entities/factory';
+import { goodsKey, lineSpeed } from '@/entities/belt-event';
+import { useFilterName, usePriceTag, type FactorySnapshot } from '@/entities/factory';
 import { useMoney } from '@/shared/hooks/useMoney';
 import type { SceneModel } from '../lib/createFactoryScene';
 import type { LineModel, MachineModel } from '../lib/line-view';
@@ -55,9 +57,10 @@ const machineModel = (factory: FactoryState, line: FactoryLine, slot: number, is
 };
 
 /** Turns the factory into ready texts and flags, so the scene needs no rules of the game. */
-export const useSceneModel = (factory: FactoryState | undefined, isNotifierOn: boolean): SceneModel => {
+export const useSceneModel = (snapshot: FactorySnapshot | null, isNotifierOn: boolean): SceneModel => {
+    const factory = snapshot?.factory;
     const t = useTranslations('scene');
-    const goodsName = useGoodsName();
+    const tagOf = usePriceTag(snapshot?.multipliers ?? BASE_MULTIPLIERS);
     const filterName = useFilterName();
     const money = useMoney();
 
@@ -70,6 +73,7 @@ export const useSceneModel = (factory: FactoryState | undefined, isNotifierOn: b
             isStopped: stop === 'full',
             armLevel: line.armLevel,
             cooldownMs: armCooldownMs(line.armLevel),
+            speed: lineSpeed(lineBeltPercent(factory!.lineBeltLevel)),
             slots: Array.from({ length: LINES.machineSlots }, (_, index) => machineModel(factory!, line, index + 1, isNotifierOn)),
         };
     };
@@ -78,7 +82,7 @@ export const useSceneModel = (factory: FactoryState | undefined, isNotifierOn: b
         [false, true].flatMap((scanned) => [false, true].map((packed) => ({ type, scanned, packed }))),
     );
     return {
-        goodsLabels: Object.fromEntries(kinds.map((goods) => [goodsKey(goods), goodsName(goods)])),
+        goodsTags: Object.fromEntries(kinds.map((goods) => [goodsKey(goods), tagOf(goods)])),
         newLineLabel: cost === null ? null : `+ ${t('newLine', { cost: money(cost) })}`,
         lines: (factory?.lines ?? []).map(lineModel),
     };

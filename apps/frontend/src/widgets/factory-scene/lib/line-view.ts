@@ -1,14 +1,14 @@
 import type { Catch } from '@my-app/engine';
 import type { GoodsType, PackBuffer, ProductType } from '@my-app/types';
 import { Container, Sprite, TilingSprite, type Texture } from 'pixi.js';
-import { LINE_ARROW_GAP, LINE_BELT_HEIGHT, LINE_SPEED } from '@/entities/belt-event';
-import { drawSign, drawText, YELLOW } from '@/shared/lib/pixi/pixel-art';
+import { LINE_ARROW_GAP, LINE_BELT_HEIGHT } from '@/entities/belt-event';
+import { ANTENNA, BEAM, COMBINER_ART as COMBINER, HOPPER, MACHINE_RISE, PRESS } from '@/entities/factory';
+import { drawSign, drawCounter, drawText, YELLOW } from '@/shared/lib/pixi/pixel-art';
 import type { Part } from '@/shared/lib/pixi/highlight';
 import { type TextureCache, toTexture } from '@/shared/lib/pixi/texture';
 import { ARM_OFFSET, CLAW, clawAt, drawArmBase, drawArmPoses, heldBox, paintOf } from './arm';
 import { armTarget, stepArm, SWING_MS } from './arm-motion';
 import { ARM_BASE, DROP_X, LINE_BELT, lineY, MACHINE, machineX, SIGN } from './layout';
-import { ANTENNA, BEAM, COMBINER, HOPPER, MACHINE_RISE, PRESS } from './machines';
 import { seenInPacker, seenInTrays, type Pending, type Tray } from './work-motion';
 
 export type MachineModel =
@@ -36,6 +36,8 @@ export interface LineModel {
     isStopped: boolean;
     armLevel: number;
     cooldownMs: number;
+    /** Art pixels a second. */
+    speed: number;
     /** Machine places from left to right. */
     slots: (MachineModel | null)[];
 }
@@ -184,7 +186,7 @@ export class LineView {
             };
             machine.beam.position.set(x + BEAM.x, this.y + MACHINE.top + BEAM.y);
             machine.gear.position.set(x + COMBINER.gear.x, this.y + MACHINE.top + COMBINER.gear.y);
-            machine.count.position.set(x + 4, this.y + MACHINE.top + 39);
+            machine.count.position.set(x + 4, this.y + MACHINE.top + 38);
             machine.press.x = x + PRESS.x;
             machine.waves.position.set(x + ANTENNA.x - 17, this.y + MACHINE.top - MACHINE_RISE - 18);
             const recipe = [machine.gear, machine.product, ...machine.parts.flatMap(({ icon, count }) => [icon, count])];
@@ -241,6 +243,9 @@ export class LineView {
     /** The belt runs, also when the arm waits. */
     get isMoving(): boolean {
         return !this.model.isStopped;
+    }
+    get speed(): number {
+        return this.model.speed;
     }
     get position(): number {
         return this.model.position;
@@ -309,7 +314,7 @@ export class LineView {
         if (isMoving || target.holds) this.armPosition = stepArm(this.armPosition, target, seconds);
         this.drawArm(target.holds, now, drawHeld);
 
-        if (isMoving) this.belt.tilePosition.x = (this.belt.tilePosition.x + seconds * LINE_SPEED) % LINE_ARROW_GAP;
+        if (isMoving) this.belt.tilePosition.x = (this.belt.tilePosition.x + seconds * this.model.speed) % LINE_ARROW_GAP;
         this.drawMachines(seconds * 1000);
     }
 
@@ -363,7 +368,8 @@ export class LineView {
         machine.press.y = this.y + MACHINE.top + PRESS.y + Math.round(machine.pressed);
         // The number goes together with the boxes that the player sees.
         const seen = machine.isPacking ? size : seenInPacker(waiting, this.pendingAt(slot), size);
-        machine.count.texture = this.numbers(`${seen}/${size}`);
+        const text = `${seen}/${size}`;
+        machine.count.texture = this.texts.get(`packed ${text}`, () => drawCounter(text, this.labelFont));
     }
 
     private drawNotifier(machine: Machine, isOn: boolean) {

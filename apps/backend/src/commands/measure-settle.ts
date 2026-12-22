@@ -53,8 +53,8 @@ const FACTORIES: Record<string, (start: FactoryState) => FactoryState> = {
             ...lines(3, { kind: 'type', type })[index]!,
         })),
         machines: [
-            { kind: 'combiner', line: 1, slot: 1, recipe: 'checked_article', isFlipped: false, leavesSurplus: true, trays: [0, 0] },
-            { kind: 'combiner', line: 2, slot: 2, recipe: 'front_page', isFlipped: false, leavesSurplus: true, trays: [0, 0] },
+            { kind: 'combiner', line: 1, slot: 1, recipe: 'checked_article', isFlipped: false, trays: [0, 0] },
+            { kind: 'combiner', line: 2, slot: 2, recipe: 'front_page', isFlipped: false, trays: [0, 0] },
             { kind: 'scanner', line: 1, slot: 3, readyAt: 0 },
             { kind: 'packer', line: 3, slot: 3 },
         ],

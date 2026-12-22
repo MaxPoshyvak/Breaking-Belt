@@ -1,6 +1,6 @@
 'use client';
 
-import type { MachinePlace } from '@my-app/types';
+import type { EventType, MachinePlace } from '@my-app/types';
 import { useTranslations } from 'next-intl';
 import {
     useEffect,
@@ -12,12 +12,13 @@ import {
     type PointerEvent,
     type UIEvent,
 } from 'react';
-import type { BeltTimeline } from '@/entities/belt-event';
+import { goodsKey, type BeltTimeline } from '@/entities/belt-event';
 import { useFactory, useFactoryStore } from '@/entities/factory';
 import { canNotify, useMe } from '@/entities/user';
 import { Button } from '@/shared/ui/Button';
 import { ErrorText } from '@/shared/ui/ErrorText';
 import { Plate } from '@/shared/ui/Plate';
+import { LABEL } from '@/shared/lib/pixi/pixel-art';
 import { seasonAt } from '@/shared/lib/season';
 import type { Viewport } from '@/shared/lib/pixi/viewport';
 import type { FactoryScene as Scene } from '../lib/createFactoryScene';
@@ -70,7 +71,7 @@ export const FactoryScene = ({
     const snapshot = useFactory();
     const me = useMe(snapshot?.isSaved ?? false);
     // The lamp is not red while the answer is on its way.
-    const model = useSceneModel(snapshot?.factory, !me || canNotify(me));
+    const model = useSceneModel(snapshot, !me || canNotify(me));
     // The factory changes at every belt slot, but the picture of the machines much more rarely.
     const modelKey = JSON.stringify(model);
 
@@ -79,7 +80,7 @@ export const FactoryScene = ({
         // If it can not be loaded, a factory with plain signs is better than no factory.
         const [{ createFactoryScene }] = await Promise.all([
             import('../lib/createFactoryScene'),
-            document.fonts.load(`8px ${labelFont}`, 'AaҐґЇї').catch(() => []),
+            document.fonts.load(`${LABEL.size}px ${labelFont}`, 'AaҐґЇї').catch(() => []),
         ]);
         return createFactoryScene({
             host: element,
@@ -133,6 +134,7 @@ export const FactoryScene = ({
         scene.current?.setPaused(isPaused);
     }, [isPaused]);
 
+    const priceOf = (type: EventType) => model.goodsTags[goodsKey({ type, scanned: false, packed: false })]?.price ?? '';
     const pointOf = (event: MouseEvent) => ({ x: event.clientX, y: event.clientY });
 
     const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
@@ -159,7 +161,7 @@ export const FactoryScene = ({
         if (step) {
             event.preventDefault();
             const box = scene.current?.pick(step);
-            if (box) setAnnounced(t('picked', { type: tType(box.type), title: box.title }));
+            if (box) setAnnounced(t('picked', { type: tType(box.type), price: priceOf(box.type), title: box.title }));
         } else if (event.key === 'Enter' || event.key === ' ') {
             event.preventDefault();
             const box = scene.current?.picked();

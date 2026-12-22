@@ -65,8 +65,6 @@ export const combinerSettingsSchema = z.object({
     recipe: productTypeSchema,
     /** Normally the first part of the recipe comes from the upper line. Flipped: from the lower one. */
     isFlipped: z.boolean(),
-    /** What happens to a part that has no room in its tray. True: the arm leaves it on the belt. False: it rides on. */
-    leavesSurplus: z.boolean(),
 });
 export type CombinerSettings = z.infer<typeof combinerSettingsSchema>;
 
@@ -105,6 +103,8 @@ export const factoryStateSchema = z.object({
     moneyCents: countSchema,
     warehouseLevel: z.number().int().min(1),
     truckLevel: z.number().int().min(1),
+    /** Speed of the lines of the player. Factories from before this upgrade have the first level. */
+    lineBeltLevel: z.number().int().min(1).default(1),
     truckReadyAt: timeSchema,
     /** The factory is calculated up to this moment. */
     settledAt: timeSchema,
@@ -154,6 +154,7 @@ export const upgradeRequestSchema = z.discriminatedUnion('kind', [
     z.object({ kind: z.literal('filter'), line: linePositionSchema }),
     z.object({ kind: z.literal('warehouse') }),
     z.object({ kind: z.literal('truck') }),
+    z.object({ kind: z.literal('lineBelt') }),
 ]);
 export type UpgradeRequest = z.infer<typeof upgradeRequestSchema>;
 

@@ -3,6 +3,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
     bestFlip,
+    COMBINER,
     isProduct,
     nextMachineCost,
     partProblems,
@@ -41,7 +42,7 @@ interface Props extends MachineProps {
 /** A new combiner starts with the recipe that the lines are closest to. */
 const startSettings = (factory: Props['factory'], place: MachinePlace): CombinerSettings => {
     const [recipe] = sortRecipes(factory, place);
-    return { recipe: recipe!, isFlipped: bestFlip(factory, { ...place, recipe: recipe! }), leavesSurplus: false };
+    return { recipe: recipe!, isFlipped: bestFlip(factory, { ...place, recipe: recipe! }) };
 };
 
 /** The machines without this one: it can not be in its own way. */
@@ -76,21 +77,20 @@ export const CombinerForm = ({ combiner, factory: whole, multipliers, place: pre
     const { control, setValue, handleSubmit, reset } = useForm<CombinerSettings>({
         resolver: zodResolver(combinerSettingsSchema),
         defaultValues: combiner
-            ? { recipe: combiner.recipe, isFlipped: combiner.isFlipped, leavesSurplus: combiner.leavesSurplus }
+            ? { recipe: combiner.recipe, isFlipped: combiner.isFlipped }
             : startSettings(factory, place),
     });
-    const [recipe, isFlipped, leavesSurplus] = useWatch({ control, name: ['recipe', 'isFlipped', 'leavesSurplus'] });
+    const [recipe, isFlipped] = useWatch({ control, name: ['recipe', 'isFlipped'] });
 
     const chosen = { ...place, recipe, isFlipped };
     const problems = partProblems(factory, chosen);
     const cost = nextMachineCost(factory, 'combiner');
-    const isNew =
-        !combiner || combiner.recipe !== recipe || combiner.isFlipped !== isFlipped || combiner.leavesSurplus !== leavesSurplus;
+    const isNew = !combiner || combiner.recipe !== recipe || combiner.isFlipped !== isFlipped;
     const inTrays = combiner && combiner.recipe !== recipe ? combiner.trays[0] + combiner.trays[1] : 0;
 
     const pickPlace = (next: MachinePlace) => {
         setPlace(next);
-        reset({ ...startSettings(factory, next), leavesSurplus });
+        reset(startSettings(factory, next));
     };
     const pickRecipe = (next: ProductType) => {
         setValue('recipe', next);
@@ -212,20 +212,7 @@ export const CombinerForm = ({ combiner, factory: whole, multipliers, place: pre
                 </Button>
             </div>
 
-            <div role="group" aria-labelledby={`${id}-surplus`} className="flex flex-col gap-2">
-                <h3 id={`${id}-surplus`} className="font-semibold">
-                    {t('surplus')}
-                </h3>
-                <div className="flex flex-wrap gap-2">
-                    {[false, true].map((leaves) => (
-                        <Button key={String(leaves)} aria-pressed={leavesSurplus === leaves} onClick={() => setValue('leavesSurplus', leaves)}>
-                            {t(leaves ? 'leave' : 'pass')}
-                        </Button>
-                    ))}
-                </div>
-                <p className="text-sm">{t(leavesSurplus ? 'leaveText' : 'passText')}</p>
-            </div>
-
+            <p className="text-sm">{t('surplus', { places: COMBINER.trayPlaces, percent: COMBINER.keptPercent })}</p>
             {inTrays > 0 && <p className="text-sm">{t('traysOut', { count: inTrays })}</p>}
             <div className="self-end">
                 {combiner ? (

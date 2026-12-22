@@ -4,6 +4,7 @@ import { Container, Sprite, Texture, TilingSprite } from 'pixi.js';
 import { drawLineBeltTile, goodsKey, GoodsTextures, type BeltTimeline, type TimelineBox } from '@/entities/belt-event';
 import { createPixiApp, resizePixiApp } from '@/shared/lib/pixi/createPixiApp';
 import { drawSign } from '@/shared/lib/pixi/pixel-art';
+import { drawGain, drawPriceTag, type PriceTag } from '@/shared/lib/pixi/price-tag';
 import { Highlight } from '@/shared/lib/pixi/highlight';
 import { SpritePool } from '@/shared/lib/pixi/sprite-pool';
 import { createParticleTextures, Particles } from '@/shared/lib/pixi/particles';
@@ -17,7 +18,7 @@ import { drawClaw } from './arm';
 import { Carried, type Move } from './carried';
 import { HAT_RISE, withHat } from './cat-hat';
 import { drawFireLight, drawFlames, FIRE_LIGHT, FLAME } from './furnace';
-import { BELT, BURN_Y, CAT, CHIMNEY, FURNACE, LINE_GAP, lineY, MOUTH, newLineY, SIGN, SLOT_GAP, slotY, STRIP, worldHeight } from './layout';
+import { BELT, BURN_Y, CAT, CHIMNEY, FURNACE, LINE_GAP, lineY, MACHINE, MOUTH, newLineY, SIGN, SLOT_GAP, slotY, STRIP, worldHeight } from './layout';
 import { ArmTextureCache, LineView, type LineEvents, type LineModel } from './line-view';
 import {
     drawBeam,
@@ -32,7 +33,7 @@ import {
     drawTargetSlot,
     drawWaves,
     LAMP,
-} from './machines';
+} from '@/entities/factory';
 import { Meadow } from './meadow';
 import { Riders, type WorkEvents } from './riders';
 import { drawButterfly, drawCat, drawCloudShade } from './scenery';
@@ -43,8 +44,8 @@ export interface SceneModel {
     lines: LineModel[];
     /** The sign under the last line, or null when there are no more lines to buy. */
     newLineLabel: string | null;
-    /** Names of goods, by `goodsKey`. */
-    goodsLabels: Record<string, string>;
+    /** Names and prices of goods, by `goodsKey`. */
+    goodsTags: Record<string, PriceTag>;
 }
 
 /** What the arms took and will take. The scene reads it in every frame. */
@@ -117,6 +118,8 @@ const CLOUDS = [
     { start: 0.75, top: 190, speed: 4 },
 ];
 const CAT_BREATH_MS = 1400;
+/** The money that a machine has added is seen this long. */
+const GAIN_SECONDS = 1.6;
 /** Where the butterflies fly and how fast, as shares of the window. */
 const BUTTERFLIES = [
     { x: 0.62, y: 0.2, speed: 1 },
@@ -284,6 +287,12 @@ export const createFactoryScene = async (options: Options): Promise<FactoryScene
             sound('combine', x, y);
             burst(x, y + 4, 8, particleTextures.twinkle, 0xffffff, 34);
             steam(x - 20, y - LINE_GAP - 60);
+        },
+        onGain: (goods, x, y) => {
+            const gain = model.goodsTags[goodsKey(goods)]?.steps.at(-1)?.value;
+            if (!gain || calm) return;
+            const frame = texts.get(`gain ${gain}`, () => drawGain(gain, labelFont));
+            air.emit({ frames: [frame], x: x + MACHINE.width / 2 + frame.width / 2 + 3, y: y - 16, dy: -11, life: GAIN_SECONDS });
         },
     };
     const riders = new Riders(workEvents, calm);
@@ -479,9 +488,12 @@ export const createFactoryScene = async (options: Options): Promise<FactoryScene
         const { texture, x, y } = marked;
         const left = x - Math.floor(texture.width / 2);
         highlight.show(`box ${texture.uid}`, [{ texture, x: left, y: y - Math.floor(texture.height / 2) }]);
-        const label = model.goodsLabels[goodsKey(marked.goods)] ?? '';
-        sign.texture = texts.get(`type ${label}`, () => drawSign(label, labelFont));
-        sign.position.set(x + 14, Math.min(y - 7, scroll + viewport.height - 16));
+        const tag = model.goodsTags[goodsKey(marked.goods)];
+        if (!tag) return;
+        sign.texture = texts.get(`tag ${JSON.stringify(tag)}`, () => drawPriceTag(tag, labelFont));
+        const { width, height } = sign.texture;
+        const isRoom = x + 14 + width <= viewport.width;
+        sign.position.set(isRoom ? x + 14 : Math.max(0, x - 14 - width), Math.min(y - 8, scroll + viewport.height - height - 1));
     };
 
     const drawAnimals = (clock: number) => {
