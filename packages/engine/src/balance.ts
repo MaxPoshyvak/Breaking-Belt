@@ -1,4 +1,4 @@
-import type { EventType, GoodsType, ProductType, SaleVia, Stack } from '@my-app/types';
+import type { EventType, GoodsType, OrderKind, ProductType, SaleVia, Stack } from '@my-app/types';
 
 /** Every number that shapes the game lives here and nowhere else. */
 
@@ -114,7 +114,19 @@ export const MAX_KEYWORDS = 5;
 export const SAFE_PLACES = 3;
 
 /** What each buyer pays, in percent of the price. */
-export const PAY_PERCENT = { truck: 100, black_market: 70 } as const satisfies Record<SaleVia, number>;
+export const PAY_PERCENT = { truck: 100, black_market: 70, usual: 130, special: 200 } as const satisfies Record<SaleVia | OrderKind, number>;
+
+export const ORDERS = {
+    /** They start when the player has this many lines. */
+    fromLines: 2,
+    everyMinutes: 30,
+    lifeHours: 8,
+    maxOpen: 3,
+    /** Every third order is special, if the factory has a way to make it. */
+    specialEvery: 3,
+    /** An order never asks for more than the factory makes in this time. */
+    workMinutes: 20,
+} as const;
 
 export const STARTER_STACKS: readonly Stack[] = [
     { type: 'edit', scanned: false, packed: false, count: 8 },

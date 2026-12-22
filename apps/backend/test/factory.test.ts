@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { BASE_MULTIPLIERS, COMBINER, HISTORY_DAYS, LINE_BELT, REFUND_PERCENT, SCANNER, settle, SLOT_MS, slotStart, stackValue, TRUCK, type SettleBox } from '@my-app/engine';
+import { BASE_MULTIPLIERS, COMBINER, HISTORY_DAYS, LINE_BELT, REFUND_PERCENT, SCANNER, settle, SLOT_MS, slotStart, stackValue, totalValue, TRUCK, type SettleBox } from '@my-app/engine';
 import {
     CLIENT_IP_HEADER,
     SERVER_SECRET_HEADER,
@@ -127,6 +127,61 @@ describe.skipIf(!databaseUrl || !redisUrl)('factory', () => {
         );
         const factory = await prisma.factory.findFirstOrThrow();
         expect(Number(factory.moneyCents)).toBe(8 * 140);
+    });
+
+    test('three parallel deliveries of one order pay once', async () => {
+        const { act } = await signIn();
+        await setMoney(1_000_000);
+        await act('POST', '/lines');
+        const [order] = (await act('GET', '')).data.factory.orders.open;
+        const { id: factoryId } = await prisma.factory.findFirstOrThrow();
+        const goods = order!.items.map(({ type, packed, count }) => ({ type, packed, count, scanned: false }));
+        await prisma.stack.deleteMany();
+        await prisma.stack.createMany({ data: goods.map((stack) => ({ ...stack, count: stack.count * 3, factoryId })) });
+        await setMoney(0);
+
+        const key = randomUUID();
+        const path = `/orders/${order!.id}/delivery`;
+        const answers = await Promise.all([act('POST', path, undefined, key), act('POST', path), act('POST', path)]);
+        expect(answers.map(({ status }) => status).sort()).toEqual([200, 404, 404]);
+        expect(answers.filter(({ code }) => code === 'ORDER_NOT_FOUND')).toHaveLength(2);
+        const paid = totalValue(goods, BASE_MULTIPLIERS, 'usual');
+        const { factory } = (await act('GET', '')).data;
+        expect(factory.moneyCents).toBe(paid);
+        expect(factory.truckReadyAt).toBeLessThanOrEqual(factory.settledAt);
+        expect(factory.orders).toMatchObject({ open: [], made: 1 });
+    });
+
+    test('a repeated delivery with the same key pays once, and a refused order is gone', async () => {
+        const { act } = await signIn();
+        await setMoney(1_000_000);
+        await act('POST', '/lines');
+        const { id: factoryId } = await prisma.factory.findFirstOrThrow();
+        const { id, items } = (await act('GET', '')).data.factory.orders.open[0]!;
+        expect((await act('POST', `/orders/${id}/delivery`)).code).toBe('NOT_ENOUGH_STOCK');
+        await prisma.stack.deleteMany();
+        await prisma.stack.createMany({ data: items.map(({ type, packed, count }) => ({ type, packed, count, factoryId })) });
+        const key = randomUUID();
+        const [first, second] = [await act('POST', `/orders/${id}/delivery`, undefined, key), await act('POST', `/orders/${id}/delivery`, undefined, key)];
+        expect([first.status, second.status]).toEqual([200, 200]);
+        expect(second.data.factory.moneyCents).toBe(first.data.factory.moneyCents);
+
+        // The next one comes half an hour later.
+        await prisma.factory.updateMany({ data: { orders: { ...first.data.factory.orders, nextAt: Date.now() - 1 } } });
+        const next = (await act('GET', '')).data.factory.orders.open[0]!;
+        expect(next.id).toBe(id + 1);
+        const refused = await act('DELETE', `/orders/${next.id}`);
+        expect(refused.data.factory.orders.open).toEqual([]);
+        expect((await act('DELETE', `/orders/${next.id}`)).status).toBe(404);
+        expect((await act('DELETE', '/orders/first')).status).toBe(400);
+    });
+
+    test('a factory from before the orders gets its first one', async () => {
+        const { act } = await signIn();
+        await setMoney(1_000_000);
+        await act('POST', '/lines');
+        await prisma.$executeRaw`UPDATE "Factory" SET "orders" = NULL`;
+        expect((await act('GET', '')).data.factory.orders.open).toHaveLength(1);
     });
 
     test('two tabs can not send the same truck twice', async () => {

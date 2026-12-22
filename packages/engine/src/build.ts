@@ -40,6 +40,7 @@ export const createStarterFactory = (now: number): FactoryState => ({
     machines: [],
     stacks: [...STARTER_STACKS],
     safe: [],
+    orders: { open: [], nextAt: 0, made: 0 },
 });
 
 export const findLine = (state: FactoryState, position: number): FactoryLine => {

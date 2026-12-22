@@ -11,6 +11,7 @@ export const toRows = (state: FactoryState) => ({
     truckReadyAt: new Date(state.truckReadyAt),
     settledAt: new Date(state.settledAt),
     takenSlots: state.takenSlots,
+    orders: state.orders,
     lines: state.lines.map((line) => ({ ...line, armReadyAt: new Date(line.armReadyAt) })),
     machines: state.machines.map(({ kind, line, slot, ...memory }) => ({ kind, line, slot, state: memory })),
     stacks: state.stacks,
@@ -38,6 +39,7 @@ export const toState = (row: FactoryRow): FactoryState =>
         truckReadyAt: row.truckReadyAt.getTime(),
         settledAt: row.settledAt.getTime(),
         takenSlots: row.takenSlots,
+        orders: row.orders ?? undefined,
         lines: row.lines.map((line) => ({ ...line, armReadyAt: line.armReadyAt.getTime() })),
         machines: row.machines.map(toMachine),
         // The same order as in the engine.

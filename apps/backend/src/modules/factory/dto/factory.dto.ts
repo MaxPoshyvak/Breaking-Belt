@@ -3,6 +3,7 @@ import {
     linePositionParamSchema,
     machinePlaceParamSchema,
     moveMachineRequestSchema,
+    orderIdParamSchema,
     saleRequestSchema,
     setCombinerRequestSchema,
     setFilterRequestSchema,
@@ -14,5 +15,6 @@ export class LinePositionParamDto extends createZodDto(linePositionParamSchema) 
 export class SetFilterRequestDto extends createZodDto(setFilterRequestSchema) {}
 export class MachinePlaceParamDto extends createZodDto(machinePlaceParamSchema) {}
 export class MoveMachineRequestDto extends createZodDto(moveMachineRequestSchema) {}
+export class OrderIdParamDto extends createZodDto(orderIdParamSchema) {}
 export class SetCombinerRequestDto extends createZodDto(setCombinerRequestSchema) {}
 export class SaleRequestDto extends createZodDto(saleRequestSchema) {}

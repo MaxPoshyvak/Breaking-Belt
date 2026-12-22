@@ -47,12 +47,12 @@ Line 1 with a level 1 arm and filter set to Wikipedia, three empty machine slots
 - An empty slot shows `+` and opens the machine picker: a card for every machine with a picture, what it does and its main effect. It fits on a laptop screen without scrolling.
 - Every window has a cross at the top right. The cross and the title stay in sight while the rest scrolls.
 - When a line takes nothing, a short note stands under its sign, never over a machine: "Arm is waiting" or "Warehouse is full". Pointing at it says why, the windows of the line and of the combiner say it in full.
-- HUD: money, warehouse fill, small notices ("Truck is waiting"), one settings button.
+- HUD: money, orders (from the second line on, yellow when one can be delivered), warehouse fill, small notices ("Truck is waiting", a new or a ready order), one settings button.
 
 ### Warehouse (to the right of the factory, same page)
 
 - Goods are kept on the left: one rack with a bay for each event type and each product, a small safe with 3 places and a workbench. The safe and the workbench open on a click; the upgrades of the warehouse and the truck are inside the workbench.
-- Goods are sold on the right: the truck and the counter of the black market.
+- Goods are sold on the right: the truck, the counter of the black market and, from the second line on, the smaller truck for orders. A click on it opens the orders.
 - One click or one drag moves 1, 10 or all boxes of a kind; the player chooses how many. A click carries boxes to the truck, or to the black market while there is no truck. Nothing is sold before the player presses the button.
 - The truck can be loaded only while it is here.
 - "Load best" fills the truck with the most valuable stacks. Loading is client-side until the player presses "Send".
@@ -232,7 +232,7 @@ The game says what is missing: the window of the combiner lists first the recipe
 
 - The scanner takes a plain box or product, once. It does not take packs, so it is useful only to the left of the packer.
 - The packer takes boxes, products and scanned things. Each kind waits separately, scanned and plain never share a pack. When it moves to another line, what waits in it goes to the warehouse, so there must be room for it.
-- Order of the multipliers: parts × recipe, then ×1.5 for the scanner, ×1.3 for the pack, and ×1.3 for an order (later). Do not add more multipliers.
+- Order of the multipliers: parts × recipe, then ×1.5 for the scanner, ×1.3 for the pack, and ×1.3 or ×2 for an order. Do not add more multipliers.
 
 ### Notifier rules
 
@@ -254,12 +254,24 @@ The game says what is missing: the window of the combiner lists first the recipe
 |---|---|---|
 | Black market | 70% | any amount, instantly |
 | Truck | 100% | 20 slots at level 1. It waits until sent; the next one comes 5 minutes after departure |
-| Order truck (later) | 130% | asks for a specific set the player's lines already catch; new one about every 30 min, valid 8 h, at most 3 open |
+| Order truck | 130% or 200% | only a whole order, at any moment, see below |
 
 - Stock is stored as stacks: `(type, scanned, packed) → count`. The type is an event type or a product.
 - A rare box from the safe is sold like any other box: it takes one truck slot, or goes to the black market for 70%.
 - When the warehouse is full, lines stop and new boxes burn. The safe and the notifier keep working.
 - Money is stored as integer cents. Round down per stack.
+
+### Orders
+
+- The first one comes right after the second line is bought, then one every 30 minutes. An order lives 8 hours. At most 3 are open: while they are, no new ones come.
+- It asks for 1–2 kinds of goods that the factory makes: as much as fits in the truck of the player, but not more than the factory makes in 20 minutes. How much that is comes from the real rules, run over a made-up ordinary belt (`forecast.ts`). When there is a packer on the way, it asks for packs. Lines with keywords do not count: nobody knows when a keyword comes up.
+- Every third one is special: one product that the factory does not make now, but could with another recipe in one of its combiners and other filters. Without a combiner every order is usual.
+- A usual order pays ×1.3, a special one ×2, at the prices of the moment of delivery. Scanned goods count too, are taken first and keep their ×1.5.
+- The second truck takes only a whole order. It does not hold the first truck and has no 5 minutes to wait.
+- "Load best" leaves the goods of open orders alone. By hand the player can sell them.
+- Refusing is free. The next order still comes by the timetable.
+- Orders are a part of `settle`: they depend only on the factory, the number of the order and the time, so a long absence gives the same orders as many short visits.
+- In a simulation orders add 5–30% to the income of a player who sells by hand before leaving, about 15% with an hour a day. With visits of 15 minutes special orders are rarely worth the change.
 
 ## 9. Upgrades
 
@@ -410,7 +422,7 @@ Everything runs on free plans.
 User          id, isGuest, tokenVersion, locale?, timezone?, digestDay?, deleteAfter?, createdAt, lastSeenAt
 Identity      id, userId, provider, providerUserId, telegramId?, canMessage     unique(provider, providerUserId), unique(userId, provider)
 UpgradeToken  userId (pk), tokenHash, expiresAt                                 works once, 10 minutes
-Factory       id, userId (unique), moneyCents, warehouseLevel, truckLevel, lineBeltLevel, truckReadyAt, settledAt, takenSlots (json), away (json)?, version
+Factory       id, userId (unique), moneyCents, warehouseLevel, truckLevel, lineBeltLevel, truckReadyAt, settledAt, takenSlots (json), orders (json)?, away (json)?, version
 Line          factoryId, position, armLevel, filterLevel, filter (json), armReadyAt, packBuffer (json)   key(factoryId, position)
 LineMachine   factoryId, line, slot, kind, state (json)                          key(factoryId, line, slot)
 Stack         factoryId, type, scanned, packed, count                            key(factoryId, type, scanned, packed)
@@ -452,6 +464,8 @@ PATCH  /factory/machines                move { from: { line, slot }, to: { line,
 DELETE /factory/machines/:line/:slot    gives back a part of the price
 PATCH  /factory/combiners               { place: { line, slot }, settings: { recipe, isFlipped } }
 POST   /factory/sales                   { via: 'truck' | 'black_market', stacks | 'best', safeEventIds? }
+POST   /factory/orders/:id/delivery     the whole order at once
+DELETE /factory/orders/:id              refuses it, free
 ```
 
 Errors also carry a stable `code` (for example `NOT_ENOUGH_MONEY`). The frontend translates the code; the English `error` text is a fallback and is for logs.
@@ -516,12 +530,7 @@ Rough plan: the M0 evening, then about one day each. If time runs out, cut the t
 Agreed with Max on 2026-12-22. It is made in parts, one after another: each part is tested, shown to Max and live before the next one starts. Until a part is built, §5–9 describe the game as it is now.
 
 - **M6.0 New Year yard.** See §4, Seasons.
-- **M6.1 Orders and the second truck.**
-  - The first order comes after the second line is bought, then one every 30 minutes. It lives 8 hours, at most 3 are open.
-  - It asks for 1–2 kinds of goods: as much as fits in the truck, but not more than the belt gives in 20 minutes.
-  - Two of three are usual: what the factory already makes, for ×1.3. One of three is special: a product that needs another recipe or filter, for ×2. Without a combiner all are usual.
-  - The second truck takes the whole order at once and does not hold the first one. Prices are those of the moment of delivery.
-  - "Load best" leaves the goods of open orders alone. An order can be refused without a penalty.
+- **M6.1 Orders and the second truck.** See §8, Orders.
 - **M6.2 Faster belt and lines 4–8.**
   - Three full arms already take the whole belt, so the belt gets 60 places a minute and all Wikipedias.
   - Lines 4–8 cost $25,000, $50,000, $100,000, $200,000 and $400,000. Prices of further machines are checked in a simulation first.

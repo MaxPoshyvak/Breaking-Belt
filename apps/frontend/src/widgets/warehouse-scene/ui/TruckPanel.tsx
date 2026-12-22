@@ -3,7 +3,7 @@
 import { isTruckHere, pickBest } from '@my-app/engine';
 import { useTranslations } from 'next-intl';
 import type { FactorySnapshot } from '@/entities/factory';
-import { EMPTY_LOAD, type Load } from '@/features/sell-boxes';
+import { EMPTY_LOAD, loadSlots, type Load } from '@/features/sell-boxes';
 import { Button } from '@/shared/ui/Button';
 import { Plate } from '@/shared/ui/Plate';
 import { Countdown } from './Countdown';
@@ -28,18 +28,19 @@ export const TruckPanel = ({ snapshot, load, onChange, onChoose }: Props) => {
             </Plate>
         );
     }
-    const loadBest = () => onChange({ ...EMPTY_LOAD, stacks: pickBest(factory, multipliers, 'truck') });
+    const best = pickBest(factory, multipliers, 'truck');
     return (
         <div className="flex flex-col gap-2">
             <SellButton via="truck" snapshot={snapshot} load={load} onSold={() => onChange(EMPTY_LOAD)} />
             <div className="flex gap-2">
-                <Button disabled={factory.stacks.length === 0} onClick={loadBest}>
+                <Button disabled={best.length === 0} onClick={() => onChange({ ...EMPTY_LOAD, stacks: best })}>
                     {t('loadBest')}
                 </Button>
                 <Button aria-haspopup="dialog" onClick={onChoose}>
                     {t('byHand')}
                 </Button>
             </div>
+            {best.length === 0 && factory.stacks.length > 0 && loadSlots(load) === 0 && <p className="text-sm">{t('allOrdered')}</p>}
         </div>
     );
 };

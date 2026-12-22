@@ -2,6 +2,7 @@ import type { EventType, FactoryState } from '@my-app/types';
 import { ARM, HISTORY_DAYS, LINE_GAP_SLOTS, LINES } from './balance';
 import { SLOT_MS, slotStart } from './belt';
 import { filterLets, isRare, type KeywordMatches } from './filter';
+import { updateOrders } from './orders';
 import { travel, type Goods, type Step } from './travel';
 import { changeStack, freeSlots, hasSafePlace, isLineStopped, keptSlots } from './warehouse';
 
@@ -56,11 +57,8 @@ export const areLinesStopped = (state: FactoryState): boolean => {
     return canRefuse && state.lines.every((line) => isLineStopped(state, line));
 };
 
-/**
- * Calculates the factory up to `now` from what was on the belt. Pure: the server and the browser get the same answer,
- * and settling in one go or in many small steps gives the same state.
- */
-export const settle = (start: FactoryState, boxes: SettleBoxes, matches: KeywordMatches, now: number): Settled => {
+/** Calculates only what the arms take from the belt, without the orders. */
+export const settleBelt = (start: FactoryState, boxes: SettleBoxes, matches: KeywordMatches, now: number): Settled => {
     if (now <= start.settledAt) return { state: start, catches: [] };
     const state: FactoryState = { ...start, settledAt: now };
     const catches: Catch[] = [];
@@ -100,6 +98,16 @@ export const settle = (start: FactoryState, boxes: SettleBoxes, matches: Keyword
     // A box above the first line is gone, nobody can ask for it any more.
     state.takenSlots = [...taken].filter((slotAt) => slotAt + LONGEST_DELAY_MS > now).sort((a, b) => a - b);
     return { state, catches };
+};
+
+/**
+ * Calculates the factory up to `now` from what was on the belt. Pure: the server and the browser get the same answer,
+ * and settling in one go or in many small steps gives the same state.
+ */
+export const settle = (start: FactoryState, boxes: SettleBoxes, matches: KeywordMatches, now: number): Settled => {
+    if (now <= start.settledAt) return { state: start, catches: [] };
+    const { state, catches } = settleBelt(start, boxes, matches, now);
+    return { state: { ...state, orders: updateOrders(start, now) }, catches };
 };
 
 /** Gives one box to one line. Changes `state` (a copy that belongs to `settle`) when the line takes it. */

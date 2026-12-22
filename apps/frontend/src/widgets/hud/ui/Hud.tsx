@@ -1,10 +1,11 @@
 'use client';
 
-import { countSlots, freeSlots, isTruckHere, warehouseSlots } from '@my-app/engine';
+import { countSlots, freeSlots, hasOrders, isOrderReady, isTruckHere, pickBest, warehouseSlots } from '@my-app/engine';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { useFactory } from '@/entities/factory';
 import { useMe, useSignInProviders } from '@/entities/user';
+import { useOrderText } from '@/features/deliver-order';
 import { useFillMe } from '@/features/manage-account';
 import { SaleProblem, SellBestButton } from '@/features/sell-boxes';
 import { SignInProblem, type SignInReason } from '@/features/sign-in';
@@ -20,13 +21,14 @@ interface Props {
     onToggleWarehouse: () => void;
     onOpenBox: (eventId: number) => void;
     onOpenSignIn: (reason: SignInReason) => void;
+    onOpenOrders: () => void;
 }
 
-/** News about a rare box stays this long. */
-const RARE_NEWS_MS = 60_000;
+/** News about a rare box or a new order stay this long. */
+const NEWS_MS = 60_000;
 const NOTICE = 'flex items-center gap-3 bg-notice px-4 py-2 font-semibold';
 
-export const Hud = ({ isLost, isWarehouseOpen, onToggleWarehouse, onOpenBox, onOpenSignIn }: Props) => {
+export const Hud = ({ isLost, isWarehouseOpen, onToggleWarehouse, onOpenBox, onOpenSignIn, onOpenOrders }: Props) => {
     const [isSettingsOpen, setIsSettingsOpen] = useState(false);
     const tMeta = useTranslations('meta');
     const t = useTranslations('hud');
@@ -41,9 +43,16 @@ export const Hud = ({ isLost, isWarehouseOpen, onToggleWarehouse, onOpenBox, onO
         factory?.machines.some(({ kind }) => kind === 'notifier') &&
         me?.identities.some(({ provider, canMessage }) => provider === 'telegram' && !canMessage);
 
-    const rare = factory?.safe.findLast(({ caughtAt }) => factory.settledAt - caughtAt < RARE_NEWS_MS);
+    const rare = factory?.safe.findLast(({ caughtAt }) => factory.settledAt - caughtAt < NEWS_MS);
     const rareTitle = rare && (snapshot?.safeDetails.find(({ eventId }) => eventId === rare.eventId)?.title ?? tType(rare.type));
-    const canSell = factory && factory.stacks.length > 0 && isTruckHere(factory, factory.settledAt);
+    // Everything may wait for the orders, then there is nothing to send.
+    const canSell =
+        factory && isTruckHere(factory, factory.settledAt) && pickBest(factory, snapshot.multipliers, 'truck').length > 0;
+    const orderText = useOrderText();
+    const orders = factory?.orders.open ?? [];
+    const readyOrder = factory && orders.find((order) => isOrderReady(factory, order));
+    const newOrder = factory && orders.findLast(({ createdAt }) => factory.settledAt - createdAt < NEWS_MS);
+    const orderNews = readyOrder ?? newOrder;
     return (
         <>
             {/* Not fully opaque on purpose. Chrome skips the part of the WebGL canvas that is hidden behind
@@ -56,6 +65,15 @@ export const Hud = ({ isLost, isWarehouseOpen, onToggleWarehouse, onOpenBox, onO
                     </p>
                     <h1 className="font-logo text-base max-lg:sr-only">{tMeta('title')}</h1>
                     <div className="col-start-3 flex items-center justify-end gap-2">
+                        {factory && hasOrders(factory) && (
+                            <Button
+                                aria-haspopup="dialog"
+                                className={`whitespace-nowrap tabular-nums ${readyOrder ? 'text-money' : ''}`}
+                                onClick={onOpenOrders}
+                            >
+                                {t('orders', { count: orders.length })}
+                            </Button>
+                        )}
                         {factory && (
                             <Button className="whitespace-nowrap tabular-nums" onClick={onToggleWarehouse}>
                                 {isWarehouseOpen
@@ -95,6 +113,17 @@ export const Hud = ({ isLost, isWarehouseOpen, onToggleWarehouse, onOpenBox, onO
                     <Plate className={NOTICE}>
                         <span className="max-w-80 truncate">{t('rareCaught', { title: rareTitle ?? '' })}</span>
                         <Button onClick={() => onOpenBox(rare.eventId)}>{t('look')}</Button>
+                    </Plate>
+                )}
+                {/* In the warehouse the second truck shows it. */}
+                {!isWarehouseOpen && orderNews && (
+                    <Plate className={NOTICE}>
+                        <span className="max-w-120 truncate">
+                            {t(readyOrder ? 'orderReady' : 'orderNew', { goods: orderText(orderNews) })}
+                        </span>
+                        <Button className="shrink-0" aria-haspopup="dialog" onClick={onOpenOrders}>
+                            {t('look')}
+                        </Button>
                     </Plate>
                 )}
                 {!isWarehouseOpen && factory && freeSlots(factory) <= 0 && <Plate className={NOTICE}>{t('full')}</Plate>}

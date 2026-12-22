@@ -1,4 +1,5 @@
 export { useActionProblem } from './hooks/useActionProblem';
+export { useDoneCount } from './hooks/useDoneCount';
 export { useFactoryAction } from './hooks/useFactoryAction';
 export { useFilterName } from './hooks/useFilterName';
 export { useGoodsName } from './hooks/useGoodsName';

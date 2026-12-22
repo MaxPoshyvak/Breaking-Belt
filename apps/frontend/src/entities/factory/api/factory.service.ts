@@ -22,7 +22,9 @@ export type FactoryAction =
     | { kind: 'buyMachine'; machine: BuyMachineRequest }
     | { kind: 'moveMachine'; move: MoveMachineRequest }
     | { kind: 'removeMachine'; place: MachinePlace }
-    | { kind: 'setCombiner'; combiner: SetCombinerRequest };
+    | { kind: 'setCombiner'; combiner: SetCombinerRequest }
+    | { kind: 'deliverOrder'; id: number }
+    | { kind: 'refuseOrder'; id: number };
 
 const toRequest = (action: FactoryAction): { method: 'POST' | 'PATCH' | 'DELETE'; path: string; body?: unknown } => {
     switch (action.kind) {
@@ -42,6 +44,10 @@ const toRequest = (action: FactoryAction): { method: 'POST' | 'PATCH' | 'DELETE'
             return { method: 'DELETE', path: `/machines/${action.place.line}/${action.place.slot}` };
         case 'setCombiner':
             return { method: 'PATCH', path: '/combiners', body: action.combiner };
+        case 'deliverOrder':
+            return { method: 'POST', path: `/orders/${action.id}/delivery` };
+        case 'refuseOrder':
+            return { method: 'DELETE', path: `/orders/${action.id}` };
     }
 };
 

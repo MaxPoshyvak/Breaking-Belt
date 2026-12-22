@@ -16,6 +16,7 @@ import { FactoryScene } from '@/widgets/factory-scene';
 import { FirstVisit } from '@/widgets/first-visit';
 import { Hud } from '@/widgets/hud';
 import { LineDialog } from '@/widgets/line-dialog';
+import { OrdersDialog } from '@/widgets/orders-dialog';
 import { WarehouseScene } from '@/widgets/warehouse-scene';
 import { galmuri } from './fonts';
 import { useGameSounds } from './useGameSounds';
@@ -26,6 +27,7 @@ type Open =
     | { kind: 'place'; place: MachinePlace }
     | { kind: 'move'; from: MachinePlace }
     | { kind: 'newLine' }
+    | { kind: 'orders' }
     | { kind: 'signIn'; reason: SignInReason };
 
 const isTyping = (target: EventTarget | null) =>
@@ -44,6 +46,7 @@ export const Game = () => {
     const isCarrying = open?.kind === 'move';
     const close = useCallback(() => setOpen(null), []);
     const openSignIn = useCallback((reason: SignInReason) => setOpen({ kind: 'signIn', reason }), []);
+    const openOrders = useCallback(() => setOpen({ kind: 'orders' }), []);
     const openBox = useCallback((eventId: number) => setOpen({ kind: 'box', eventId }), []);
 
     const look = useCallback(
@@ -93,6 +96,7 @@ export const Game = () => {
                                 isAway={!isWarehouse}
                                 isPaused={!isWarehouse && !isMoving}
                                 onOpenBox={openBox}
+                                onOpenOrders={openOrders}
                             />
                         </div>
                     </div>
@@ -103,6 +107,7 @@ export const Game = () => {
                     onToggleWarehouse={() => look(isWarehouse ? 'left' : 'right')}
                     onOpenBox={openBox}
                     onOpenSignIn={openSignIn}
+                    onOpenOrders={openOrders}
                 />
                 <AwayReport isWaiting={isFirstVisit} />
                 {isFirstVisit && <FirstVisit />}
@@ -117,6 +122,7 @@ export const Game = () => {
                         onClose={close}
                     />
                 )}
+                {open?.kind === 'orders' && <OrdersDialog onClose={close} />}
                 {open?.kind === 'newLine' && <NewLineDialog onClose={close} />}
                 {open?.kind === 'signIn' && <SignInDialog reason={open.reason} onClose={close} />}
             </main>

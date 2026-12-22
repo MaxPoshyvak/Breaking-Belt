@@ -30,9 +30,13 @@ import {
     TRAILER,
     TRUCK,
     TRUCK_SIGN,
+    VAN,
+    VAN_SIGNS,
+    vanY,
     WORKBENCH,
 } from './layout';
 import { TruckView } from './truck-view';
+import { VanView } from './van-view';
 import {
     drawFloorTree,
     drawMarketSnow,
@@ -63,9 +67,11 @@ export interface WarehouseModel {
     upgradesLabel: string;
     market: { label: string; offer: string; boxes: BoxRef[] };
     truck: { label: string; isHere: boolean; boxes: BoxRef[] };
+    /** The second truck. Null until the player gets orders. A higher `delivered` sends it away with one. */
+    orders: { label: string; /** Empty when nothing can be delivered yet. */ note: string; isHere: boolean; delivered: number } | null;
 }
 
-export type Thing = 'safe' | 'upgrades';
+export type Thing = 'safe' | 'upgrades' | 'orders';
 export type Zone = 'truck' | 'market';
 
 export interface WarehouseScene {
@@ -189,9 +195,17 @@ export const createWarehouseScene = async (options: Options): Promise<WarehouseS
     });
     const truckSign = new Sprite();
     truckSign.position.set(TRUCK_SIGN.x, TRUCK_SIGN.y);
+    const van = new VanView(model.orders?.isHere ?? false, calm, {
+        onLeave: () => {
+            sound('truckLeaves', VAN.x + 40);
+            pay(VAN.x + 40, van.y, van.y + VAN.height - 2);
+        },
+        onArrive: () => sound('truckArrives', VAN.x + 40),
+    });
+    const vanSigns = [new Sprite(), new Sprite()] as const;
     const boxes = new Container();
     const pool = new SpritePool(boxes);
-    app.stage.addChild(yard, mouse, intake, rack, safe, safeSign, bench, benchSign, market, eyes, truck.back, truckSign, boxes, truck.front, sorter, lights, smokeLayer);
+    app.stage.addChild(yard, mouse, intake, rack, safe, safeSign, bench, benchSign, market, eyes, van.container, ...vanSigns, truck.back, truckSign, boxes, truck.front, sorter, lights, smokeLayer);
     const winter = season === 'newYear' ? createWinter() : null;
     const highlight = new Highlight(app.stage);
     const dragged = new Sprite();
@@ -295,7 +309,15 @@ export const createWarehouseScene = async (options: Options): Promise<WarehouseS
         startFlights(next);
         if (model.truck.isHere && !next.truck.isHere) sent = model.truck.boxes;
         if (next.truck.isHere) sent = [];
+        if (next.orders && model.orders && next.orders.delivered > model.orders.delivered) van.leave();
         model = next;
+        van.setWanted(next.orders?.isHere ?? false);
+        [next.orders?.label ?? '', next.orders?.note ?? ''].forEach((text, index) => {
+            const sign = vanSigns[index]!;
+            sign.visible = text !== '';
+            const color = index === 1 ? '#4a422c' : undefined;
+            if (text) sign.texture = texts.get(`van ${index} ${text}`, () => drawSign(text, labelFont, { color }));
+        });
         truck.setHere(next.truck.isHere);
         const bays = next.shelves.length;
         while (rack.children.length > bays) rack.children.at(-1)!.destroy();
@@ -328,6 +350,8 @@ export const createWarehouseScene = async (options: Options): Promise<WarehouseS
         const isSame = yard.texture !== Texture.EMPTY && next.width === viewport.width && next.height === viewport.height;
         viewport = next;
         market.y = marketY(next.unit);
+        van.y = vanY(next.unit);
+        vanSigns.forEach((sign, index) => sign.position.set(VAN_SIGNS.x, van.y + VAN_SIGNS.top + index * VAN_SIGNS.gap));
         winter?.resize(next);
         resizePixiApp(app, next);
         if (isSame) return;
@@ -468,12 +492,14 @@ export const createWarehouseScene = async (options: Options): Promise<WarehouseS
             highlight.show(`box ${texture.uid}`, [{ texture, ...place }]);
         } else if (active === 'safe') highlight.show('safe', [safe]);
         else if (active === 'upgrades') highlight.show('upgrades', [bench]);
+        else if (active === 'orders' && van.isParked) highlight.show('orders', van.parts);
     };
 
     app.ticker.add(({ deltaMS }) => {
         const seconds = Math.min(deltaMS, 100) / 1000;
         const clock = performance.now();
         truck.draw(seconds, clock, viewport.width);
+        van.draw(seconds, clock, viewport.width);
         drawn = [];
         pool.begin();
         drawIntake(clock);
@@ -531,6 +557,7 @@ export const createWarehouseScene = async (options: Options): Promise<WarehouseS
             goodsTextures.clear();
             highlight.clear();
             truck.destroy();
+            van.destroy();
             winter?.destroy();
             const textures = [
                 ...Object.values(particleTextures).flatMap((group) => Object.values<Texture>(group)),

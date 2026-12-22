@@ -17,7 +17,10 @@
         "gotIt": "Got it",
         "save": "Save the factory",
         "botBlocked": "The bot is blocked in Telegram, so the notifiers are silent.",
-        "turnOn": "Turn on"
+        "turnOn": "Turn on",
+        "orders": "Orders {count, number}",
+        "orderNew": "New order: {goods}",
+        "orderReady": "Order is ready: {goods}"
     },
     "scene": {
         "label": "Factory belt. Up and down arrows pick a box, Enter opens it, the right arrow opens the warehouse.",
@@ -122,7 +125,8 @@
         "SIGN_IN_FAILED": "The sign-in was not finished. The factory is as it was.",
         "NOTIFIER_ON_LINE": "This line already has a notifier.",
         "SCANNER_ON_LINE": "This line already has a scanner.",
-        "NO_LINE_BELOW": "The combiner needs one more line below."
+        "NO_LINE_BELOW": "The combiner needs one more line below.",
+        "ORDER_NOT_FOUND": "This order is gone: it was delivered, maybe from another tab, or its time is up."
     },
     "filter": {
         "wikipedia": "Wikipedia",
@@ -257,7 +261,31 @@
         "look": "What is it",
         "toTruck": "To the truck",
         "toMarket": "To the black market",
-        "marketEmpty": "The counter is empty"
+        "marketEmpty": "The counter is empty",
+        "orders": "Orders {count, number}/{max, number}",
+        "ordersReady": "Ready to go",
+        "allOrdered": "Everything here waits for orders. You can still sell it by hand."
+    },
+    "orders": {
+        "title": "Orders",
+        "text": "The second truck pays more than the first one, but takes only a whole order. Scanned things are fine and bring even more.",
+        "usual": "Usual, ×{times, number}",
+        "special": "Special, ×{times, number}",
+        "specialHint": "The factory does not make this now. To make it, change the recipe of a combiner or the filters of the lines.",
+        "left": "{hours, number} h {minutes, number} min left",
+        "leftMinutes": "{minutes, number} min left",
+        "item": "{count, number} × {name}",
+        "has": "{has, number}/{need, number}",
+        "deliver": "Deliver for {amount}",
+        "refuse": "Refuse",
+        "refuseSure": "Refuse this order?",
+        "refuseYes": "Yes",
+        "keep": "Keep it",
+        "none": "There are no orders now.",
+        "next": "The next order comes in {minutes, number} min.",
+        "nothing": "Orders come only when the factory makes something. A line with keywords does not count: nobody knows when they come up.",
+        "all": "No more than {count, number} at once. A new one comes when there is a free place.",
+        "kept": "“Load the best” leaves the goods for orders alone."
     },
     "away": {
         "title": "While you were away",

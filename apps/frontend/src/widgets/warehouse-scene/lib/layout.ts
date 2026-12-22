@@ -42,3 +42,12 @@ const TRUCK_BUTTONS_PX = 116;
 export const marketY = (unit: number): number => TRUCK_BUTTONS_Y + Math.ceil(TRUCK_BUTTONS_PX / unit);
 /** Middle of a box on the counter, from the top left corner of the market. */
 export const boxOnCounter = (index: number) => ({ x: 20 + index * 21, y: 43 });
+
+/** The second truck stands under the buttons of the market, with its signs on the right. */
+export const VAN = { x: SALES_X, width: 84, height: 40 };
+export const VAN_SIGNS = { x: SALES_X + VAN.width + 8, top: 2, gap: 18 };
+/** One row of buttons and the space around it, in CSS pixels. */
+const MARKET_BUTTONS_PX = 52;
+export const vanY = (unit: number): number => marketY(unit) + MARKET.height + 5 + Math.ceil(MARKET_BUTTONS_PX / unit);
+/** Under the belt from the factory. */
+export const NOTE_Y = INTAKE.y + INTAKE.height + 6;
