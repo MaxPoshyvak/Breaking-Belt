@@ -3,6 +3,7 @@
 A pixel-art factory game in the browser. The items on the belt are real events from the internet: Wikipedia edits, AI news, new AI models. You catch them with robot arms, pack them, sell them and upgrade the factory. It can also message you on Telegram when something you care about happens.
 
 - Visual reference: `docs/design.pdf` (screens, machines, economy; text in Ukrainian, in-game labels in English)
+- Style rules, sizes and colors taken from it: `docs/style.md`
 - Architecture: `ARCHITECTURE.md`. Deviations are listed in §14 and must be added to its ADR table.
 - The UI is in two languages, English and Ukrainian (§4). Code, comments and docs are in English.
 
@@ -32,7 +33,7 @@ Not goals for v1: making money, mobile layout, trading between players, chat, le
 
 ### New factory
 
-Line 1 with a level 1 arm and filter set to Wikipedia, three empty machine slots, 12 boxes in the warehouse, a truck waiting, $0.
+Line 1 with a level 1 arm and filter set to Wikipedia, three empty machine slots, 12 boxes in the warehouse (8 `edit`, 2 `big_edit`, 2 `new_article`, worth $42 by truck at base prices), a truck waiting, $0.
 
 ## 4. Screens
 
@@ -43,7 +44,7 @@ Line 1 with a level 1 arm and filter set to Wikipedia, three empty machine slots
 - Vertical scroll shows more lines. Swipe right, `→` key or the warehouse button opens the warehouse.
 - Clicking any box opens a card: what happened, when, link to the source.
 - An empty slot shows `+` and opens the machine picker.
-- HUD: money, warehouse fill, small notices ("Truck is waiting").
+- HUD: money, warehouse fill, small notices ("Truck is waiting"), one settings button.
 
 ### Warehouse (slides in from the right, same page)
 
@@ -51,12 +52,18 @@ Line 1 with a level 1 arm and filter set to Wikipedia, three empty machine slots
 - "Load best" fills the truck with the most valuable stacks. Manual drag is also possible. Loading is client-side until the player presses "Send".
 - **The look of this screen may change later.** Keep the warehouse scene replaceable: no game logic or price math in it.
 
+### First visit and settings
+
+- The first visit opens one small dialog over the running factory: language and sound. The browser language and "sound off" are preselected, so one click on "Play" is enough. It is shown once; the choice is kept in a cookie. The 10 seconds from §1 are counted from that click.
+- The settings button in the HUD works for guests too. A guest sees only language and sound. A signed-in user also sees connected accounts, time zone, sign out everywhere and account deletion.
+- There are no separate language or sound buttons on the game screen.
+
 ### Languages
 
 English and Ukrainian from the first release. Both are complete: no screen, error or Telegram message exists in only one of them.
 
 - `next-intl`. English at `/`, Ukrainian at `/uk`. First visit follows the browser language, English if it is neither.
-- A small `EN / UA` switch in the HUD and in settings. It changes the language without a reload and without resetting the scenes. The choice is kept in a cookie and, for saved users, in `User.locale`.
+- An `EN / UA` switch in the first-visit dialog and in settings. It changes the language without a reload and without resetting the scenes. The choice is kept in a cookie and, for saved users, in `User.locale`.
 - Everything is translated: HUD, labels inside the Pixi scenes, machine and event type names, dialogs, errors, the away report, page metadata, Telegram messages.
 - Event titles are **not** translated. They stay in the language of the source.
 - Plurals use ICU messages. Ukrainian needs `one`, `few` and `many`: 1 коробка, 2 коробки, 5 коробок.
@@ -85,7 +92,7 @@ Checked against the full Ukrainian alphabet, including Ґ Є І Ї Й and the ap
 **Wikipedia** — `https://stream.wikimedia.org/v2/stream/recentchange` (Server-Sent Events, public)
 
 - The server closes connections after 15 minutes. Reconnect with `Last-Event-ID` to continue from the same place.
-- Send a descriptive `User-Agent` with a contact address.
+- Send a descriptive `User-Agent` with a contact: the public address of the game, not a personal email.
 - Drop events where `meta.domain === 'canary'`, bot edits, and anything outside the article namespace (`namespace !== 0`).
 - Use only `type: edit` and `type: new`. Start with `enwiki`, `ukwiki`, `cswiki`, `dewiki`; the list lives in config.
 
@@ -111,7 +118,7 @@ Checked against the full Ukrainian alphabet, including Ґ Є І Ї Й and the ap
 
 `ai_release` is the only **rare** type in v1. Prices, thresholds and rates are starting guesses. Measure the real rates in the first week and tune the thresholds.
 
-Keyword rules make mistakes, so there is a small admin action "not a release" that reclassifies an event to `ai_news`.
+Keyword rules make mistakes, so there is a small admin action "not a release" that reclassifies an event to `ai_news`. In v1 it is a command in `apps/worker`, there is no admin screen. Boxes that are already caught do not change.
 
 Later: `earthquake` (USGS) at a **fixed** $15 whatever the magnitude, with no jackpot effects, because people may be hurt. Rocket launches as a rare type.
 
@@ -178,6 +185,9 @@ Three slots per line, processed left to right.
 - `edit`, `big_edit` and `new_article` send instant messages only with keywords. Without keywords they go to the digest.
 - At most 20 instant messages per user per day. The rest go into one digest at 20:00 in the user's time zone.
 - If the bot is blocked, turn notifications off and show it in the HUD.
+- For a rare box, the notifier on the line that takes the box sends the message.
+- Messages describe the event only. They don't say where the box went, because the factory is not settled at that moment.
+- The digest shows the warehouse fill. The digest job settles the factory in memory for that one number and saves nothing.
 
 ## 8. Warehouse and selling
 
@@ -188,6 +198,7 @@ Three slots per line, processed left to right.
 | Order truck (later) | 130% | asks for a specific set the player's lines already catch; new one about every 30 min, valid 8 h, at most 3 open |
 
 - Stock is stored as stacks: `(type, packed, scanned) → count`.
+- A rare box from the safe is sold like any other box: it takes one truck slot, or goes to the black market for 70%.
 - When the warehouse is full, lines stop and new boxes burn. The safe and the notifier keep working.
 - Money is stored as integer cents. Round down per stack.
 
@@ -243,6 +254,7 @@ Details:
 
 - `/` shows a live starter factory without creating anything in the database.
 - On the first action (first sale, first upgrade) the client calls `POST /auth/guest`, and the action is applied to the new factory. Bots and drive-by visits create no rows.
+- The boxes the guest has already seen being caught must not disappear. The client sends the time the page was opened, and the new factory is settled from that time, but from no more than 30 minutes ago.
 - Guest creation is rate-limited per IP.
 - Tell the guest plainly: clearing the browser loses the factory unless they sign in.
 - Guests inactive for 90 days are deleted.
@@ -281,6 +293,7 @@ Telegram notes:
 - The last sign-in method cannot be disconnected.
 - A Google or GitHub user connects Telegram with the same OIDC flow when they place a notifier.
 - Settings has "Delete my account and factory".
+- A privacy page in both languages is linked from the site. Google requires one for a public sign-in.
 
 ## 12. System
 
@@ -298,6 +311,20 @@ AI RSS ────────┴─> worker: classify → belt → Postgres
 - **packages/engine** — pure game rules and `balance.ts`.
 
 If the worker was down, the minutes are missing and nothing is caught for them. The Wikipedia stream resumes, but do not rebuild past belt minutes.
+
+### Hosting
+
+Everything runs on free plans.
+
+| Part | Where |
+|---|---|
+| frontend | Vercel, free `*.vercel.app` address |
+| backend, worker, Redis | Max's Oracle Cloud virtual machine, Docker Compose, free subdomain with HTTPS |
+| PostgreSQL | remote, free plan |
+
+- Redis stays on the machine: BullMQ polls it all the time, which eats the request limits of free hosted Redis.
+- The worker writes every minute, so the database never idles. A plan that counts compute hours (Neon free: 100 CU-hours a month) runs out. Supabase free (500 MB) fits; check the real size in M1.
+- Oracle may reclaim an Always Free machine that stays idle for 7 days. Watch the machine and get an alert when the worker stops.
 
 ### Data model
 
@@ -328,7 +355,9 @@ GET    /events/:id                      box card, public
 GET    /prices                          public
 
 POST   /auth/guest | /auth/oauth | /auth/refresh | /auth/upgrade-token
+POST   /auth/logout-all                 raises tokenVersion
 GET    /me      DELETE /me
+PATCH  /me                              { locale?, timezone? }
 POST   /me/identities      DELETE /me/identities/:id
 
 GET    /factory                         settles, returns state + away report
@@ -388,6 +417,7 @@ A single throwaway page, no backend: the browser reads the Wikipedia stream, box
 ### M5 — Launch
 
 - [ ] Final sprites and sound (muted by default), one consistent style
+- [ ] First-visit dialog with language and sound
 - [ ] Balance checked with 3–5 real people
 - [ ] 60 fps on an ordinary laptop, `prefers-reduced-motion` respected
 - [ ] Every screen checked in both languages, no cut-off or missing text
@@ -395,7 +425,9 @@ A single throwaway page, no backend: the browser reads the Wikipedia stream, box
 
 Rough plan: the M0 evening, then about one day each. If time runs out, cut the third line first, then disconnecting providers. Do not cut M3.
 
-### Later
+### M6 — Later
+
+After launch. The missing numbers (scanner, lines 4–8, orders) are agreed first.
 
 Orders, scanner, museum of rare boxes with a public page, earthquakes, launches, lines 4–8, mobile, email notifications.
 
@@ -405,11 +437,12 @@ Orders, scanner, museum of rare boxes with a public page, earthquakes, launches,
 |---|---|
 | `apps/worker` and `packages/engine` added to the monorepo | 24/7 ingest must not live in the API; game rules must be identical in the browser and on the server |
 | Sign-in through Google, GitHub or Telegram plus a guest Credentials provider; `POST /auth/oauth` and `POST /auth/guest` instead of `POST /auth/login` | Play without sign-up, no passwords. The rest of §5 is unchanged |
-| No workspaces and no `/dashboard`. `/` is the game (public, guest allowed), `/settings` needs a signed-in user | One factory per user; the game must open instantly |
+| No workspaces and no `/dashboard`. `/` is the game (public, guest allowed), `/settings` is open to guests with language and sound only | One factory per user; the game must open instantly |
 | Factories are settled on read from stored belt minutes, no per-factory jobs | Cost depends on active players, not on all factories |
 | The Wikipedia stream is a long-lived connection in the worker, not a BullMQ job | It is an endless stream; polling, cleanup and notifications stay in BullMQ |
 | `ErrorResponse` gets an extra `code` field | The UI is bilingual, so the frontend translates errors by code |
 | `next-intl`, English at `/`, Ukrainian at `/uk` | Two full languages and shareable links in both |
+| Frontend on Vercel; backend, worker and Redis on one Oracle Cloud machine; remote PostgreSQL | Free, and the worker never sleeps |
 | PixiJS for the scenes, React for UI around them | Dozens of moving sprites at 60 fps without React re-renders |
 
 ## 15. Open questions

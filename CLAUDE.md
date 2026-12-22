@@ -5,7 +5,8 @@ A pixel-art factory game in the browser where the boxes on the belt are real int
 **Read before any work:**
 
 - `docs/spec.md` — game rules, economy, data model, API, milestones
-- `docs/design.pdf` — how the screens and machines should look
+- `docs/design.pdf` — how the screens and machines should look (local file, not in the repo)
+- `docs/style.md` — sizes, colors and drawing rules taken from the PDF
 - `ARCHITECTURE.md` — folder structure, FSD layers, API contract, auth, React Query, new-feature checklist
 
 If this file, the spec and ARCHITECTURE.md disagree — stop and ask me. Don't pick one silently. Known deviations from ARCHITECTURE.md are listed in `docs/spec.md` §14.
@@ -129,7 +130,7 @@ Before saying a task is done: lint, typecheck and tests must pass.
 # Workflow: GitHub Issues + Projects
 
 - All work is tracked in GitHub Issues. No task without an issue.
-- Milestones = stages from the spec (M0 Fun check, M1 World, M2 Factory, M3 Away, M4 Accounts & Telegram, M5 Launch). Every issue belongs to one milestone.
+- Milestones = stages from the spec (M0 Fun check, M1 World, M2 Factory, M3 Away, M4 Accounts & Telegram, M5 Launch, M6 Later). Every issue belongs to one milestone.
 - Labels: `feature`, `bug`, `chore`, `docs`, `infra`, `art`, `balance`.
 - Board: GitHub Project "Breaking Belt", columns Todo → In progress → Done. Every new issue is added to it.
 - Issues are feature-sized (one PR each). Body: short goal + acceptance criteria checklist.

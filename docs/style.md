@@ -1,0 +1,94 @@
+# Breaking Belt — Style
+
+How the game looks. Measured from the pictures in `docs/design.pdf`, which are true pixel art at 640×360. There are no source sprites, so we redraw them from these pictures. If a picture and this file disagree, ask Max.
+
+## Grid
+
+- Base scene: 640×360, integer scaling only, nearest-neighbour filtering. No half pixels, no rotation of finished sprites, no smooth scaling.
+- One art pixel is one scene pixel everywhere. Don't mix pixel sizes in one scene.
+
+| Element | Size in scene pixels, about |
+|---|---|
+| HUD bar | 24 high, full width |
+| Box on the belt | 15×15 (`edit` 15×13, `big_edit` 15×17, `ai_news` and `ai_release` 17×17) |
+| Pack (10 boxes) | 20×16 |
+| Main belt | 31 wide, 39 with rails |
+| Line belt | 23 high |
+| Concrete strip under a line | 60 high |
+| Distance between lines | 86 |
+| Machine | 58×48, the antenna and the hopper stick out above |
+| Empty slot | 60×48, dashed |
+| Furnace | 72×54, plus the chimney |
+| Shelf | 130×80 |
+| Sign with a label | 15 high, width follows the text |
+
+## Light, outline, texture
+
+- Light comes from the top left: a lighter edge on top and left, a darker edge on the bottom and right.
+- Outline: 1 pixel, near black `#1a1918`. Every object has it. No pure black.
+- Shadow: a flat dark shape, about 30% opacity, moved down and right. No blur.
+- Large surfaces (ground, concrete, steel) have fine noise of a few close shades. Small sprites have clean flat colors.
+- Glow only on fire and on the rare box, in hard steps, not as a soft gradient.
+
+## Colors
+
+Median colors of each surface. Shades for light and dark edges are built around them.
+
+| Where | Color |
+|---|---|
+| Ground outside | `#574c3a` |
+| Concrete under lines | `#706f6a` |
+| Belt | `#383737` |
+| Belt rail | `#969286` |
+| Belt arrows, dashed slots | muted yellow, close to `#c49638` |
+| Brick | `#814730` |
+| Chimney | `#60605e` |
+| HUD bar | `#3e3e3c` |
+| Sign | `#31312f` |
+| Main button and notice | `#4a422c` |
+| Arm | `#bf7324` |
+| Packer | `#c49638` with black hazard stripes |
+| Notifier | `#687896` |
+| Scanner | `#537d81` |
+| Working light | `#5cca62` |
+| Warehouse floor | `#656665` |
+| Road | `#484848` |
+| Shelf post / board | `#3d5471` / `#ce7828` |
+| Safe | `#4c5258` |
+| Black market | `#3f2f39`, red and cream awning |
+| Truck | `#c65e2a`, order truck `#407286` |
+
+## Boxes
+
+Each type is recognised by shape and color together, never by color alone.
+
+| Type | Look | Main color |
+|---|---|---|
+| `edit` | a small newspaper page | `#dcd6c4` |
+| `big_edit` | the same page on a stack of paper | `#dcd6c4` |
+| `new_article` | green box with a white plus | `#7cae78` |
+| `hot_topic` | red box with a flame | `#983624`, flame `#f07c2c` |
+| `ai_news` | a teal chip with cream pins | `#2d6561`, pins `#c8b87c` |
+| `ai_release` | a gold gift with a ribbon and a glow | `#e4ac30`, ribbon `#976317` |
+| pack | a cardboard box with tape and a small label | light brown |
+| `earthquake` (later) | a grey box with a crack | `#7f7973` |
+
+## Interface
+
+- Panels, buttons and signs are parts of the factory: dark steel plates with a 1 pixel outline, a lighter top edge and small rivets in the corners.
+- Text on plates is cream. Money, counters and the main action are yellow `#ffcc57`. A finished goal is green.
+- Sign-in buttons: Google orange, GitHub grey, Telegram blue, on a steel plate in a wooden frame.
+- Fonts and where they are used: `docs/spec.md` §4.
+- The screen stays calm. No glassmorphism, purple gradients, glow blobs, emoji icons or rounded SaaS cards.
+
+## Movement
+
+- Boxes move at a steady speed. The arm swings, grips and puts the box down. Fire has a few frames.
+- With `prefers-reduced-motion` only the movement needed to understand the game stays.
+
+## Check before adding a sprite
+
+1. Right size from the table, drawn at 1:1.
+2. Colors from this file, no new palette.
+3. Outline, light from the top left, flat shadow.
+4. Looks right next to the neighbours in the scene, not alone.
