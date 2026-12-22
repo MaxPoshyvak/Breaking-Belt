@@ -1,4 +1,4 @@
-import { comparedDays, GUEST_KEEP_DAYS, HISTORY_DAYS, HOT_TOPIC, nextMultiplier, PRICE_CHANGE } from '@my-app/engine';
+import { comparedDays, EVENT_KEEP_DAYS, GUEST_KEEP_DAYS, HISTORY_DAYS, HOT_TOPIC, nextMultiplier, PRICE_CHANGE } from '@my-app/engine';
 import { Prisma, PrismaClient } from '@my-app/database';
 import { beltMinuteBoxesSchema, EVENT_TYPES, eventTypeSchema, type NewEvent } from '@my-app/types';
 import { PrismaPg } from '@prisma/adapter-pg';
@@ -106,15 +106,23 @@ export class WorldStore implements BeltStore {
         });
         // One day longer than the belt, so a box on the oldest minute still opens its card.
         const events = await this.prisma.event.deleteMany({
-            where: { createdAt: { lt: new Date(now.getTime() - (HISTORY_DAYS + 1) * DAY_MS) } },
+            where: { createdAt: { lt: new Date(now.getTime() - EVENT_KEEP_DAYS * DAY_MS) } },
         });
         const actions = await this.prisma.actionLog.deleteMany({
             where: { createdAt: { lt: new Date(now.getTime() - DAY_MS) } },
         });
         // The factory and everything in it go together with the guest.
         const guests = await this.prisma.user.deleteMany({
-            where: { isGuest: true, lastSeenAt: { lt: new Date(now.getTime() - GUEST_KEEP_DAYS * DAY_MS) } },
+            where: {
+                isGuest: true,
+                OR: [
+                    { lastSeenAt: { lt: new Date(now.getTime() - GUEST_KEEP_DAYS * DAY_MS) } },
+                    // The player has opened another saved factory instead.
+                    { deleteAfter: { lt: now } },
+                ],
+            },
         });
+        await this.prisma.upgradeToken.deleteMany({ where: { expiresAt: { lt: now } } });
         return { events: events.count, minutes: minutes.count, actions: actions.count, guests: guests.count };
     }
 

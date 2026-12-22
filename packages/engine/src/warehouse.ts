@@ -1,4 +1,4 @@
-import { EVENT_TYPES, type EventType, type FactoryLine, type FactoryState, type Stack } from '@my-app/types';
+import { EVENT_TYPES, type EventType, type FactoryLine, type FactoryState, type MachineKind, type Stack } from '@my-app/types';
 import { PACKER, SAFE_PLACES, TRUCK, WAREHOUSE } from './balance';
 import { typesOf } from './filter';
 
@@ -23,8 +23,9 @@ export const changeStack = (stacks: readonly Stack[], { type, packed, count }: S
     return (old + count > 0 ? [...rest, { type, packed, count: old + count }] : rest).sort(byKind);
 };
 
-export const hasPacker = (state: FactoryState, position: number): boolean =>
-    state.machines.some(({ kind, line }) => kind === 'packer' && line === position);
+export const hasMachine = (state: Pick<FactoryState, 'machines'>, kind: MachineKind, position: number): boolean =>
+    state.machines.some((machine) => machine.kind === kind && machine.line === position);
+export const hasPacker = (state: FactoryState, position: number): boolean => hasMachine(state, 'packer', position);
 
 /** With a packer, a free slot is needed only for the box that completes a pack. */
 export const hasRoom = (state: FactoryState, line: FactoryLine, type: EventType): boolean =>

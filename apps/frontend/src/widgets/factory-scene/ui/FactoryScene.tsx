@@ -14,6 +14,7 @@ import {
 } from 'react';
 import type { BeltTimeline } from '@/entities/belt-event';
 import { useFactory, useFactoryStore } from '@/entities/factory';
+import { canNotify, useMe } from '@/entities/user';
 import type { Viewport } from '@/shared/lib/pixi/viewport';
 import type { FactoryScene as Scene } from '../lib/createFactoryScene';
 import { worldHeight } from '../lib/layout';
@@ -54,7 +55,10 @@ export const FactoryScene = ({
     const t = useTranslations('scene');
     const tType = useTranslations('eventType');
     const store = useFactoryStore();
-    const model = useSceneModel(useFactory()?.factory);
+    const snapshot = useFactory();
+    const me = useMe(snapshot?.isSaved ?? false);
+    // The lamp is not red while the answer is on its way.
+    const model = useSceneModel(snapshot?.factory, !me || canNotify(me));
     // The factory changes at every belt slot, but the picture of the machines much more rarely.
     const modelKey = JSON.stringify(model);
 

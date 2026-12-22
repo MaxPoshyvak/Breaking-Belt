@@ -6,7 +6,9 @@ import type { Part } from '@/shared/lib/pixi/highlight';
 import type { TextureCache } from '@/shared/lib/pixi/texture';
 import { armTarget, stepArm, SWING_MS } from './arm-motion';
 import { ARM_BASE, DROP_X, LINE_BELT, lineY, MACHINE, machineX, SIGN } from './layout';
-import { ARM_OFFSET, heldBox, PACKER_RISE } from './machines';
+import { ARM_OFFSET, heldBox, MACHINE_RISE } from './machines';
+
+type MachineModel = { kind: 'packer'; waiting: string } | { kind: 'notifier'; /** It has somebody to write to. */ isOn: boolean };
 
 /** What the scene shows on one line. The texts are ready to draw. */
 export interface LineModel {
@@ -16,7 +18,7 @@ export interface LineModel {
     stoppedLabel: string | null;
     cooldownMs: number;
     /** Machine places from left to right. */
-    slots: ({ kind: 'packer'; waiting: string } | null)[];
+    slots: (MachineModel | null)[];
 }
 
 export interface LineTextures {
@@ -27,6 +29,8 @@ export interface LineTextures {
     slotActive: Texture;
     packer: Texture;
     packerStopped: Texture;
+    notifier: Texture;
+    notifierOff: Texture;
 }
 
 interface Rider {
@@ -92,12 +96,19 @@ export class LineView {
 
         model.slots.forEach((slot, index) => {
             const { body, count, x } = this.machines[index]!;
-            const working = model.stoppedLabel === null ? this.textures.packer : this.textures.packerStopped;
-            body.texture = slot ? working : index + 1 === this.activeSlot ? this.textures.slotActive : this.textures.slot;
-            body.position.set(x, this.y + MACHINE.top - (slot ? PACKER_RISE : 0));
-            count.visible = slot !== null;
-            if (slot) count.texture = this.texts.get(`count ${slot.waiting}`, () => drawText(slot.waiting, this.labelFont, YELLOW));
+            const empty = index + 1 === this.activeSlot ? this.textures.slotActive : this.textures.slot;
+            body.texture = slot ? this.machineTexture(slot) : empty;
+            body.position.set(x, this.y + MACHINE.top - (slot ? MACHINE_RISE : 0));
+            count.visible = slot?.kind === 'packer';
+            if (slot?.kind === 'packer') count.texture = this.texts.get(`count ${slot.waiting}`, () => drawText(slot.waiting, this.labelFont, YELLOW));
         });
+    }
+
+    /** The notifier also works while the line stands still. */
+    private machineTexture(machine: MachineModel): Texture {
+        const { packer, packerStopped, notifier, notifierOff } = this.textures;
+        if (machine.kind === 'notifier') return machine.isOn ? notifier : notifierOff;
+        return this.model.stoppedLabel === null ? packer : packerStopped;
     }
 
     /** Lights up an empty place, or stops it. */
@@ -111,7 +122,7 @@ export class LineView {
     parts(slot: number | null): { key: string; parts: Part[] } | null {
         if (slot !== null) {
             const body = this.machines[slot - 1]?.body;
-            return this.model.slots[slot - 1] && body ? { key: 'machine', parts: [body] } : null;
+            return this.model.slots[slot - 1] && body ? { key: `machine ${this.model.slots[slot - 1]!.kind}`, parts: [body] } : null;
         }
         const key = `arm ${this.textures.arm.indexOf(this.arm.texture)} ${this.model.position} ${this.model.label}`;
         return { key, parts: [this.base, this.arm, this.sign] };
@@ -143,7 +154,7 @@ export class LineView {
     }
 
     private drawRiders(catches: readonly Catch[], now: number, step: number, width: number, drawBox: DrawBox) {
-        const packerSlot = this.model.slots.findIndex((slot) => slot !== null) + 1;
+        const packerSlot = this.model.slots.findIndex((slot) => slot?.kind === 'packer') + 1;
         const packerWay = packerSlot > 0 ? machineX(packerSlot) + Math.floor(MACHINE.width / 2) - DROP_X : 0;
         const known = new Set<number>();
         for (const caught of catches) {

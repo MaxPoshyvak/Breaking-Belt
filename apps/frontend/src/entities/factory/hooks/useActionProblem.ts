@@ -2,9 +2,9 @@
 
 import type { ErrorCode } from '@my-app/types';
 import { useMutationState, useQueryClient } from '@tanstack/react-query';
+import { errorCodeOf } from '@/shared/api/apiClient';
 import { factoryKeys } from '../api/factory.keys';
 import type { FactoryAction } from '../api/factory.service';
-import { errorCodeOf } from './useFactoryAction';
 
 /**
  * Why the last action of this kind has failed. Null when it went well or is still running.

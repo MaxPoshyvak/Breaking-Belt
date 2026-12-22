@@ -1,50 +1,96 @@
-import { createCanvas, disc, fill, INK, plate, SHADOW, type Context } from '@/shared/lib/pixi/pixel-art';
+import { CREAM, createCanvas, disc, fill, INK, plate, SHADOW, type Context } from '@/shared/lib/pixi/pixel-art';
 import { ARM_BASE, MACHINE } from './layout';
 
-/** The hopper stands above the body, so the picture starts higher than the machine. */
-export const PACKER_RISE = 10;
+/** The hopper and the antenna stand above the body, so the picture starts higher than the machine. */
+export const MACHINE_RISE = 10;
 export const LAMP = { working: '#5cca62', stopped: '#d8442c' } as const;
 
-/** The packer. Its window is empty: the belt and the boxes are seen through it. */
-export const drawPacker = (lamp: string): HTMLCanvasElement => {
+interface Paint {
+    base: string;
+    /** The upper edge and the left one. */
+    top: string;
+    light: string;
+    dark: string;
+    deep: string;
+}
+const YELLOW_PAINT: Paint = { base: '#c49638', top: '#ffcc4a', light: '#e5ae45', dark: '#8a6a22', deep: '#7a5a1e' };
+const BLUE_PAINT: Paint = { base: '#687896', top: '#9fb0cd', light: '#8292b1', dark: '#465370', deep: '#3b4660' };
+
+/** The body of a machine: a box over the belt on two posts. Through its window the belt and the boxes are seen. */
+const drawBody = ({ base, top, light, dark, deep }: Paint) => {
     const { width } = MACHINE;
-    const { canvas, context } = createCanvas(width + 5, PACKER_RISE + MACHINE.height + 5);
+    const { canvas, context } = createCanvas(width + 5, MACHINE_RISE + MACHINE.height + 5);
     fill(context, SHADOW, 5, 60, width, 5);
     fill(context, SHADOW, width, 16, 5, 44);
 
-    plate(context, '#c49638', 0, 10, width, 20);
-    fill(context, '#ffcc4a', 1, 11, width - 2, 1);
-    fill(context, '#e5ae45', 1, 11, 1, 18);
-    fill(context, '#7a5a1e', 1, 27, width - 2, 1);
-    fill(context, '#8a6a22', width - 2, 11, 1, 17);
-    for (let stripe = 0; stripe < 7; stripe++) {
-        [6, 5, 5, 4, 3].forEach((x, row) => fill(context, INK, x + stripe * 8, 22 + row, stripe === 6 ? 4 : 5, 1));
-    }
+    plate(context, base, 0, 10, width, 20);
+    fill(context, top, 1, 11, width - 2, 1);
+    fill(context, light, 1, 11, 1, 18);
+    fill(context, deep, 1, 27, width - 2, 1);
+    fill(context, dark, width - 2, 11, 1, 17);
     fill(context, INK, 0, 28, width, 1);
-    fill(context, '#c49638', 1, 29, width - 2, 1);
+    fill(context, base, 1, 29, width - 2, 1);
     fill(context, INK, 1, 30, width - 2, 1);
 
     // The two posts and the lower part.
     fill(context, INK, 0, 30, 1, 30);
-    fill(context, '#e5ae45', 1, 30, 1, 28);
-    fill(context, '#8a6a22', width - 2, 30, 1, 28);
+    fill(context, light, 1, 30, 1, 28);
+    fill(context, dark, width - 2, 30, 1, 28);
     fill(context, INK, width - 1, 30, 1, 30);
     fill(context, INK, 2, 52, width - 4, 1);
-    fill(context, '#7a5a1e', 2, 53, width - 4, 5);
-    fill(context, '#c49638', 1, 58, width - 2, 1);
+    fill(context, deep, 2, 53, width - 4, 5);
+    fill(context, base, 1, 58, width - 2, 1);
     fill(context, INK, 0, 59, width, 1);
+    return { canvas, context };
+};
+
+const drawLamp = (context: Context, color: string) => {
+    plate(context, color, 47, 14, 8, 7);
+    fill(context, 'rgb(255 255 255 / 0.3)', 48, 15, 6, 1);
+    fill(context, 'rgb(0 0 0 / 0.3)', 48, 19, 6, 1);
+};
+
+export const drawPacker = (lamp: string): HTMLCanvasElement => {
+    const { canvas, context } = drawBody(YELLOW_PAINT);
+    for (let stripe = 0; stripe < 7; stripe++) {
+        [6, 5, 5, 4, 3].forEach((x, row) => fill(context, INK, x + stripe * 8, 22 + row, stripe === 6 ? 4 : 5, 1));
+    }
 
     // The hopper, the lamp and the press.
     plate(context, '#777b7b', 15, 0, 29, 17);
     fill(context, '#a2a6a5', 16, 1, 27, 1);
     fill(context, '#5a5e5d', 16, 15, 27, 1);
     for (const x of [20, 27, 34]) fill(context, '#535755', x, 3, 3, 11);
-    plate(context, lamp, 47, 14, 8, 7);
-    fill(context, 'rgb(255 255 255 / 0.3)', 48, 15, 6, 1);
-    fill(context, 'rgb(0 0 0 / 0.3)', 48, 19, 6, 1);
+    drawLamp(context, lamp);
     fill(context, '#b9b9b7', 27, 29, 5, 2);
     plate(context, '#6b6b69', 17, 31, 25, 4);
     fill(context, '#dcdcda', 18, 32, 23, 1);
+    return canvas;
+};
+
+/** Looks at every box from above and tells about it: a screen with a message, a lens and an antenna. */
+export const drawNotifier = (lamp: string): HTMLCanvasElement => {
+    const { canvas, context } = drawBody(BLUE_PAINT);
+
+    // The antenna. Its tip has the color of the lamp.
+    fill(context, INK, 7, 3, 3, 8);
+    fill(context, '#a9acae', 8, 3, 1, 8);
+    plate(context, lamp, 6, 0, 5, 4);
+    plate(context, '#54575a', 4, 9, 9, 3);
+
+    // The screen with a message.
+    plate(context, '#242422', 16, 13, 26, 13);
+    fill(context, CREAM, 19, 15, 13, 7);
+    fill(context, CREAM, 21, 22, 3, 1);
+    fill(context, CREAM, 21, 23, 1, 1);
+    for (const [y, width] of [[17, 9], [19, 6]] as const) fill(context, '#3b4660', 21, y, width, 1);
+    for (const x of [35, 38]) fill(context, '#8292b1', x, 18, 2, 2);
+    drawLamp(context, lamp);
+
+    // The lens over the belt.
+    plate(context, '#54575a', 23, 29, 13, 5);
+    fill(context, '#8b8a82', 24, 30, 11, 1);
+    plate(context, '#9fd0e8', 26, 33, 7, 3);
     return canvas;
 };
 

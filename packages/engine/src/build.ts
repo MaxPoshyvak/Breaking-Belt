@@ -4,13 +4,14 @@ import type {
     FactoryMachine,
     FactoryState,
     LineFilter,
+    MachineKind,
     MachinePlace,
     UpgradeRequest,
 } from '@my-app/types';
-import { ARM, FILTER, LINES, PACKER, STARTER_STACKS, TRUCK, WAREHOUSE } from './balance';
+import { ARM, FILTER, LINES, NOTIFIER, PACKER, STARTER_STACKS, TRUCK, WAREHOUSE } from './balance';
 import { isFilterAllowed } from './filter';
 import { GameError } from './game-error';
-import { changeStack, countSlots, freeSlots, hasPacker } from './warehouse';
+import { changeStack, countSlots, freeSlots, hasMachine } from './warehouse';
 
 const newLine = (position: number, now: number): FactoryLine => ({
     position,
@@ -85,19 +86,21 @@ export const setFilter = (state: FactoryState, position: number, filter: LineFil
     return withLine(state, { ...line, filter });
 };
 
-const checkPlace = (state: FactoryState, { line, slot }: MachinePlace) => {
-    if (findLine(state, line).filterLevel < PACKER.filterLevel) throw new GameError('FILTER_LEVEL_TOO_LOW');
+export const machineFilterLevel = (kind: MachineKind): number => (kind === 'packer' ? PACKER : NOTIFIER).filterLevel;
+
+const checkPlace = (state: FactoryState, { kind, line, slot }: FactoryMachine) => {
+    if (findLine(state, line).filterLevel < machineFilterLevel(kind)) throw new GameError('FILTER_LEVEL_TOO_LOW');
     if (slot > LINES.machineSlots) throw new GameError('MACHINE_NOT_FOUND');
     if (state.machines.some((one) => one.line === line && one.slot === slot)) throw new GameError('SLOT_TAKEN');
-    // A second packer on the same line would have nothing to do.
-    if (hasPacker(state, line)) throw new GameError('PACKER_ON_LINE');
+    // A second one on the same line would have nothing to do.
+    if (hasMachine(state, kind, line)) throw new GameError(kind === 'packer' ? 'PACKER_ON_LINE' : 'NOTIFIER_ON_LINE');
 };
 
 const sortMachines = (machines: FactoryMachine[]) => machines.sort((a, b) => a.line - b.line || a.slot - b.slot);
 
 export const buyMachine = (state: FactoryState, machine: FactoryMachine): FactoryState => {
     checkPlace(state, machine);
-    const paid = pay(state, nextPackerCost(state));
+    const paid = machine.kind === 'packer' ? pay(state, nextPackerCost(state)) : state;
     return { ...paid, machines: sortMachines([...paid.machines, machine]) };
 };
 
@@ -106,9 +109,9 @@ export const moveMachine = (state: FactoryState, from: MachinePlace, to: Machine
     const machine = state.machines.find((one) => one.line === from.line && one.slot === from.slot);
     if (!machine) throw new GameError('MACHINE_NOT_FOUND');
     const without = { ...state, machines: state.machines.filter((one) => one !== machine) };
-    checkPlace(without, to);
+    checkPlace(without, { ...machine, ...to });
     const moved = { ...without, machines: sortMachines([...without.machines, { ...machine, ...to }]) };
-    if (from.line === to.line) return moved;
+    if (machine.kind !== 'packer' || from.line === to.line) return moved;
 
     const line = findLine(state, from.line);
     const waiting = Object.entries(line.packBuffer).map(([type, count]) => ({

@@ -199,7 +199,10 @@ Three slots per line, processed left to right.
 - Fires when a matching event appears on the belt, even if the arm is busy or the warehouse is full.
 - `edit`, `big_edit` and `new_article` send instant messages only with keywords. Without keywords they go to the digest.
 - At most 20 instant messages per user per day. The rest go into one digest at 20:00 in the user's time zone.
-- If the bot is blocked, turn notifications off and show it in the HUD.
+- If the bot is blocked, turn notifications off and show it in the HUD. Signing in with Telegram once more turns them on again.
+- One notifier per line. It works only while Telegram is connected: otherwise its lamp is red, and clicking it offers to connect.
+- A box counts as sent for a player once, also after a retry and when two lines match it.
+- `ai_news`, `ai_release` and `hot_topic` are always sent right away, up to the daily limit.
 - For a rare box, the notifier on the line that takes the box sends the message.
 - Messages describe the event only. They don't say where the box went, because the factory is not settled at that moment.
 - The digest shows the warehouse fill. The digest job settles the factory in memory for that one number and saves nothing.
@@ -285,13 +288,15 @@ All three are one-button OAuth/OIDC redirects through NextAuth. The user picks a
 |---|---|---|
 | Google | `id_token` | signature (JWKS), `iss`, `aud`, `exp` |
 | Telegram | `id_token` | signature (JWKS), `iss = https://oauth.telegram.org`, `aud` = bot id, `exp` |
-| GitHub | `access_token` | token belongs to **our** OAuth app (GitHub "check a token" endpoint), then `GET /user` |
+| GitHub | `access_token` | token belongs to **our** OAuth app (GitHub "check a token" endpoint); its answer already has the user id |
 
 Telegram notes:
 
 - Standard OIDC with PKCE. Discovery: `https://oauth.telegram.org/.well-known/openid-configuration`. Client id, secret and redirect URLs are set in @BotFather.
-- There is no UserInfo endpoint; read claims from the `id_token`.
+- There is no UserInfo endpoint; read claims from the `id_token`. NextAuth needs one in the discovery document, so the addresses are set by hand in our provider.
 - Scopes: `openid profile telegram:bot_access`. The last one lets our bot message the user, so no separate bot step is needed. Do not request the phone number.
+
+Google is asked only for `openid` and GitHub for no scope at all. We keep the id of the account at the provider and nothing else: no name, email or picture. A provider without keys in the environment is switched off and its button is hidden, so the game also runs without any keys.
 
 ### Tokens
 
@@ -306,7 +311,9 @@ Telegram notes:
 
 ### Rules
 
-- Never merge accounts by email. Connecting another provider works only while signed in.
+- Never merge accounts by email. Connecting another provider works only while signed in: it is the same flow with an upgrade token, and the token says whose account it is.
+- If a signed-in player connects an identity that belongs to another account, nothing changes and an error is shown. Only a guest moves to the saved factory.
+- The access token stops working at once after "sign out everywhere" and after deletion: the API compares `tokenVersion` on every request.
 - An identity belongs to one user. If it is taken, show an error.
 - The last sign-in method cannot be disconnected.
 - A Google or GitHub user connects Telegram with the same OIDC flow when they place a notifier.
@@ -349,8 +356,9 @@ Everything runs on free plans.
 ### Data model
 
 ```text
-User          id, isGuest, tokenVersion, locale, timezone, createdAt, lastSeenAt
-Identity      id, userId, provider, providerUserId, telegramId?, canMessage     unique(provider, providerUserId)
+User          id, isGuest, tokenVersion, locale?, timezone?, digestDay?, deleteAfter?, createdAt, lastSeenAt
+Identity      id, userId, provider, providerUserId, telegramId?, canMessage     unique(provider, providerUserId), unique(userId, provider)
+UpgradeToken  userId (pk), tokenHash, expiresAt                                 works once, 10 minutes
 Factory       id, userId (unique), moneyCents, warehouseLevel, truckLevel, truckReadyAt, settledAt, takenSlots (json), away (json)?, version
 Line          factoryId, position, armLevel, filterLevel, filter (json), armReadyAt, packBuffer (json)   key(factoryId, position)
 LineMachine   factoryId, line, slot, kind                                        key(factoryId, line, slot)
@@ -362,7 +370,7 @@ StreamPosition source (pk), position, savedAt
 TypeDayCount  type, day, count                                                   kept forever
 TypePrice     type, day, multiplier
 ActionLog     factoryId, idempotencyKey, response, createdAt                     unique(factoryId, idempotencyKey), kept 24 h
-Notification  id, userId, eventId, status, sentAt                                unique(userId, eventId)
+Notification  id, userId, eventId, status, sentAt                                unique(userId, eventId), deleted with the event
 ```
 
 `SafeItem` copies the title and link so it survives the 7-day cleanup.
@@ -382,7 +390,7 @@ POST   /auth/guest | /auth/oauth | /auth/refresh | /auth/upgrade-token
 POST   /auth/logout-all                 raises tokenVersion
 GET    /me      DELETE /me
 PATCH  /me                              { locale?, timezone? }
-POST   /me/identities      DELETE /me/identities/:id
+DELETE /me/identities/:id               the last one stays
 
 GET    /factory                         settles, returns state + away report
 POST   /factory/lines
@@ -434,9 +442,9 @@ A single throwaway page, no backend: the browser reads the Wikipedia stream, box
 
 ### M4 — Accounts and Telegram
 
-- [ ] Google, GitHub and Telegram sign-in, guest progress is kept
-- [ ] Connect and disconnect providers, delete account
-- [ ] Notifier with daily limit and digest
+- [x] Google, GitHub and Telegram sign-in, guest progress is kept
+- [x] Connect and disconnect providers, delete account
+- [x] Notifier with daily limit and digest
 
 ### M5 — Launch
 

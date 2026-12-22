@@ -1,0 +1,33 @@
+{
+    "eventType": {
+        "edit": "Дрібна правка",
+        "big_edit": "Велика правка",
+        "new_article": "Нова стаття",
+        "hot_topic": "Гаряча тема",
+        "ai_news": "Новина про AI",
+        "ai_release": "Нова модель AI"
+    },
+    "source": {
+        "wikipedia": "Вікіпедія, {language}",
+        "openai": "OpenAI",
+        "deepmind": "Google DeepMind",
+        "google": "Google",
+        "huggingface": "Hugging Face",
+        "mistral": "Mistral AI",
+        "techcrunch": "TechCrunch",
+        "hackernews": "Hacker News"
+    },
+    "digest": {
+        "title": "Вечірній список",
+        "rest": "Що ще проїхало сьогодні:",
+        "more": "І ще {count, plural, one {# подія} few {# події} many {# подій} other {# події}}.",
+        "counts": "За добу на конвеєрі:",
+        "edit": "Дрібних правок: {count, number}",
+        "big_edit": "Великих правок: {count, number}",
+        "new_article": "Нових статей: {count, number}",
+        "nothing": "Після останнього повідомлення нічого нового.",
+        "warehouse": "Склад: {used, number}/{total, number}.",
+        "full": "Склад повний, {used, number}/{total, number}. Лінії стоять.",
+        "open": "На завод"
+    }
+}

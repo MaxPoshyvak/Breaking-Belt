@@ -15,7 +15,7 @@ describe.skipIf(!databaseUrl || !redisUrl)('API', () => {
         ({ app, url: api, prisma } = await startApi());
     });
     beforeEach(async () => {
-        await prisma.$executeRaw`TRUNCATE "Event", "BeltMinute" RESTART IDENTITY`;
+        await prisma.$executeRaw`TRUNCATE "Event", "BeltMinute" RESTART IDENTITY CASCADE`;
     });
     afterAll(async () => {
         await app.close();

@@ -387,6 +387,10 @@ A running log of what changed and why — so future-you never has to ask "wait, 
 | 2026-12-22 | Session helpers (`hasSession`, `startGuestSession`) live in `shared/api`, only the NextAuth config is in `features/sign-in` | `apiClient` and `entities/factory` need them, and imports go only downward |
 | 2026-12-22 | Request limits are counted in the memory of the API | There is one API process. With a second one they move to Redis |
 | 2026-12-22 | Each belt slot is saved when it happens, in one SQL statement, before it is published | Players never see a box the server does not know, and a crash loses at most one slot |
+| 2026-12-22 | Connecting one more provider uses the upgrade token and `POST /auth/oauth`, there is no `POST /me/identities` | One path for guests and accounts, so the checks of a provider token live in one place |
+| 2026-12-22 | The access guard compares `tokenVersion` with the database on every request | "Sign out everywhere" and deletion work at once, not after the access token expires |
+| 2026-12-22 | `BeltHistory` and the mapping of factory rows live in `packages/database` | The evening list of the worker settles a factory in memory exactly like the API does |
+| 2026-12-22 | Telegram messages have their own BullMQ queue | A slow Telegram must not hold up prices, feeds and cleanup |
 
 > ✍️ Add a new row every time you make an architectural decision that deviates from the current standard — this table, kept honest, is what makes the file an actual "Single Source of Truth" instead of a snapshot of good intentions.
 

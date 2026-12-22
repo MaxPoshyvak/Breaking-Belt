@@ -1,8 +1,8 @@
 'use client';
 
-import type { ErrorCode, FactoryView } from '@my-app/types';
+import type { FactoryView } from '@my-app/types';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ApiError } from '@/shared/api/apiClient';
+import { ApiError, errorCodeOf } from '@/shared/api/apiClient';
 import { hasSession, startGuestSession } from '@/shared/api/session';
 import { factoryKeys } from '../api/factory.keys';
 import { factoryService, type FactoryAction } from '../api/factory.service';
@@ -13,8 +13,6 @@ interface Variables {
     /** One per click, so a repeated request never does the same thing twice. */
     key: string;
 }
-
-export const errorCodeOf = (error: Error): ErrorCode => (error instanceof ApiError ? error.code : 'INTERNAL_ERROR');
 
 /**
  * The common path of every change. Features build their own hooks on it.

@@ -10,6 +10,7 @@ const MINUTE_MS = 60_000;
 /** New guests from one address. A family or an office shares one. */
 export const GUEST_LIMIT = { default: { limit: 20, ttl: 60 * MINUTE_MS } };
 export const REFRESH_LIMIT = { default: { limit: 60, ttl: MINUTE_MS } };
+export const OAUTH_LIMIT = { default: { limit: 20, ttl: MINUTE_MS } };
 /** Changes of one factory. */
 export const FACTORY_LIMIT = { default: { limit: 120, ttl: MINUTE_MS } };
 

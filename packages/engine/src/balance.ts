@@ -25,6 +25,8 @@ export const HOT_TOPIC = {
 
 /** Belt minutes and events are kept this long, so a factory can catch up after an absence. */
 export const HISTORY_DAYS = 7;
+/** Events live a day longer, so every box on the belt still has its card. */
+export const EVENT_KEEP_DAYS = HISTORY_DAYS + 1;
 
 /** A new guest keeps the boxes caught since the page was opened, but no older than this. */
 export const GUEST_KEEP_MINUTES = 30;
@@ -63,6 +65,15 @@ export const TRUCK = { slots: [20, 30, 45, 60], costs: [20_000, 150_000, 800_000
 export const LINES = { costs: [40_000, 800_000], machineSlots: 3 } as const;
 /** Each next packer costs more. */
 export const PACKER = { costs: [100_000, 300_000, 900_000], boxes: 10, pricePercent: 130, filterLevel: 2 } as const;
+
+/** Free. It only writes to Telegram and never earns money. */
+export const NOTIFIER = { filterLevel: 2, instantPerDay: 20, digestHour: 20 } as const;
+
+/** Notices about these types go out at once only when the player has chosen keywords: there are too many of them. */
+export const FREQUENT_TYPES = ['edit', 'big_edit', 'new_article'] as const satisfies readonly EventType[];
+
+/** A guest who has opened another saved factory is deleted after this long. */
+export const REPLACED_GUEST_KEEP_DAYS = 7;
 
 export const MAX_KEYWORDS = 5;
 export const SAFE_PLACES = 3;

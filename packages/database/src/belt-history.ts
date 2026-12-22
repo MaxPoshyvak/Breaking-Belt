@@ -1,5 +1,3 @@
-import { Injectable } from '@nestjs/common';
-import { Prisma } from '@my-app/database';
 import {
     areLinesStopped,
     firstNeededSlot,
@@ -17,6 +15,7 @@ import {
     type Settled,
 } from '@my-app/engine';
 import { beltMinuteBoxesSchema, type BeltMinuteBox, type FactoryLine, type FactoryState } from '@my-app/types';
+import { Prisma } from '@prisma/client';
 
 const MINUTE_MS = 60_000;
 /** Long absences are read in parts, so the memory stays small. */
@@ -37,8 +36,7 @@ const HAS_RARE = Prisma.join(
 
 const hasKeywords = ({ filter }: FactoryLine) => keywordsOf(filter).length > 0;
 
-/** Brings a factory up to date with what was on the belt. */
-@Injectable()
+/** Brings a factory up to date with what was on the belt. Saves nothing: the caller decides. */
 export class BeltHistory {
     async settle(tx: Prisma.TransactionClient, start: FactoryState, now: number): Promise<Settled> {
         const oldest = now - HISTORY_DAYS * 24 * 60 * MINUTE_MS;

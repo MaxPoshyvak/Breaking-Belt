@@ -10,9 +10,10 @@
         "esModuleInterop": true,
         "skipLibCheck": true,
         "strict": true,
+        "noUncheckedIndexedAccess": true,
         "resolveJsonModule": true,
         "ignoreDeprecations": "6.0"
     },
-    "include": ["index.ts"],
+    "include": ["index.ts", "src/**/*.ts"],
     "exclude": ["node_modules", "dist"]
 }

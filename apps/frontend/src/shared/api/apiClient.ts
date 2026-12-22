@@ -12,6 +12,8 @@ export class ApiError extends Error {
     }
 }
 
+export const errorCodeOf = (error: Error): ErrorCode => (error instanceof ApiError ? error.code : 'INTERNAL_ERROR');
+
 export const apiUrl = (path: string): string => `${env.NEXT_PUBLIC_API_URL}${path}`;
 
 interface Options extends RequestInit {

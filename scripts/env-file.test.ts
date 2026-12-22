@@ -30,6 +30,15 @@ test('an old file keeps its values and gets only what is new', () => {
     expect(frontend).toBe('SERVER_SECRET=mine');
 });
 
+test('keys of sign-in providers are never made up, only copied to the other app', () => {
+    const example = 'GITHUB_CLIENT_ID=\nGITHUB_CLIENT_SECRET=\n';
+    expect(completeEnv([{ text: '', example }], counter())).toEqual([example]);
+    const mine = 'GITHUB_CLIENT_ID=my-app\nGITHUB_CLIENT_SECRET=my-secret\n';
+    const [backend, frontend] = completeEnv([{ text: example, example }, { text: mine, example }], counter());
+    expect(backend).toBe(mine);
+    expect(frontend).toBe(mine);
+});
+
 test('a second run changes nothing', () => {
     const example = 'PORT=4000\nJWT_SECRET=\n';
     const [text] = completeEnv([{ text: 'PORT=1\n', example }]);

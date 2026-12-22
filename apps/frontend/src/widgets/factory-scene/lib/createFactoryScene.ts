@@ -10,7 +10,7 @@ import { TextureCache, toTexture } from '@/shared/lib/pixi/texture';
 import type { Viewport } from '@/shared/lib/pixi/viewport';
 import { BELT, BURN_Y, CAT, FURNACE, MOUTH, newLineY, SIGN, SLOT_GAP, slotY, worldHeight } from './layout';
 import { LineView, type LineModel } from './line-view';
-import { drawArmBase, drawArmPoses, drawEmptySlot, drawPacker, LAMP } from './machines';
+import { drawArmBase, drawArmPoses, drawEmptySlot, drawNotifier, drawPacker, LAMP } from './machines';
 import { drawButterfly, drawCat } from './scenery';
 import { drawBackground, drawBeltTile, drawFlames, drawRareGlow, FLAME } from './textures';
 
@@ -122,6 +122,8 @@ export const createFactoryScene = async (options: Options): Promise<FactoryScene
         slotActive: toTexture(drawEmptySlot('#fff0b8')),
         packer: toTexture(drawPacker(LAMP.working)),
         packerStopped: toTexture(drawPacker(LAMP.stopped)),
+        notifier: toTexture(drawNotifier(LAMP.working)),
+        notifierOff: toTexture(drawNotifier(LAMP.stopped)),
     };
     const texts = new TextureCache();
 

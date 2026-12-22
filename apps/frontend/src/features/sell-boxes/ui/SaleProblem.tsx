@@ -14,7 +14,7 @@ export const SaleProblem = ({ className }: { className: string }) => {
     return (
         <Plate className={className}>
             <ErrorText code={code} />
-            <Button onClick={forget}>{t('gotIt')}</Button>
+            <Button className="shrink-0" onClick={forget}>{t('gotIt')}</Button>
         </Plate>
     );
 };

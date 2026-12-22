@@ -7,13 +7,14 @@ export interface Job {
     run: () => Promise<void>;
 }
 
-const QUEUE = 'world';
-
-/** Repeating work. Every job can run twice or be retried without harm. */
-export const startJobs = async (redisUrl: string, jobs: Job[]): Promise<{ stop: () => Promise<void> }> => {
+/**
+ * Repeating work. Every job can run twice or be retried without harm.
+ * Jobs of one queue wait for each other, different queues do not.
+ */
+export const startJobs = async (redisUrl: string, queueName: string, jobs: Job[]): Promise<{ stop: () => Promise<void> }> => {
     const connection = { url: redisUrl, maxRetriesPerRequest: null };
-    const queue = new Queue(QUEUE, { connection });
-    const worker = new Worker(QUEUE, async ({ name }) => jobs.find((job) => job.name === name)?.run(), { connection });
+    const queue = new Queue(queueName, { connection });
+    const worker = new Worker(queueName, async ({ name }) => jobs.find((job) => job.name === name)?.run(), { connection });
 
     queue.on('error', (error) => log.error('Job queue error', { error: errorText(error) }));
     worker.on('error', (error) => log.error('Job worker error', { error: errorText(error) }));

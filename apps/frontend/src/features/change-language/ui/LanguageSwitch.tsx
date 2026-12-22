@@ -2,10 +2,15 @@
 
 import { useLocale, useTranslations } from 'next-intl';
 import { useSwitchLocale } from '@/shared/i18n/LocaleProvider';
-import { routing } from '@/shared/i18n/routing';
+import { routing, type Locale } from '@/shared/i18n/routing';
 import { Button } from '@/shared/ui/Button';
 
-export const LanguageSwitch = ({ labelId }: { labelId: string }) => {
+interface Props {
+    labelId: string;
+    onSwitch: (locale: Locale) => void;
+}
+
+export const LanguageSwitch = ({ labelId, onSwitch }: Props) => {
     const current = useLocale();
     const switchLocale = useSwitchLocale();
     const t = useTranslations('language');
@@ -16,7 +21,10 @@ export const LanguageSwitch = ({ labelId }: { labelId: string }) => {
                     key={locale}
                     lang={locale}
                     aria-pressed={locale === current}
-                    onClick={() => void switchLocale(locale)}
+                    onClick={() => {
+                        void switchLocale(locale);
+                        onSwitch(locale);
+                    }}
                 >
                     {t(locale)}
                 </Button>

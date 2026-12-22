@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useEffectEvent, useRef, useState, type CSSProperties, type FocusEvent, type PointerEvent } from 'react';
 import type { BeltTimeline } from '@/entities/belt-event';
 import { useFactory, useFactoryStore, type FactorySnapshot } from '@/entities/factory';
+import { useMe } from '@/entities/user';
 import {
     countIn,
     EMPTY_LOAD,
@@ -54,6 +55,7 @@ type Panel = 'safe' | 'upgrades' | 'truck' | 'market';
 
 const Content = ({ timeline, viewport, labelFont, isPaused, onOpenBox, snapshot }: Props & { snapshot: FactorySnapshot }) => {
     const { factory } = snapshot;
+    const isGuest = useMe(snapshot.isSaved)?.isGuest;
     const store = useFactoryStore();
     const t = useTranslations('warehouse');
     const host = useRef<HTMLDivElement>(null);
@@ -253,7 +255,7 @@ const Content = ({ timeline, viewport, labelFont, isPaused, onOpenBox, snapshot 
                         {t('byHand')}
                     </Button>
                 </div>
-                {snapshot.isSaved && <p className="mt-2 text-sm">{t('guest')}</p>}
+                {isGuest && <p className="mt-2 text-sm">{t('guest')}</p>}
             </div>
             {panel === 'safe' && (
                 <SafeDialog

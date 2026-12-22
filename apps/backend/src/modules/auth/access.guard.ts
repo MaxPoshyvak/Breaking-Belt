@@ -1,16 +1,26 @@
-import { CanActivate, createParamDecorator, ExecutionContext, Injectable } from '@nestjs/common';
+import { CanActivate, createParamDecorator, ExecutionContext, Injectable, UnauthorizedException } from '@nestjs/common';
+import { apiError } from '../../common/api-error';
 import type { PlayerRequest } from '../../common/player-request';
+import { PrismaService } from '../prisma/prisma.service';
 import { TokenService } from './token.service';
 
-/** Lets in only requests with our access token. */
+/** Lets in only requests with our access token. "Sign out everywhere" and a deleted account work at once. */
 @Injectable()
 export class AccessGuard implements CanActivate {
-    constructor(private readonly tokens: TokenService) {}
+    constructor(
+        private readonly tokens: TokenService,
+        private readonly prisma: PrismaService,
+    ) {}
 
-    canActivate(context: ExecutionContext): boolean {
+    async canActivate(context: ExecutionContext): Promise<boolean> {
         const request = context.switchToHttp().getRequest<PlayerRequest>();
         const [scheme, token] = (request.get('authorization') ?? '').split(' ');
-        request.userId = this.tokens.verify(scheme === 'Bearer' && token ? token : '', 'access').sub;
+        const { sub, version } = this.tokens.verify(scheme === 'Bearer' && token ? token : '', 'access');
+        const user = await this.prisma.user.findUnique({ where: { id: sub }, select: { tokenVersion: true } });
+        if (user?.tokenVersion !== version) {
+            throw new UnauthorizedException(apiError('UNAUTHORIZED', 'The session has ended'));
+        }
+        request.userId = sub;
         return true;
     }
 }

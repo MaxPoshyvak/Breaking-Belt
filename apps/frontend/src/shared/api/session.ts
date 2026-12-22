@@ -1,5 +1,5 @@
-import { errorCodeSchema } from '@my-app/types';
-import { getSession, signIn, signOut } from 'next-auth/react';
+import { errorCodeSchema, SIGN_IN_PROVIDERS, type SignInProvider } from '@my-app/types';
+import { getProviders, getSession, signIn, signOut } from 'next-auth/react';
 import { ApiError } from './apiClient';
 
 export const hasSession = async (): Promise<boolean> => (await getSession()) !== null;
@@ -13,3 +13,9 @@ export const startGuestSession = async (openedAt: number): Promise<void> => {
 };
 
 export const endSession = () => signOut({ redirect: false });
+
+/** Ways to sign in that are set up on this site. */
+export const listSignInProviders = async (): Promise<SignInProvider[]> => {
+    const found = await getProviders();
+    return SIGN_IN_PROVIDERS.filter((provider) => found?.[provider]);
+};

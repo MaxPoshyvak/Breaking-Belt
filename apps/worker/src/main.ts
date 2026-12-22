@@ -5,6 +5,9 @@ import { LeaderLock } from './lib/leader-lock';
 import { leadWhenPossible } from './lib/leadership';
 import { log } from './lib/log';
 import { watchRedis } from './lib/watch-redis';
+import { NoticeStore } from './notices/notice-store';
+import { Notifier } from './notices/notifier';
+import { TelegramBot } from './notices/telegram-bot';
 import { createPrisma, WorldStore } from './store/world-store';
 import { World } from './world/world';
 
@@ -22,11 +25,24 @@ const lock = new LeaderLock(redis, 'belt:leader', LOCK_TTL_MS);
 const stopping = new AbortController();
 for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => stopping.abort());
 
+/** Messages have a queue of their own, so a slow news feed never holds them back. */
+const startNotices = async () => {
+    if (!env.TELEGRAM_BOT_TOKEN) {
+        log.info('No bot token, so nobody gets Telegram messages');
+        return undefined;
+    }
+    const notifier = new Notifier(new NoticeStore(prisma), new TelegramBot(env.TELEGRAM_BOT_TOKEN), env.PUBLIC_URL);
+    return startJobs(env.REDIS_URL, 'notices', [
+        { name: 'send-notices', everyMs: 10_000, run: () => notifier.sendNotices(new Date()) },
+        { name: 'send-digests', everyMs: MINUTE_MS, run: () => notifier.sendDigests(new Date()) },
+    ]);
+};
+
 const start = async () => {
     const world = new World(store, redis, `BreakingBelt/1.0 (+${env.PUBLIC_URL})`);
     await world.start();
     try {
-        const jobs = await startJobs(env.REDIS_URL, [
+        const jobs = await startJobs(env.REDIS_URL, 'world', [
             { name: 'poll-stories', everyMs: 5 * MINUTE_MS, run: () => world.pollStories() },
             // Every hour, so a worker that was off at midnight still sets the prices of the day.
             { name: 'update-prices', everyMs: 60 * MINUTE_MS, run: () => store.updatePrices(new Date()) },
@@ -36,7 +52,8 @@ const start = async () => {
                 run: async () => log.info('Old data deleted', await store.deleteOld(new Date())),
             },
         ]);
-        return { stop: async () => void (await Promise.all([world.stop(), jobs.stop()])) };
+        const notices = await startNotices();
+        return { stop: async () => void (await Promise.all([world.stop(), jobs.stop(), notices?.stop()])) };
     } catch (error) {
         await world.stop();
         throw error;

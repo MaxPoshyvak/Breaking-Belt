@@ -1,0 +1,33 @@
+{
+    "eventType": {
+        "edit": "Small edit",
+        "big_edit": "Big edit",
+        "new_article": "New article",
+        "hot_topic": "Hot topic",
+        "ai_news": "AI news",
+        "ai_release": "New AI model"
+    },
+    "source": {
+        "wikipedia": "Wikipedia, {language}",
+        "openai": "OpenAI",
+        "deepmind": "Google DeepMind",
+        "google": "Google",
+        "huggingface": "Hugging Face",
+        "mistral": "Mistral AI",
+        "techcrunch": "TechCrunch",
+        "hackernews": "Hacker News"
+    },
+    "digest": {
+        "title": "Evening list",
+        "rest": "What else rode past today:",
+        "more": "And {count, plural, one {# more event} other {# more events}}.",
+        "counts": "In 24 hours on the belt:",
+        "edit": "Small edits: {count, number}",
+        "big_edit": "Big edits: {count, number}",
+        "new_article": "New articles: {count, number}",
+        "nothing": "Nothing new since the last message.",
+        "warehouse": "Warehouse: {used, number}/{total, number}.",
+        "full": "The warehouse is full, {used, number}/{total, number}. The lines have stopped.",
+        "open": "To the factory"
+    }
+}

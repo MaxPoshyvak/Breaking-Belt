@@ -1,5 +1,5 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma } from '@my-app/database';
+import { BeltHistory, factoryParts, Prisma, toRows, toState } from '@my-app/database';
 import {
     buyLine,
     buyMachine,
@@ -28,8 +28,6 @@ import {
 import { apiError } from '../../common/api-error';
 import { PricesService } from '../prices/prices.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { BeltHistory } from './belt-history';
-import { factoryParts, toRows, toState } from './factory.rows';
 
 type Tx = Prisma.TransactionClient;
 type Change = (state: FactoryState, now: number, multipliers: PriceMultipliers) => FactoryState;
