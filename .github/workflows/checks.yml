@@ -10,7 +10,8 @@ permissions:
 
 concurrency:
     group: checks-${{ github.ref }}
-    cancel-in-progress: true
+    # A deploy that has started must finish.
+    cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
     checks:
@@ -52,3 +53,24 @@ jobs:
             # Both packages empty the same test database, so they take turns.
             - run: bun run test
             - run: bun run build
+
+    # The site updates by itself on Vercel. This does the same for the backend and the worker.
+    deploy:
+        needs: checks
+        if: github.ref == 'refs/heads/main'
+        runs-on: ubuntu-latest
+        timeout-minutes: 30
+        steps:
+            - uses: actions/checkout@v4
+            - name: Update the machine
+              env:
+                  VM_DEPLOY_KEY: ${{ secrets.VM_DEPLOY_KEY }}
+              run: |
+                  install -m 600 /dev/null "$RUNNER_TEMP/key"
+                  printf '%s\n' "$VM_DEPLOY_KEY" > "$RUNNER_TEMP/key"
+                  # This key can only start /opt/breaking-belt/deploy.sh, whatever command it asks for.
+                  git archive --format=tar.gz HEAD | ssh -i "$RUNNER_TEMP/key" -o IdentitiesOnly=yes -o BatchMode=yes \
+                      -o StrictHostKeyChecking=yes -o UserKnownHostsFile=deploy/known_hosts -o ServerAliveInterval=30 \
+                      deploy@88.96.34.23
+            - name: Check that it answers
+              run: curl -fsS --retry 5 --retry-all-errors --max-time 10 https://breaking-belt.88-96-34-23.sslip.io/api/health

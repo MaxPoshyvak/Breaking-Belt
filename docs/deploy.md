@@ -29,6 +29,14 @@ SERVER_SECRET=<openssl rand -hex 32, the same one goes to Vercel>
 
 ## Every deploy
 
+A push to `main` updates everything by itself: Vercel builds the site, and the `deploy` job in `.github/workflows/checks.yml` updates the machine after green checks.
+The site is ready a few minutes before the backend, so a new site must work with the previous backend for that long. New variables go to both places before the merge.
+
+The job logs in as `deploy` with the repository secret `VM_DEPLOY_KEY`. On the machine that key can only start `deploy.sh`, but the script runs whatever code it gets, so keep the key as safe as the machine itself.
+`deploy/known_hosts` is the public key of the machine. `/opt/breaking-belt/deploy.sh` does not update itself: after changing `deploy/deploy.sh`, copy it there by hand.
+
+By hand, if GitHub is not available:
+
 ```sh
 git archive --format=tar.gz HEAD | ssh <machine> 'sudo -u deploy /opt/breaking-belt/deploy.sh'
 ```
