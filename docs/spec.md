@@ -200,6 +200,7 @@ Three slots per line, processed left to right.
 - `edit`, `big_edit` and `new_article` send instant messages only with keywords. Without keywords they go to the digest.
 - At most 20 instant messages per user per day. The rest go into one digest at 20:00 in the user's time zone.
 - If the bot is blocked, turn notifications off and show it in the HUD. Signing in with Telegram once more turns them on again.
+- The bot says hello once after Telegram is connected, and again after it was blocked and connected anew. It answers `/start` the same way; a chat without a factory gets a link to the game.
 - One notifier per line. It works only while Telegram is connected: otherwise its lamp is red, and clicking it offers to connect.
 - A box counts as sent for a player once, also after a retry and when two lines match it.
 - `ai_news`, `ai_release` and `hot_topic` are always sent right away, up to the daily limit.

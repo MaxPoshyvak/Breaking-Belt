@@ -164,9 +164,44 @@ export class NoticeStore {
         await this.prisma.notification.updateMany({ where: { id }, data: { status, sentAt: null } });
     }
 
-    /** The user has blocked the bot. The game shows it until they sign in with Telegram again. */
+    /** Players who have connected Telegram and have not heard from the bot yet. The site saves their language right after the sign-in. */
+    async getUnwelcomed(): Promise<{ id: string; userId: string; chatId: string; locale: Locale }[]> {
+        const rows = await this.prisma.identity.findMany({
+            where: { ...TELEGRAM, isWelcomed: false, user: { locale: { not: null } } },
+            include: { user: { select: { locale: true } } },
+            orderBy: { createdAt: 'asc' },
+            take: 100,
+        });
+        return rows.flatMap(({ id, userId, telegramId, user }) =>
+            telegramId ? { id, userId, chatId: telegramId, locale: toLocale(user.locale) } : [],
+        );
+    }
+
+    /** Like `claim`: false when somebody else says hello already. */
+    async claimWelcome(id: string): Promise<boolean> {
+        const { count } = await this.prisma.identity.updateMany({
+            where: { id, isWelcomed: false },
+            data: { isWelcomed: true },
+        });
+        return count === 1;
+    }
+
+    async returnWelcome(id: string): Promise<void> {
+        await this.prisma.identity.updateMany({ where: { id }, data: { isWelcomed: false } });
+    }
+
+    /** The language of the player behind a chat. Null when the chat is not connected to a factory. */
+    async getLocale(chatId: string): Promise<Locale | null> {
+        const identity = await this.prisma.identity.findFirst({
+            where: { ...TELEGRAM, telegramId: chatId },
+            select: { user: { select: { locale: true } } },
+        });
+        return identity && toLocale(identity.user.locale);
+    }
+
+    /** The user has blocked the bot. The game shows it until they sign in with Telegram again, then the bot says hello again. */
     async turnOff(userId: string): Promise<void> {
-        await this.prisma.identity.updateMany({ where: { userId, provider: 'telegram' }, data: { canMessage: false } });
+        await this.prisma.identity.updateMany({ where: { userId, provider: 'telegram' }, data: { canMessage: false, isWelcomed: false } });
     }
 
     /** False when the list of this day is already taken. */

@@ -29,5 +29,18 @@
         "warehouse": "Warehouse: {used, number}/{total, number}.",
         "full": "The warehouse is full, {used, number}/{total, number}. The lines have stopped.",
         "open": "To the factory"
+    },
+    "welcome": {
+        "title": "Hi! Telegram is connected to your factory.",
+        "rules": "When I write:",
+        "rare": "AI news, new models and hot topics: right away, up to {max, number} messages a day;",
+        "frequent": "edits and new articles: right away only if the filter has words;",
+        "digest": "the rest comes in one list at {hour, number}:00.",
+        "machine": "I need a notifier on a line with a level {level, number} filter or higher."
+    },
+    "stranger": {
+        "title": "Hi! I am the bot of the game Breaking Belt.",
+        "text": "I write when something interesting appears on the belt of your factory. To start, open the game and sign in with Telegram.",
+        "open": "Open the game"
     }
 }

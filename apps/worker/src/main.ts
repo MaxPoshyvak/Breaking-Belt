@@ -7,6 +7,7 @@ import { log } from './lib/log';
 import { watchRedis } from './lib/watch-redis';
 import { NoticeStore } from './notices/notice-store';
 import { Notifier } from './notices/notifier';
+import { StartReplies } from './notices/start-replies';
 import { TelegramBot } from './notices/telegram-bot';
 import { createPrisma, WorldStore } from './store/world-store';
 import { World } from './world/world';
@@ -31,11 +32,18 @@ const startNotices = async () => {
         log.info('No bot token, so nobody gets Telegram messages');
         return undefined;
     }
-    const notifier = new Notifier(new NoticeStore(prisma), new TelegramBot(env.TELEGRAM_BOT_TOKEN), env.PUBLIC_URL);
-    return startJobs(env.REDIS_URL, 'notices', [
+    const notices = new NoticeStore(prisma);
+    const bot = new TelegramBot(env.TELEGRAM_BOT_TOKEN);
+    const notifier = new Notifier(notices, bot, env.PUBLIC_URL);
+    const jobs = await startJobs(env.REDIS_URL, 'notices', [
         { name: 'send-notices', everyMs: 10_000, run: () => notifier.sendNotices(new Date()) },
+        { name: 'send-welcomes', everyMs: 10_000, run: () => notifier.sendWelcomes(new Date()) },
         { name: 'send-digests', everyMs: MINUTE_MS, run: () => notifier.sendDigests(new Date()) },
     ]);
+    // Telegram gives each message to one reader. A worker on a computer of a developer must not take them from the live one.
+    const replies = env.NODE_ENV === 'production' ? new StartReplies(notices, bot, env.PUBLIC_URL) : undefined;
+    replies?.start();
+    return { stop: async () => void (await Promise.all([jobs.stop(), replies?.stop()])) };
 };
 
 const start = async () => {
