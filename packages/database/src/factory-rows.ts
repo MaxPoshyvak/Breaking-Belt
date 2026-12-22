@@ -1,5 +1,5 @@
-import type { Prisma } from '@my-app/database';
 import { EVENT_TYPES, factoryStateSchema, type FactoryState } from '@my-app/types';
+import type { Prisma } from '@prisma/client';
 
 /** The parts of a factory that `settle` and the actions change, as columns and rows. */
 export const toRows = (state: FactoryState) => ({

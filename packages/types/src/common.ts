@@ -11,6 +11,13 @@ export const errorCodeSchema = z.enum([
     'CONFLICT',
     'RATE_LIMITED',
     'INTERNAL_ERROR',
+    // Accounts.
+    'IDENTITY_TAKEN',
+    'ALREADY_CONNECTED',
+    'LAST_SIGN_IN_METHOD',
+    'SIGN_IN_EXPIRED',
+    'SIGN_IN_UNAVAILABLE',
+    'SIGN_IN_FAILED',
     // Rules of the game.
     'FACTORY_NOT_FOUND',
     'LINE_NOT_FOUND',
@@ -20,6 +27,7 @@ export const errorCodeSchema = z.enum([
     'FILTER_LEVEL_TOO_LOW',
     'SLOT_TAKEN',
     'PACKER_ON_LINE',
+    'NOTIFIER_ON_LINE',
     'WAREHOUSE_FULL',
     'NOT_ENOUGH_STOCK',
     'NOTHING_TO_SELL',

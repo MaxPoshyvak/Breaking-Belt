@@ -6,6 +6,7 @@ import { useBeltStream } from '@/entities/belt-event';
 import { FactoryProvider, useSyncFactory } from '@/entities/factory';
 import { NewLineDialog } from '@/features/buy-upgrade';
 import { MachineDialog } from '@/features/place-machine';
+import { SignInDialog, type SignInReason } from '@/features/sign-in';
 import { useDesktops, type Side } from '@/shared/hooks/useDesktops';
 import { useViewport } from '@/shared/lib/pixi/useViewport';
 import { AwayReport } from '@/widgets/away-report';
@@ -20,7 +21,8 @@ type Open =
     | { kind: 'box'; eventId: number }
     | { kind: 'line'; position: number }
     | { kind: 'place'; place: MachinePlace }
-    | { kind: 'newLine' };
+    | { kind: 'newLine' }
+    | { kind: 'signIn'; reason: SignInReason };
 
 const isTyping = (target: EventTarget | null) =>
     target instanceof Element && target.closest('input, textarea, dialog[open]') !== null;
@@ -34,6 +36,7 @@ export const Game = () => {
     const { track, side, isMoving, go, gestures } = useDesktops(!open || open.kind === 'box');
     const isWarehouse = side === 'right';
     const close = useCallback(() => setOpen(null), []);
+    const openSignIn = useCallback((reason: SignInReason) => setOpen({ kind: 'signIn', reason }), []);
     const openBox = useCallback((eventId: number) => setOpen({ kind: 'box', eventId }), []);
 
     const look = useCallback(
@@ -90,12 +93,16 @@ export const Game = () => {
                     isWarehouseOpen={isWarehouse}
                     onToggleWarehouse={() => look(isWarehouse ? 'left' : 'right')}
                     onOpenBox={openBox}
+                    onOpenSignIn={openSignIn}
                 />
                 <AwayReport />
                 {open?.kind === 'box' && <EventCard key={open.eventId} id={open.eventId} onClose={close} />}
                 {open?.kind === 'line' && <LineDialog position={open.position} onClose={close} />}
-                {open?.kind === 'place' && <MachineDialog place={open.place} onClose={close} />}
+                {open?.kind === 'place' && (
+                    <MachineDialog place={open.place} onConnect={() => openSignIn('notifier')} onClose={close} />
+                )}
                 {open?.kind === 'newLine' && <NewLineDialog onClose={close} />}
+                {open?.kind === 'signIn' && <SignInDialog reason={open.reason} onClose={close} />}
             </main>
         </FactoryProvider>
     );

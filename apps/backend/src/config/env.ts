@@ -1,6 +1,9 @@
 import dotenv from 'dotenv';
 import { z } from 'zod';
 
+/** An empty line in `.env` means the same as no line. */
+const optional = z.string().optional().transform((value) => value?.trim() || undefined);
+
 const envSchema = z.object({
     NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
     PORT: z.coerce.number().int().positive().default(4000),
@@ -14,6 +17,11 @@ const envSchema = z.object({
         .string()
         .transform((value) => value.split(',').map((origin) => origin.trim().replace(/\/$/, '')))
         .pipe(z.array(z.url({ protocol: /^https?$/ })).min(1)),
+    /** Our apps at the providers. A provider without them is off, and the game works without all three. */
+    GOOGLE_CLIENT_ID: optional,
+    GITHUB_CLIENT_ID: optional,
+    GITHUB_CLIENT_SECRET: optional,
+    TELEGRAM_CLIENT_ID: optional,
 });
 
 export type Env = z.infer<typeof envSchema>;

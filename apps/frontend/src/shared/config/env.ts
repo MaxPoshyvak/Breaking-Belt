@@ -7,6 +7,13 @@ export const env = createEnv({
         AUTH_SECRET: z.string().min(32),
         /** The same as in the backend. */
         SERVER_SECRET: z.string().min(32),
+        /** Sign-in, see docs/deploy.md. A provider without both lines is off. */
+        GOOGLE_CLIENT_ID: z.string().optional(),
+        GOOGLE_CLIENT_SECRET: z.string().optional(),
+        GITHUB_CLIENT_ID: z.string().optional(),
+        GITHUB_CLIENT_SECRET: z.string().optional(),
+        TELEGRAM_CLIENT_ID: z.string().optional(),
+        TELEGRAM_CLIENT_SECRET: z.string().optional(),
     },
     client: {
         NEXT_PUBLIC_API_URL: z.url({ protocol: /^https?$/ }),
@@ -14,4 +21,5 @@ export const env = createEnv({
     experimental__runtimeEnv: {
         NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL,
     },
+    emptyStringAsUndefined: true,
 });

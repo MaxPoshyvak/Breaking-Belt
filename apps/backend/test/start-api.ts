@@ -3,6 +3,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import { AppModule } from '../src/app.module';
 import type { Env } from '../src/config/env';
+import { PROVIDER_URLS, type providerUrls } from '../src/modules/auth/provider-tokens';
 import { PrismaService } from '../src/modules/prisma/prisma.service';
 import { setupApp } from '../src/setup-app';
 
@@ -18,10 +19,21 @@ export const testEnv: Env = {
     JWT_SECRET: 'test-jwt-secret-that-is-long-enough',
     SERVER_SECRET: 'test-server-secret-that-is-long-enough',
     CORS_ORIGINS: ['https://game.example'],
+    GOOGLE_CLIENT_ID: 'our-google',
+    GITHUB_CLIENT_ID: 'our-github',
+    GITHUB_CLIENT_SECRET: 'github-secret',
+    TELEGRAM_CLIENT_ID: '777',
 };
 
-export const startApi = async () => {
-    const module = await Test.createTestingModule({ imports: [AppModule.forRoot(testEnv)] }).compile();
+/** Tests never call real providers. Without `urls` nobody can sign in. */
+const NOWHERE = 'http://127.0.0.1:1';
+const noProviders = { googleKeys: NOWHERE, telegramKeys: NOWHERE, github: NOWHERE };
+
+export const startApi = async (urls: typeof providerUrls = noProviders) => {
+    const module = await Test.createTestingModule({ imports: [AppModule.forRoot(testEnv)] })
+        .overrideProvider(PROVIDER_URLS)
+        .useValue(urls)
+        .compile();
     const app = module.createNestApplication<NestExpressApplication>({ forceCloseConnections: true, logger: false });
     setupApp(app, testEnv);
     await app.listen(0);

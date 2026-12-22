@@ -4,6 +4,7 @@ export * from './belt';
 export * from './build';
 export * from './filter';
 export * from './game-error';
+export * from './notice';
 export * from './prices';
 export * from './sale';
 export * from './settle';

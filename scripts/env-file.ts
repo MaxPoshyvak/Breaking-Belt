@@ -6,6 +6,8 @@ interface EnvFile {
 }
 
 const LINE = /^([A-Z][A-Z0-9_]*)=(.*)$/;
+const FROM_PROVIDER = /_CLIENT_(ID|SECRET)$/;
+const SHARED = /_SECRET$|_CLIENT_ID$/;
 const readValues = (text: string) =>
     new Map(text.split(/\r?\n/).flatMap((line) => {
         const found = LINE.exec(line);
@@ -14,23 +16,24 @@ const readValues = (text: string) =>
 
 /**
  * Adds the variables that are in the example but not in the file. What is already there never changes.
- * A `*_SECRET` that is empty in the example gets a random value, the same one in every file that has it.
+ * An empty `*_SECRET` gets a random value, the same one in every file that has it.
+ * An empty `*_CLIENT_ID` or `*_CLIENT_SECRET` comes from a provider, so it is only copied from another file.
  */
 export const completeEnv = (files: readonly EnvFile[], random = () => randomBytes(32).toString('hex')): string[] => {
-    const secrets = new Map<string, string>();
+    const shared = new Map<string, string>();
     for (const { text } of files) {
-        for (const [name, value] of readValues(text)) if (name.endsWith('_SECRET') && value) secrets.set(name, value);
+        for (const [name, value] of readValues(text)) if (SHARED.test(name) && value) shared.set(name, value);
     }
-    const secretOf = (name: string) => {
-        const value = secrets.get(name) ?? random();
-        secrets.set(name, value);
+    const valueOf = (name: string) => {
+        const value = shared.get(name) ?? (FROM_PROVIDER.test(name) ? '' : random());
+        shared.set(name, value);
         return value;
     };
     return files.map(({ text, example }) => {
         const values = readValues(text);
         const fill = (line: string) => {
             const [, name, value] = LINE.exec(line) ?? [];
-            return name?.endsWith('_SECRET') && !value ? `${name}=${secretOf(name)}` : line;
+            return name && SHARED.test(name) && !value ? `${name}=${valueOf(name)}` : line;
         };
         if (text.trim() === '') return example.split('\n').map(fill).join('\n');
 

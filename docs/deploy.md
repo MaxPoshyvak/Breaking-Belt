@@ -27,6 +27,28 @@ SERVER_SECRET=<openssl rand -hex 32, the same one goes to Vercel>
 3. `/opt/breaking-belt/backup.sh` is a copy of `deploy/backup.sh`, started daily by the crontab of the user `deploy`.
 4. `/opt/proxy/caddy/sites/breaking-belt.caddy` is a copy of `deploy/breaking-belt.caddy`. Validate the config, then reload Caddy without a restart.
 
+## Sign-in and the Telegram bot
+
+Every line is optional. Without its lines a provider is off: the button is hidden, and without the bot token nobody gets messages.
+
+| Variable | Vercel | `app.env` on the machine |
+|---|---|---|
+| `GOOGLE_CLIENT_ID` | yes | yes |
+| `GOOGLE_CLIENT_SECRET` | yes | |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | yes | yes |
+| `TELEGRAM_CLIENT_ID` | yes | yes |
+| `TELEGRAM_CLIENT_SECRET` | yes | |
+| `TELEGRAM_BOT_TOKEN` | | yes |
+
+Set them on the machine first: a button on the site must not lead to a backend that does not know the provider.
+On your own computer they go to `apps/frontend/.env`, and `bun run dev` copies the shared ones to the backend. The bot token goes to `apps/worker/.env`.
+
+The address a provider sends the player back to is `<site>/api/auth/callback/<google | github | telegram>`, where `<site>` is `https://breaking-belt.vercel.app` or `http://localhost:3000`.
+
+- **Google** (console.cloud.google.com, Google Auth Platform): an External app with the privacy page `<site>/privacy`, scope `openid` only, published to production. Then a client of the type "Web application" with both return addresses.
+- **GitHub** (Settings, Developer settings, OAuth Apps): one app with both return addresses (**Add callback URL**).
+- **Telegram** (@BotFather, the bot, Login Widget): add the site and the return address to Allowed URLs, then copy Client ID and Client Secret. Telegram does not say whether `localhost` is allowed. The bot token must be of the same bot.
+
 ## Every deploy
 
 A push to `main` updates everything by itself: Vercel builds the site, and the `deploy` job in `.github/workflows/checks.yml` updates the machine after green checks.
@@ -56,7 +78,7 @@ ENV_FILE=/opt/breaking-belt/env/app.env TAG=$(cat /opt/breaking-belt/current) do
 
 ## Vercel
 
-A push to `main` deploys by itself. Set new variables here and on the machine before that. The game needs three:
+A push to `main` deploys by itself. Set new variables here and on the machine before that. The game needs three, and sign-in needs those from the table above:
 
 - `NEXT_PUBLIC_API_URL=https://breaking-belt.88-96-34-23.sslip.io/api`
 - `AUTH_SECRET`: `openssl rand -hex 32`

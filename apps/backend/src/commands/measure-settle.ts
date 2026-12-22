@@ -7,13 +7,11 @@
 import 'reflect-metadata';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { PrismaClient } from '@my-app/database';
+import { BeltHistory, PrismaClient, toRows } from '@my-app/database';
 import { createStarterFactory, HISTORY_DAYS, SLOT_MS, SLOT_SECONDS, slotStart } from '@my-app/engine';
 import type { FactoryLine, FactoryState, LineFilter } from '@my-app/types';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { readEnv } from '../config/env';
-import { BeltHistory } from '../modules/factory/belt-history';
-import { toRows } from '../modules/factory/factory.rows';
 import { FactoryService } from '../modules/factory/factory.service';
 import { PricesService } from '../modules/prices/prices.service';
 import { PrismaService } from '../modules/prisma/prisma.service';

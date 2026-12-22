@@ -49,8 +49,7 @@ export const factoryLineSchema = z.object({
 });
 export type FactoryLine = z.infer<typeof factoryLineSchema>;
 
-/** Only machines that can be bought today. The notifier comes with Telegram. */
-export const machineKindSchema = z.enum(['packer']);
+export const machineKindSchema = z.enum(['packer', 'notifier']);
 export type MachineKind = z.infer<typeof machineKindSchema>;
 
 export const machinePlaceSchema = z.object({ line: linePositionSchema, slot: machineSlotSchema });

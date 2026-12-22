@@ -8,16 +8,17 @@ datasource db {
 
 /// Something that happened on the internet. Kept 7 days.
 model Event {
-  id         Int      @id @default(autoincrement())
-  type       String
-  source     String
-  title      String
-  url        String
-  occurredAt DateTime @db.Timestamptz(3)
-  meta       Json
+  id            Int            @id @default(autoincrement())
+  type          String
+  source        String
+  title         String
+  url           String
+  occurredAt    DateTime       @db.Timestamptz(3)
+  meta          Json
   /// Canonical address of an AI story, so the same story never becomes two boxes. Empty for Wikipedia.
-  storyKey   String?  @unique
-  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  storyKey      String?        @unique
+  createdAt     DateTime       @default(now()) @db.Timestamptz(3)
+  notifications Notification[]
 
   @@index([createdAt])
 }
@@ -54,13 +55,66 @@ model TypePrice {
 }
 
 model User {
-  id           String   @id @default(uuid()) @db.Uuid
-  isGuest      Boolean  @default(true)
+  id            String         @id @default(uuid()) @db.Uuid
+  isGuest       Boolean        @default(true)
   /// Raising it makes every token of the user useless.
-  tokenVersion Int      @default(0)
-  createdAt    DateTime @default(now()) @db.Timestamptz(3)
-  lastSeenAt   DateTime @default(now()) @db.Timestamptz(3)
-  factory      Factory?
+  tokenVersion  Int            @default(0)
+  /// Language of the Telegram messages. Empty until the page has told it.
+  locale        String?
+  /// IANA name, such as Europe/Prague. Empty until the page has told it.
+  timezone      String?
+  /// Day of the last evening list, in the time zone of the user.
+  digestDay     DateTime?      @db.Date
+  /// Set when a guest opened another saved factory. After this moment the guest is deleted.
+  deleteAfter   DateTime?      @db.Timestamptz(3)
+  createdAt     DateTime       @default(now()) @db.Timestamptz(3)
+  lastSeenAt    DateTime       @default(now()) @db.Timestamptz(3)
+  factory       Factory?
+  identities    Identity[]
+  upgradeToken  UpgradeToken?
+  notifications Notification[]
+}
+
+/// A way to sign in. No name, no email and no picture: they are not needed.
+model Identity {
+  id             String   @id @default(uuid()) @db.Uuid
+  userId         String   @db.Uuid
+  provider       String
+  providerUserId String
+  /// The chat of the bot with this user. Only for Telegram.
+  telegramId     String?
+  /// False after the user has blocked the bot.
+  canMessage     Boolean  @default(false)
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerUserId])
+  @@unique([userId, provider])
+}
+
+/// Carries a player through the sign-in page of a provider. Works once and for 10 minutes. Only its hash is stored.
+model UpgradeToken {
+  tokenHash String   @id
+  userId    String   @unique @db.Uuid
+  expiresAt DateTime @db.Timestamptz(3)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// Telegram messages about single events. Deleted together with the event.
+model Notification {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  eventId   Int
+  /// pending, sent, digest (waits for the evening list), listed (was in the list), failed
+  status    String
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  sentAt    DateTime? @db.Timestamptz(3)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  event     Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, eventId])
+  @@index([eventId])
+  @@index([status])
 }
 
 model Factory {

@@ -7,6 +7,7 @@ import { BeltModule } from './modules/belt/belt.module';
 import { EventsModule } from './modules/events/events.module';
 import { FactoryModule } from './modules/factory/factory.module';
 import { HealthModule } from './modules/health/health.module';
+import { MeModule } from './modules/me/me.module';
 import { PricesModule } from './modules/prices/prices.module';
 import { PrismaModule } from './modules/prisma/prisma.module';
 
@@ -24,6 +25,7 @@ export class AppModule {
                 HealthModule,
                 PricesModule,
                 AuthModule,
+                MeModule,
                 FactoryModule,
             ],
         };

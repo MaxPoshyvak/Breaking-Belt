@@ -11,7 +11,7 @@ import type { SceneModel } from '../lib/createFactoryScene';
 const longestWait = (buffer: FactoryState['lines'][number]['packBuffer']) => Math.max(0, ...Object.values(buffer));
 
 /** Turns the factory into ready texts and flags, so the scene needs no rules of the game. */
-export const useSceneModel = (factory: FactoryState | undefined): SceneModel => {
+export const useSceneModel = (factory: FactoryState | undefined, isNotifierOn: boolean): SceneModel => {
     const t = useTranslations('scene');
     const tType = useTranslations('eventType');
     const filterName = useFilterName();
@@ -26,11 +26,13 @@ export const useSceneModel = (factory: FactoryState | undefined): SceneModel => 
             label: filterName(line.filter),
             stoppedLabel: isLineStopped(factory!, line) ? t('stopped') : null,
             cooldownMs: armCooldownMs(line.armLevel),
-            slots: Array.from({ length: LINES.machineSlots }, (_, index) =>
-                factory!.machines.some((one) => one.line === line.position && one.slot === index + 1)
+            slots: Array.from({ length: LINES.machineSlots }, (_, index) => {
+                const machine = factory!.machines.find((one) => one.line === line.position && one.slot === index + 1);
+                if (!machine) return null;
+                return machine.kind === 'packer'
                     ? { kind: 'packer', waiting: `${longestWait(line.packBuffer)}/${PACKER.boxes}` }
-                    : null,
-            ),
+                    : { kind: 'notifier', isOn: isNotifierOn };
+            }),
         })),
     };
 };

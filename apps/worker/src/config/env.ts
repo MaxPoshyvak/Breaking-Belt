@@ -5,6 +5,11 @@ const envSchema = z.object({
     DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
     REDIS_URL: z.url({ protocol: /^rediss?$/ }),
     PUBLIC_URL: z.url({ protocol: /^https?$/ }),
+    /** Without it nobody gets messages, and everything else works. */
+    TELEGRAM_BOT_TOKEN: z
+        .string()
+        .optional()
+        .transform((value) => value?.trim() || undefined),
 });
 
 export type Env = z.infer<typeof envSchema>;

@@ -55,7 +55,7 @@ export const SceneButtons = ({ model, onOpenLine, onOpenPlace, onOpenNewLine, on
                                 <button
                                     key={slot}
                                     type="button"
-                                    aria-label={t(machine ? 'packerSlot' : 'emptySlot', { position, slot })}
+                                    aria-label={t(machine ? `${machine.kind}Slot` : 'emptySlot', { position, slot })}
                                     aria-haspopup="dialog"
                                     className={STYLE}
                                     style={at(machineX(slot), y + MACHINE.top, MACHINE.width, MACHINE.height)}

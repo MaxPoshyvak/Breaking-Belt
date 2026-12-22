@@ -14,7 +14,10 @@
         "look": "Look",
         "full": "The warehouse is full, the lines have stopped",
         "sellBest": "Sell for {amount}",
-        "gotIt": "Got it"
+        "gotIt": "Got it",
+        "save": "Save the factory",
+        "botBlocked": "The bot is blocked in Telegram, so the notifiers are silent.",
+        "turnOn": "Turn on"
     },
     "scene": {
         "label": "Factory belt. Up and down arrows pick a box, Enter opens it, the right arrow opens the warehouse.",
@@ -23,7 +26,8 @@
         "emptySlot": "Line {position, number}, place {slot, number} is empty. Add a machine",
         "packerSlot": "Line {position, number}, place {slot, number}: packer",
         "newLine": "New line {cost}",
-        "stopped": "Warehouse is full"
+        "stopped": "Warehouse is full",
+        "notifierSlot": "Line {position, number}, place {slot, number}: notifier"
     },
     "eventType": {
         "edit": "Small edit",
@@ -58,7 +62,8 @@
     "settings": {
         "title": "Settings",
         "language": "Language",
-        "close": "Close"
+        "close": "Close",
+        "accounts": "Ways to sign in"
     },
     "language": {
         "en": "English",
@@ -91,7 +96,14 @@
         "NOT_ENOUGH_STOCK": "Some of these boxes are already sold, maybe in another tab. The warehouse now shows what is left.",
         "NOTHING_TO_SELL": "There is nothing to sell yet.",
         "TRUCK_AWAY": "The truck has already left, maybe from another tab.",
-        "TRUCK_TOO_SMALL": "This does not fit in the truck."
+        "TRUCK_TOO_SMALL": "This does not fit in the truck.",
+        "IDENTITY_TAKEN": "This account already belongs to another factory. Nothing has changed.",
+        "ALREADY_CONNECTED": "Another account of the same service is already connected. Disconnect it first.",
+        "LAST_SIGN_IN_METHOD": "This is the only way into your factory, so it has to stay.",
+        "SIGN_IN_EXPIRED": "The sign-in took too long. The factory is as it was, try again.",
+        "SIGN_IN_UNAVAILABLE": "This way to sign in does not work right now. Try another one.",
+        "SIGN_IN_FAILED": "The sign-in was not finished. The factory is as it was.",
+        "NOTIFIER_ON_LINE": "This line already has a notifier."
     },
     "filter": {
         "wikipedia": "Wikipedia",
@@ -148,7 +160,16 @@
         "moveTitle": "Move the packer",
         "moveText": "It is free. Boxes that wait in the packer go to the warehouse when it leaves the line.",
         "place": "Line {position, number}, place {slot, number}",
-        "close": "Close"
+        "close": "Close",
+        "notifier": "Notifier",
+        "notifierText": "Tells you in Telegram about boxes that fit the filter of this line. The boxes go on as usual.",
+        "notifierLimits": "At most {max, number} messages a day, the rest come in one list at {time}. Ordinary edits and new articles come right away only if the filter has words.",
+        "notifierOnLine": "This line already has a notifier.",
+        "putFree": "Put here for free",
+        "putAndConnect": "Put here and connect Telegram",
+        "notConnected": "It has nowhere to write: Telegram is not connected or the bot is blocked.",
+        "connect": "Connect Telegram",
+        "moveNotifierText": "Moving is free."
     },
     "warehouse": {
         "label": "Warehouse",
@@ -192,5 +213,83 @@
         "value": "By truck they bring about <money>{amount}</money>.",
         "rare": "{count, plural, one {A rare one is among them:} other {Rare ones are among them:}}",
         "close": "To work"
+    },
+    "signIn": {
+        "with": {
+            "google": "Continue with Google",
+            "github": "Continue with GitHub",
+            "telegram": "Continue with Telegram"
+        },
+        "save": {
+            "title": "Save your factory",
+            "text": "Right now the factory lives only in this browser. If you clear its data, the factory is gone. After signing in it opens on any device.",
+            "later": "Keep playing as a guest"
+        },
+        "notifier": {
+            "title": "Where should it write?",
+            "text": "Sign in with Telegram and allow the bot to message you. We do not see your phone number.",
+            "later": "Not now"
+        },
+        "existing": "If this account already has a factory, that one opens instead of this one.",
+        "existingGuest": "This one will be deleted in {days, plural, one {# day} other {# days}}.",
+        "privacy": "What we store"
+    },
+    "account": {
+        "provider": {
+            "google": "Google",
+            "github": "GitHub",
+            "telegram": "Telegram"
+        },
+        "connect": "Connect",
+        "connectName": "Connect {name}",
+        "connected": "Connected",
+        "disconnect": "Disconnect",
+        "disconnectName": "Disconnect {name}",
+        "last": "The only way to sign in can not be disconnected.",
+        "timezone": "Time zone",
+        "timezoneText": "The evening list in Telegram comes at {time} by this clock.",
+        "signOut": "Sign out everywhere",
+        "remove": "Delete the account",
+        "removeText": "The factory, the money and the ways to sign in will be deleted right away. This can not be undone.",
+        "removeSure": "Delete everything",
+        "keep": "Keep it"
+    },
+    "privacy": {
+        "title": "What we store",
+        "intro": "Breaking Belt is a game. It has no ads and no analytics, and nothing is sold or given to advertisers.",
+        "guest": {
+            "title": "If you play as a guest",
+            "text": "We store the factory: money, lines, machines and boxes, and the time of your last visit. Your browser keeps a cookie that opens it. A guest factory that nobody visits for {days, plural, one {# day} other {# days}} is deleted."
+        },
+        "account": {
+            "title": "If you sign in",
+            "text": "From Google, GitHub or Telegram we store only the number of your account there, so that we can recognise you. We do not store your name, email, picture, phone number or password. We also store your language and time zone."
+        },
+        "telegram": {
+            "title": "Telegram messages",
+            "text": "If you sign in with Telegram, our bot can write to you. It writes only when a notifier stands on one of your lines. For every message we store which event it was about and when it was sent, for {days, plural, one {# day} other {# days}}. To stop the messages, block the bot."
+        },
+        "address": {
+            "title": "Your address on the internet",
+            "text": "The server remembers your IP address for up to an hour to stop too many requests. We do not write it to the database. The site runs on Vercel and the server on Oracle Cloud, and they may keep their own technical logs."
+        },
+        "cookies": {
+            "title": "Cookies",
+            "text": "There are cookies only for signing in and for the language. The page also remembers in the browser which report it has already shown."
+        },
+        "events": {
+            "title": "Events on the belt",
+            "text": "The boxes are public events from Wikipedia and news sites. We store the title, the link and the time for {days, plural, one {# day} other {# days}}. We do not store the names of Wikipedia editors."
+        },
+        "remove": {
+            "title": "How to delete everything",
+            "text": "Open the settings of the game and press “Delete the account”. The factory and everything connected to it are deleted right away. A guest factory is deleted by itself. Backup copies of the database, which we keep in case something breaks, hold the old data for longer."
+        },
+        "contact": {
+            "title": "Questions",
+            "text": "Write to the author: <link>{name} on GitHub</link>."
+        },
+        "back": "To the factory",
+        "other": "Українською"
     }
 }

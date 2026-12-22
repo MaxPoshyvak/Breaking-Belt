@@ -4,7 +4,10 @@ import { countSlots, freeSlots, isTruckHere, warehouseSlots } from '@my-app/engi
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { useFactory } from '@/entities/factory';
+import { useMe, useSignInProviders } from '@/entities/user';
+import { useFillMe } from '@/features/manage-account';
 import { SaleProblem, SellBestButton } from '@/features/sell-boxes';
+import { SignInProblem, type SignInReason } from '@/features/sign-in';
 import { useMoney } from '@/shared/hooks/useMoney';
 import { Button } from '@/shared/ui/Button';
 import { Plate } from '@/shared/ui/Plate';
@@ -16,13 +19,14 @@ interface Props {
     isWarehouseOpen: boolean;
     onToggleWarehouse: () => void;
     onOpenBox: (eventId: number) => void;
+    onOpenSignIn: (reason: SignInReason) => void;
 }
 
 /** News about a rare box stays this long. */
 const RARE_NEWS_MS = 60_000;
 const NOTICE = 'flex items-center gap-3 bg-notice px-4 py-2 font-semibold';
 
-export const Hud = ({ isLost, isWarehouseOpen, onToggleWarehouse, onOpenBox }: Props) => {
+export const Hud = ({ isLost, isWarehouseOpen, onToggleWarehouse, onOpenBox, onOpenSignIn }: Props) => {
     const [isSettingsOpen, setIsSettingsOpen] = useState(false);
     const tMeta = useTranslations('meta');
     const t = useTranslations('hud');
@@ -30,6 +34,13 @@ export const Hud = ({ isLost, isWarehouseOpen, onToggleWarehouse, onOpenBox }: P
     const money = useMoney();
     const snapshot = useFactory();
     const factory = snapshot?.factory;
+    const me = useMe(snapshot?.isSaved ?? false);
+    useFillMe(me);
+    const isUnsaved = snapshot && (!snapshot.isSaved || me?.isGuest);
+    const canSignIn = useSignInProviders().length > 0;
+    const isBotBlocked =
+        factory?.machines.some(({ kind }) => kind === 'notifier') &&
+        me?.identities.some(({ provider, canMessage }) => provider === 'telegram' && !canMessage);
 
     const rare = factory?.safe.findLast(({ caughtAt }) => factory.settledAt - caughtAt < RARE_NEWS_MS);
     const rareTitle = rare && (snapshot?.safeDetails.find(({ eventId }) => eventId === rare.eventId)?.title ?? tType(rare.type));
@@ -57,6 +68,11 @@ export const Hud = ({ isLost, isWarehouseOpen, onToggleWarehouse, onOpenBox }: P
                                     : `${t('warehouse', { used: countSlots(factory.stacks), total: warehouseSlots(factory) })} ›`}
                             </Button>
                         )}
+                        {isUnsaved && canSignIn && (
+                            <Button aria-haspopup="dialog" className="text-money" onClick={() => onOpenSignIn('save')}>
+                                {t('save')}
+                            </Button>
+                        )}
                         <Button aria-haspopup="dialog" onClick={() => setIsSettingsOpen(true)}>
                             {t('settings')}
                         </Button>
@@ -68,7 +84,17 @@ export const Hud = ({ isLost, isWarehouseOpen, onToggleWarehouse, onOpenBox }: P
                 className="fixed top-[calc(var(--spacing-hud)+0.75rem)] right-4 z-10 flex flex-col items-end gap-2"
             >
                 {isLost && <Plate className={NOTICE}>{t('reconnecting')}</Plate>}
+                <SignInProblem className={`${NOTICE} max-w-120`} />
                 <SaleProblem className={`${NOTICE} max-w-120`} />
+                {isBotBlocked && (
+                    <Plate className={`${NOTICE} max-w-120`}>
+                        {t('botBlocked')}
+                        {/* Another sign-in with Telegram allows the bot to write again. */}
+                        <Button className="shrink-0" aria-haspopup="dialog" onClick={() => onOpenSignIn('notifier')}>
+                            {t('turnOn')}
+                        </Button>
+                    </Plate>
+                )}
                 {/* In the warehouse the safe itself shows it. */}
                 {!isWarehouseOpen && rare && (
                     <Plate className={NOTICE}>
@@ -85,7 +111,7 @@ export const Hud = ({ isLost, isWarehouseOpen, onToggleWarehouse, onOpenBox }: P
                     </Plate>
                 )}
             </div>
-            {isSettingsOpen && <SettingsDialog onClose={() => setIsSettingsOpen(false)} />}
+            {isSettingsOpen && <SettingsDialog me={me} onClose={() => setIsSettingsOpen(false)} />}
         </>
     );
 };

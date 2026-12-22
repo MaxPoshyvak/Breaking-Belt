@@ -16,3 +16,4 @@ dist/
 
 # `next dev` writes this one by itself
 apps/frontend/AGENTS.md
+keys.env

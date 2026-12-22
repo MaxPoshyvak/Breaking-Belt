@@ -14,6 +14,15 @@
     --color-cream: #ece4d0;
     --color-money: #ffcc57;
     --color-alarm: #ff9d7a;
+    --color-wood: #8a5a3c;
+    --color-wood-light: #a87048;
+    --color-wood-shade: #633f29;
+    --color-google: #a4521d;
+    --color-google-light: #b9602a;
+    --color-github: #5b5e60;
+    --color-github-light: #6b6f71;
+    --color-telegram: #2b6c96;
+    --color-telegram-light: #387ca8;
 
     --font-sans: var(--font-onest), system-ui, sans-serif;
     --font-logo: var(--font-press-start), monospace;
@@ -48,6 +57,16 @@
         box-shadow:
             inset 0 var(--spacing-u) 0 var(--color-steel-edge),
             inset 0 calc(var(--spacing-u) * -1) 0 var(--color-steel-shade);
+    }
+
+    /* A wooden frame around a plate. */
+    .frame {
+        border: var(--spacing-u) solid var(--color-ink);
+        padding: calc(var(--spacing-u) * 4);
+        background-color: var(--color-wood);
+        box-shadow:
+            inset 0 var(--spacing-u) 0 var(--color-wood-light),
+            inset 0 calc(var(--spacing-u) * -1) 0 var(--color-wood-shade);
     }
 
     @media (prefers-reduced-motion: reduce) {
