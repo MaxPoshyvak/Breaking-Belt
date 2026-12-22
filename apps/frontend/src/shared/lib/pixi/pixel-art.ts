@@ -1,3 +1,5 @@
+import { createRandom } from '@/shared/lib/random';
+
 export type Palette = Record<string, string>;
 
 export const createCanvas = (width: number, height: number) => {
@@ -21,12 +23,6 @@ export const drawRows = (rows: readonly string[], palette: Palette): HTMLCanvasE
         });
     });
     return canvas;
-};
-
-/** Repeatable random numbers from 0 to 1, so the ground looks the same after every resize. */
-export const createRandom = (seed: number) => () => {
-    seed = (seed * 48271) % 2147483647;
-    return seed / 2147483647;
 };
 
 export type Context = CanvasRenderingContext2D;
@@ -74,6 +70,28 @@ export const noise = (
             fill(context, colors[value < 0.72 ? 1 : value < 0.94 ? 2 : 3]!, column, row, 1, 1);
         }
     }
+};
+
+/** A line of one pixel around everything that is drawn. The picture grows by one pixel on each side. */
+export const withOutline = (source: HTMLCanvasElement, color: string = INK): HTMLCanvasElement => {
+    const { canvas, context } = createCanvas(source.width + 2, source.height + 2);
+    for (const [x, y] of [[0, 1], [2, 1], [1, 0], [1, 2]] as const) context.drawImage(source, x, y);
+    context.globalCompositeOperation = 'source-in';
+    fill(context, color, 0, 0, canvas.width, canvas.height);
+    context.globalCompositeOperation = 'source-over';
+    context.drawImage(source, 1, 1);
+    return canvas;
+};
+
+/** Moves the top of a picture sideways while its foot stays, like a tree in the wind. */
+export const lean = (source: HTMLCanvasElement, pixels: number): HTMLCanvasElement => {
+    const { width, height } = source;
+    const { canvas, context } = createCanvas(width, height);
+    for (let y = 0; y < height; y++) {
+        const shift = Math.round(pixels * (1 - y / height) ** 1.5);
+        context.drawImage(source, 0, y, width, 1, shift, y, width, 1);
+    }
+    return canvas;
 };
 
 /** Size at which one pixel of the Tiny5 font is exactly one art pixel. */

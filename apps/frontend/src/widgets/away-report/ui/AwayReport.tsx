@@ -7,14 +7,14 @@ import { Button } from '@/shared/ui/Button';
 import { Dialog } from '@/shared/ui/Dialog';
 import { useAwayReport } from './useAwayReport';
 
-/** What the arms have caught while nobody was looking. */
-export const AwayReport = () => {
+/** What the arms have caught while nobody was looking. It can wait for another dialog. */
+export const AwayReport = ({ isWaiting }: { isWaiting: boolean }) => {
     const t = useTranslations('away');
     const tType = useTranslations('eventType');
     const money = useMoney();
     const titleId = useId();
     const { report, close } = useAwayReport();
-    if (!report) return null;
+    if (!report || isWaiting) return null;
     const { caught, valueCents, rare } = report;
     return (
         <Dialog modal titleId={titleId} onClose={close} className="m-auto w-112 max-w-[calc(100vw-2rem)]">

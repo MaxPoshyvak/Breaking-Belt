@@ -7,7 +7,7 @@ import { Button } from '@/shared/ui/Button';
 
 interface Props {
     labelId: string;
-    onSwitch: (locale: Locale) => void;
+    onSwitch?: (locale: Locale) => void;
 }
 
 export const LanguageSwitch = ({ labelId, onSwitch }: Props) => {
@@ -23,7 +23,7 @@ export const LanguageSwitch = ({ labelId, onSwitch }: Props) => {
                     aria-pressed={locale === current}
                     onClick={() => {
                         void switchLocale(locale);
-                        onSwitch(locale);
+                        onSwitch?.(locale);
                     }}
                 >
                     {t(locale)}

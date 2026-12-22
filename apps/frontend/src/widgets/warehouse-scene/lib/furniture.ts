@@ -11,7 +11,8 @@ import {
     YELLOW,
     type Context,
 } from '@/shared/lib/pixi/pixel-art';
-import { BAY, INTAKE, MARKET, RACK, SAFE, TRUCK, WORKBENCH, YARD_WIDTH } from './layout';
+import { createRandom } from '@/shared/lib/random';
+import { BAY, INTAKE, MARKET, PIPE, RACK, SAFE, SORTER, TRUCK, WORKBENCH, YARD_WIDTH } from './layout';
 
 const FLOOR = ['#6b6862', '#706d66', '#65625c', '#5e5b56'];
 const ROAD = ['#454750', '#494b55', '#41434b', '#3c3e46'];
@@ -55,28 +56,213 @@ const drawForklift = (context: Context, x: number, y: number) => {
     }
 };
 
+/** Light of a lamp on the floor, in hard steps. */
+const drawLightSpot = (context: Context, x: number, y: number, half: number) => {
+    for (const share of [1, 0.74, 0.48]) {
+        const wide = Math.round(half * share);
+        const tall = Math.round(half * share * 0.42);
+        for (let row = -tall; row <= tall; row++) {
+            const width = Math.round(wide * Math.sqrt(1 - (row / (tall + 0.5)) ** 2));
+            fill(context, 'rgb(255 226 160 / 0.055)', x - width, y + row, width * 2, 1);
+        }
+    }
+};
+
+const drawFloor = (context: Context, height: number) => {
+    noise(context, FLOOR, 0, 0, YARD_WIDTH, height, 11);
+    const random = createRandom(71);
+    for (let y = WALL_BOTTOM; y < height; y += 40) {
+        for (let x = 0; x < YARD_WIDTH; x += 40) {
+            // Slabs are not all of the same age.
+            const tone = random();
+            if (tone > 0.62) fill(context, tone > 0.8 ? 'rgb(0 0 0 / 0.06)' : 'rgb(255 240 210 / 0.05)', x, y, 40, 40);
+            fill(context, '#57544e', x, y, 40, 1);
+            fill(context, '#57544e', x, y, 1, 40);
+            fill(context, 'rgb(255 255 255 / 0.06)', x + 1, y + 1, 39, 1);
+            if (random() > 0.82) {
+                const from = x + 6 + Math.floor(random() * 20);
+                for (let i = 0; i < 9; i++) fill(context, '#524f49', from + i, y + 12 + Math.floor(i * 0.8 + random() * 2), 1, 1);
+            }
+        }
+    }
+    for (const [x, y, half] of [[70, 262, 74], [196, 262, 74], [312, 262, 66]] as const) drawLightSpot(context, x, y, half);
+};
+
+/** From this height on, the things on the lower floor are not cut off. */
+const TALL = 430;
+
+/** A drum with a stripe. */
+const drawBarrel = (context: Context, x: number, y: number, color: string, light: string) => {
+    fill(context, SHADOW, x + 3, y + 21, 16, 3);
+    plate(context, color, x, y, 15, 23);
+    fill(context, light, x + 2, y + 1, 2, 21);
+    fill(context, 'rgb(0 0 0 / 0.25)', x + 11, y + 1, 3, 21);
+    for (const row of [6, 15]) fill(context, INK, x + 1, y + row, 13, 1);
+    fill(context, '#e6d9b8', x + 1, y + 9, 13, 4);
+    fill(context, INK, x + 6, y + 10, 3, 2);
+};
+
+const drawCrates = (context: Context, x: number, y: number) => {
+    fill(context, SHADOW, x + 4, y + 22, 48, 4);
+    for (const [left, top] of [[0, 0], [25, 0], [11, -23]] as const) {
+        plate(context, '#a8744a', x + left, y + top, 24, 24);
+        fill(context, '#cf9864', x + left + 1, y + top + 1, 22, 1);
+        plate(context, '#8b6240', x + left + 3, y + top + 4, 18, 16);
+        for (let i = 0; i < 14; i++) fill(context, '#b98253', x + left + 5 + i, y + top + 5 + i, 2, 1);
+        fill(context, '#7d5638', x + left + 1, y + top + 22, 22, 1);
+    }
+};
+
+/** White paint on the road, worn by wheels. */
+const drawPaint = (context: Context, x: number, y: number, width: number, height: number, seed: number) => {
+    const random = createRandom(seed);
+    for (let row = y; row < y + height; row++) {
+        for (let column = x; column < x + width; column++) {
+            if (random() > 0.16) fill(context, 'rgb(226 220 204 / 0.62)', column, row, 1, 1);
+        }
+    }
+};
+
+const drawRoad = (context: Context, width: number, height: number) => {
+    noise(context, ROAD, YARD_WIDTH, 0, width - YARD_WIDTH, height, 13);
+    const { x, y, width: long, height: tall } = TRUCK;
+    // The place of the truck and the way out.
+    drawPaint(context, x - 8, y - 2, 2, tall + 6, 3);
+    drawPaint(context, x - 8, y + tall + 4, long + 16, 2, 5);
+    for (let left = x + long + 26; left < width; left += 34) {
+        for (let i = 0; i < 6; i++) drawPaint(context, left + i, y + 58 - i, 4, 1, left + i);
+        for (let i = 0; i < 6; i++) drawPaint(context, left + i, y + 47 + i, 4, 1, left + i + 9);
+    }
+    const random = createRandom(19);
+    for (let i = 0; i < 5; i++) {
+        disc(context, 'rgb(20 20 24 / 0.2)', x + 24 + Math.floor(random() * 120), y + tall - 6 + Math.floor(random() * 8), 2 + Math.floor(random() * 4));
+    }
+    for (let top = 0; top < height; top += 12) {
+        fill(context, '#e0a838', YARD_WIDTH, top, 9, 6);
+        fill(context, '#f3c761', YARD_WIDTH, top, 9, 1);
+        fill(context, INK, YARD_WIDTH, top + 6, 9, 6);
+    }
+    fill(context, SHADOW, YARD_WIDTH + 9, 0, 3, height);
+};
+
+/** Boxes from the factory fly up through this pipe to their shelves. */
+const drawPipe = (context: Context) => {
+    const { x, top, bottom, width } = PIPE;
+    fill(context, SHADOW, x + width, top + 6, 3, bottom - top - 6);
+    plate(context, '#7d8488', x, top, width, bottom - top);
+    fill(context, '#b7bdc0', x + 2, top + 1, 1, bottom - top - 2);
+    fill(context, '#565c60', x + width - 3, top + 1, 2, bottom - top - 2);
+    // The bend to the rack.
+    plate(context, '#7d8488', RACK.x + BAY.width * RACK.columns - 1, top, x + width - RACK.x - BAY.width * RACK.columns + 1, 10);
+    fill(context, '#b7bdc0', RACK.x + BAY.width * RACK.columns, top + 2, 8, 1);
+    // The bend from the sorter.
+    const from = SORTER.x + SORTER.width - 1;
+    fill(context, SHADOW, from, bottom, x + width - from, 3);
+    plate(context, '#7d8488', from, bottom - 10, x + width - from, 10);
+    fill(context, '#b7bdc0', from, bottom - 8, x + 2 - from, 1);
+    fill(context, '#565c60', from, bottom - 3, x + width - from - 1, 2);
+    for (let y = top + 24; y < bottom - 10; y += 46) {
+        plate(context, '#5f666a', x - 1, y, width + 2, 5);
+        fill(context, '#8f979b', x, y + 1, width, 1);
+    }
+};
+
 /** Everything in the warehouse that never moves: the wall, the floor, the road and the belt from the factory. */
 export const drawYard = (width: number, height: number): HTMLCanvasElement => {
     const { canvas, context } = createCanvas(width, height);
-    noise(context, FLOOR, 0, 0, YARD_WIDTH, height, 11);
-    for (let x = 0; x < YARD_WIDTH; x += 40) fill(context, '#5a5751', x, 0, 1, height);
-    for (let y = WALL_BOTTOM; y < height; y += 40) fill(context, '#5a5751', 0, y, YARD_WIDTH, 1);
+    drawFloor(context, height);
     drawWall(context);
-    noise(context, ROAD, YARD_WIDTH, 0, width - YARD_WIDTH, height, 13);
-    for (let y = 0; y < height; y += 12) {
-        fill(context, '#e0a838', YARD_WIDTH, y, 9, 6);
-        fill(context, INK, YARD_WIDTH, y + 6, 9, 6);
-    }
+    drawRoad(context, width, height);
 
     fill(context, SHADOW, RACK.x + 6, RACK.y + BAY.height * RACK.rows, BAY.width * RACK.columns, 6);
+    drawPipe(context);
     drawForklift(context, 268, 238);
+    // Taller windows show more of the floor, so there is something on it.
+    if (height > TALL) {
+        drawBarrel(context, 24, 372, '#3f6f86', '#6fa2b8');
+        drawBarrel(context, 42, 376, '#a4452f', '#d0705a');
+        drawCrates(context, 96, 392);
+        drawBarrel(context, 338, 370, '#3f6f86', '#6fa2b8');
+    }
 
     const { y, width: length, height: belt } = INTAKE;
     fill(context, SHADOW, 0, y + belt, length + 3, 4);
     fill(context, INK, 0, y, length, belt);
     fill(context, '#969286', 0, y + 1, length - 1, 3);
     fill(context, '#6f6c62', 0, y + belt - 4, length - 1, 3);
+    for (let x = 6; x < length; x += 24) {
+        fill(context, '#55544f', x, y + 2, 1, 1);
+        fill(context, '#44423c', x, y + belt - 3, 1, 1);
+    }
     return canvas;
+};
+
+/** The end of the belt: boxes go in under the rubber curtain and up into the pipe. */
+export const drawSorter = (isBusy: boolean): HTMLCanvasElement => {
+    const { width, height } = SORTER;
+    const { canvas, context } = createCanvas(width + 5, height + 5);
+    fill(context, SHADOW, 5, height, width, 5);
+    fill(context, SHADOW, width, 8, 5, height - 8);
+    plate(context, '#4f7a80', 0, 0, width, height);
+    noise(context, ['#4f7a80', '#4f7a80', '#547f85', '#4a7379'], 1, 1, width - 2, height - 2, 7);
+    fill(context, '#86b3b7', 1, 1, width - 2, 1);
+    fill(context, '#86b3b7', 1, 1, 1, height - 2);
+    fill(context, '#335358', 1, height - 7, width - 2, 6);
+    fill(context, '#335358', width - 3, 2, 2, height - 9);
+    // The entrance with a curtain.
+    fill(context, INK, 0, 12, 13, 26);
+    fill(context, '#1d1d1f', 0, 13, 12, 24);
+    for (let x = 0; x < 12; x += 3) fill(context, '#3f4144', x, 13, 2, 15 + ((x * 5) % 4));
+    // An arrow up and the lamp.
+    plate(context, '#1f3437', 17, 12, 19, 21);
+    const arrow = isBusy ? '#8ff0d8' : '#3f8f84';
+    for (let i = 0; i < 6; i++) fill(context, arrow, 26 - i, 15 + i, i * 2 + 1, 1);
+    fill(context, arrow, 24, 21, 5, 8);
+    plate(context, isBusy ? '#ffd05e' : '#5cca62', width - 13, 3, 8, 6);
+    return canvas;
+};
+
+/** The shine inside the pipe when a box flies through it. */
+export const drawPipeLight = (): HTMLCanvasElement => {
+    const { canvas, context } = createCanvas(PIPE.width - 2, 14);
+    fill(context, 'rgb(255 208 94 / 0.3)', 0, 0, canvas.width, 14);
+    fill(context, 'rgb(255 208 94 / 0.55)', 0, 3, canvas.width, 8);
+    fill(context, 'rgb(255 240 184 / 0.8)', 1, 5, canvas.width - 2, 4);
+    return canvas;
+};
+
+/** A bay that waits for its first boxes: a cobweb, a broom, a bucket and an old lamp. */
+const drawForgotten = (context: Context, width: number, beam: number) => {
+    const web = 'rgb(206 212 220 / 0.38)';
+    const right = width - 4;
+    for (let i = 0; i < 17; i++) {
+        fill(context, web, right - i, beam + Math.round(i * 0.35), 1, 1);
+        fill(context, web, right - Math.round(i * 0.35), beam + i, 1, 1);
+        fill(context, web, right - Math.round(i * 0.72), beam + Math.round(i * 0.72), 1, 1);
+    }
+    for (const ring of [6, 11, 15]) {
+        for (let i = 0; i <= ring; i++) fill(context, web, right - i, beam + Math.round(Math.sqrt(ring * ring - i * i) * 0.92), 1, 1);
+    }
+    const floor = beam + 29;
+    plate(context, '#6d8794', 14, floor - 13, 14, 13);
+    fill(context, '#93b0bd', 15, floor - 12, 12, 1);
+    fill(context, '#46606c', 24, floor - 11, 3, 10);
+    fill(context, '#c9a23f', 40, floor - 6, 14, 6);
+    fill(context, INK, 39, floor - 7, 16, 1);
+    fill(context, INK, 39, floor - 6, 1, 6);
+    fill(context, INK, 54, floor - 6, 1, 6);
+    for (let x = 42; x < 54; x += 3) fill(context, '#8a6a22', x, floor - 5, 1, 5);
+    fill(context, '#a8744a', 46, floor - 23, 2, 17);
+    fill(context, INK, 45, floor - 24, 1, 17);
+    fill(context, INK, 48, floor - 24, 1, 17);
+    // A roll of rope on the lower shelf.
+    const low = beam + 58;
+    for (const [y, half] of [[low - 5, 9], [low - 9, 8], [low - 13, 7]] as const) {
+        plate(context, '#b9935a', 78 - half, y, half * 2 + 1, 5);
+        for (let x = 80 - half; x < 77 + half; x += 3) fill(context, '#8a6a3c', x, y + 1, 1, 3);
+    }
+    plate(context, '#7d5638', 20, low - 9, 26, 9);
+    fill(context, '#a8744a', 21, low - 8, 24, 1);
 };
 
 /** One bay of the rack. The bays touch each other, so together they are one thing. */
@@ -100,6 +286,7 @@ export const drawBay = (label: string, count: string, font: string): HTMLCanvasE
         fill(context, '#dd8630', 4, y + 1, width - 7, 2);
         fill(context, '#7e4614', 4, y + 3, width - 7, 1);
     }
+    if (!label) drawForgotten(context, width, beam);
     for (const x of [1, width - 3]) {
         fill(context, '#3d5471', x, beam, 3, height - beam);
         fill(context, '#5a7ba3', x, beam, 1, height - beam);
@@ -160,13 +347,28 @@ export const drawWorkbench = (): HTMLCanvasElement => {
     return canvas;
 };
 
+/** The eyes of the dealer. */
+export const drawEyes = (): HTMLCanvasElement => {
+    const { canvas, context } = createCanvas(7, 2);
+    fill(context, YELLOW, 0, 0, 2, 2);
+    fill(context, YELLOW, 5, 0, 2, 2);
+    return canvas;
+};
+/** Their place, from the corner of the stall. */
+export const EYES = { x: Math.floor(MARKET.width / 2) - 7, y: 35 };
+
 /** The black market: a dark stall with a lamp. Goods are put on the counter. */
 export const drawMarket = (label: string, offer: string, font: string): HTMLCanvasElement => {
     const { width, height } = MARKET;
     const { canvas, context } = createCanvas(width + 6, height + 4);
     fill(context, SHADOW, 6, height, width, 4);
-    plate(context, '#35223f', 3, 10, width - 6, height - 10);
-    fill(context, '#1b1322', 7, 26, width - 14, 26);
+    plate(context, '#3f2f39', 3, 10, width - 6, height - 10);
+    fill(context, '#1c141a', 7, 26, width - 14, 26);
+    // Goods without papers on the back wall.
+    for (const [x, w, h, color] of [[14, 13, 9, '#33262f'], [30, 9, 13, '#3a2b35'], [42, 15, 7, '#33262f'], [118, 11, 11, '#3a2b35']] as const) {
+        fill(context, color, x, 52 - h, w, h);
+        fill(context, '#4a3843', x, 52 - h, w, 1);
+    }
     // The lamp and its light, in hard steps.
     const lamp = width - 34;
     for (const [half, alpha] of [[24, 0.1], [15, 0.14], [8, 0.2]] as const) {
@@ -177,12 +379,13 @@ export const drawMarket = (label: string, offer: string, font: string): HTMLCanv
     // The dealer.
     const dealer = Math.floor(width / 2) - 4;
     fill(context, INK, dealer - 9, 41, 19, 11);
-    fill(context, '#4d3a63', dealer - 8, 42, 17, 10);
+    fill(context, '#4a3c4a', dealer - 8, 42, 17, 10);
+    fill(context, '#5f4e5e', dealer - 8, 42, 17, 1);
     disc(context, INK, dealer, 36, 7);
-    disc(context, '#5f4a7a', dealer, 36, 6);
-    fill(context, '#1b1322', dealer - 4, 34, 9, 5);
-    fill(context, YELLOW, dealer - 3, 35, 2, 2);
-    fill(context, YELLOW, dealer + 2, 35, 2, 2);
+    disc(context, '#5a4a59', dealer, 36, 6);
+    fill(context, '#6f5d6d', dealer - 4, 31, 5, 1);
+    // The eyes move, so the scene draws them.
+    fill(context, '#1c141a', dealer - 4, 34, 9, 5);
     // The counter.
     plate(context, '#7a4f33', 0, 52, width, height - 52);
     fill(context, '#a8744a', 1, 53, width - 2, 2);
@@ -193,42 +396,119 @@ export const drawMarket = (label: string, offer: string, font: string): HTMLCanv
     for (let x = 0, stripe = 0; x < width; x += 10, stripe++) {
         const wide = Math.min(10, width - x);
         fill(context, INK, x, 13, wide, 13);
-        fill(context, stripe % 2 ? '#8e3a6b' : '#e8dcc2', x, 13, wide, 10);
-        fill(context, stripe % 2 ? '#8e3a6b' : '#e8dcc2', x + 1, 23, wide - 2, 2);
+        fill(context, stripe % 2 ? '#8c2f3a' : '#e8dcc2', x, 13, wide, 10);
+        fill(context, stripe % 2 ? '#8c2f3a' : '#e8dcc2', x + 1, 23, wide - 2, 2);
         fill(context, 'rgb(0 0 0 / 0.22)', x, 21, wide, 2);
     }
     context.drawImage(drawSign(label, font, { minWidth: width }), 0, 0);
     return canvas;
 };
 
-/** The truck, empty. */
+/** Middles of the wheels, from the left end of the truck. */
+export const WHEELS = [22, 42, 104, 158].map((x) => ({ x, y: 72 }));
+/** The inside of the trailer. */
+const HOLD = { x: 6, y: 8, width: 122, height: 51 };
+
+/** The truck, empty and without wheels: they turn. */
 export const drawTruck = (): HTMLCanvasElement => {
     const { canvas, context } = createCanvas(TRUCK.width + 4, TRUCK.height);
     fill(context, SHADOW, 4, 76, TRUCK.width, 7);
     // The trailer.
     plate(context, '#54585a', 1, 60, 132, 10);
+    fill(context, '#70757a', 2, 61, 130, 1);
+    for (let x = 8; x < 128; x += 15) fill(context, x % 2 ? '#d8442c' : '#ffb347', x, 65, 3, 2);
     plate(context, '#8f9391', 1, 4, 132, 60);
     fill(context, '#b2b6b4', 2, 6, 1, 56);
+    fill(context, '#737775', 130, 6, 2, 56);
     plate(context, '#262524', 5, 8, 124, 52);
     for (let x = 16; x < 128; x += 10) fill(context, '#302f2d', x, 9, 1, 50);
+    fill(context, '#1d1c1b', 6, 9, 122, 4);
+    fill(context, '#6b4e35', 6, 57, 122, 2);
     plate(context, '#a4a8a5', 0, 0, 134, 6);
-    fill(context, '#c3c7c4', 1, 1, 132, 1);
+    fill(context, '#c9cdca', 1, 1, 132, 1);
     // The cab.
     fill(context, INK, 132, 58, 8, 7);
-    plate(context, '#868a89', 138, 10, 6, 28);
     plate(context, '#c65e2a', 138, 20, 45, 47);
-    plate(context, '#868a89', 138, 10, 6, 28);
+    noise(context, ['#c65e2a', '#c65e2a', '#cb632e', '#c05926'], 139, 21, 43, 45, 5);
     fill(context, '#ff8a42', 144, 21, 38, 1);
-    fill(context, '#8c3f19', 149, 46, 1, 20);
+    fill(context, '#8c3f19', 139, 63, 43, 3);
+    fill(context, '#9c481d', 180, 22, 2, 42);
+    fill(context, '#8c3f19', 149, 46, 1, 18);
     fill(context, '#5a2810', 153, 50, 6, 2);
+    fill(context, '#f4e6c4', 150, 55, 27, 2);
+    plate(context, '#868a89', 138, 8, 6, 30);
+    fill(context, '#b2b6b4', 139, 9, 1, 28);
+    fill(context, INK, 139, 8, 4, 1);
     plate(context, '#8fc1cf', 150, 24, 31, 21);
-    for (let i = 0; i < 12; i++) fill(context, '#d8eef4', 153 + i, 40 - i, 1, 1);
+    fill(context, '#a9d4df', 151, 25, 29, 3);
+    // The driver waits.
+    fill(context, '#3f5a66', 163, 37, 13, 7);
+    disc(context, '#3f5a66', 169, 34, 4);
+    fill(context, '#2f444e', 164, 31, 11, 2);
+    for (let i = 0; i < 12; i++) fill(context, '#e4f4f8', 153 + i, 40 - i, 1, 1);
+    for (let i = 0; i < 6; i++) fill(context, '#e4f4f8', 156 + i, 42 - i, 1, 1);
     plate(context, '#9b9e9b', 177, 56, 11, 11);
     fill(context, '#ffe79a', 182, 57, 5, 4);
-    for (const x of [22, 42, 104, 158]) {
-        disc(context, INK, x, 72, 10);
-        disc(context, '#8b8f8d', x, 72, 5);
-        fill(context, INK, x, 72, 1, 1);
-    }
     return canvas;
 };
+
+/** One wheel in four turns, so that it rolls. */
+export const drawWheels = (): HTMLCanvasElement[] =>
+    [0, 1, 2, 3].map((turn) => {
+        const { canvas, context } = createCanvas(23, 23);
+        disc(context, INK, 11, 11, 10);
+        disc(context, '#2b2a2b', 11, 11, 9);
+        disc(context, INK, 11, 11, 6);
+        disc(context, '#8b8f8d', 11, 11, 5);
+        disc(context, '#aeb2b0', 10, 10, 3);
+        for (let bolt = 0; bolt < 4; bolt++) {
+            const angle = ((bolt + turn / 4) / 4) * Math.PI * 2;
+            fill(context, INK, 11 + Math.round(Math.cos(angle) * 4), 11 + Math.round(Math.sin(angle) * 4), 1, 1);
+        }
+        fill(context, INK, 11, 11, 1, 1);
+        return canvas;
+    });
+
+/** The roller door of the trailer. It is drawn whole and shown from the top. */
+export const drawShutter = (): HTMLCanvasElement => {
+    const { width, height } = HOLD;
+    const { canvas, context } = createCanvas(width, height);
+    for (let y = 0; y < height; y += 5) {
+        fill(context, '#8d928f', 0, y, width, 5);
+        fill(context, '#b4b9b6', 0, y, width, 1);
+        fill(context, '#6b706d', 0, y + 4, width, 1);
+    }
+    // The sign of the factory: a box on a belt.
+    plate(context, '#c98f58', 53, 11, 17, 15);
+    fill(context, '#f0a864', 54, 12, 15, 1);
+    fill(context, '#dfc085', 60, 12, 3, 13);
+    fill(context, INK, 40, 27, 43, 7);
+    fill(context, '#383737', 41, 28, 41, 5);
+    for (const x of [47, 57, 67, 77]) for (let i = 0; i < 3; i++) {
+        fill(context, '#c49638', x + i, 28 + i, 1, 1);
+        fill(context, '#c49638', x + i, 32 - i, 1, 1);
+    }
+    fill(context, INK, 0, height - 2, width, 2);
+    fill(context, INK, 54, height - 5, 14, 2);
+    return canvas;
+};
+export const SHUTTER = { x: HOLD.x, y: HOLD.y, height: HOLD.height };
+
+/** A mouse that lives under the rack. */
+export const drawMouse = (): HTMLCanvasElement[] =>
+    [0, 1].map((step) => {
+        const { canvas, context } = createCanvas(17, 8);
+        fill(context, SHADOW, 5, 7, 10, 1);
+        fill(context, INK, 5, 2, 9, 5);
+        fill(context, INK, 4, 3, 12, 3);
+        fill(context, '#9a938c', 5, 3, 9, 3);
+        fill(context, '#b9b2a9', 6, 3, 5, 1);
+        fill(context, INK, 10, 0, 4, 3);
+        fill(context, '#e0a5a0', 11, 1, 2, 2);
+        fill(context, INK, 13, 4, 1, 1);
+        fill(context, '#e0a5a0', 15, 5, 1, 1);
+        fill(context, '#c98f8a', 0, 4 - step, 4, 1);
+        fill(context, INK, step ? 6 : 7, 7, 1, 1);
+        fill(context, INK, step ? 12 : 11, 7, 1, 1);
+        return canvas;
+    });

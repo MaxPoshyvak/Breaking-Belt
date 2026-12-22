@@ -1,9 +1,10 @@
-import { CREAM, createCanvas, disc, fill, INK, plate, SHADOW, type Context } from '@/shared/lib/pixi/pixel-art';
-import { ARM_BASE, MACHINE } from './layout';
+import { createCanvas, fill, noise, INK, plate, SHADOW, type Context } from '@/shared/lib/pixi/pixel-art';
+import { MACHINE } from './layout';
 
 /** The hopper and the antenna stand above the body, so the picture starts higher than the machine. */
-export const MACHINE_RISE = 10;
-export const LAMP = { working: '#5cca62', stopped: '#d8442c' } as const;
+export const MACHINE_RISE = 22;
+const BODY = MACHINE_RISE;
+export const LAMP = { working: '#5cca62', busy: '#ffd05e', stopped: '#d8442c' } as const;
 
 interface Paint {
     base: string;
@@ -16,83 +17,127 @@ interface Paint {
 const YELLOW_PAINT: Paint = { base: '#c49638', top: '#ffcc4a', light: '#e5ae45', dark: '#8a6a22', deep: '#7a5a1e' };
 const BLUE_PAINT: Paint = { base: '#687896', top: '#9fb0cd', light: '#8292b1', dark: '#465370', deep: '#3b4660' };
 
-/** The body of a machine: a box over the belt on two posts. Through its window the belt and the boxes are seen. */
+/** Above the boxes: the body over the belt on two posts. Through its window the belt and the boxes are seen. */
 const drawBody = ({ base, top, light, dark, deep }: Paint) => {
     const { width } = MACHINE;
-    const { canvas, context } = createCanvas(width + 5, MACHINE_RISE + MACHINE.height + 5);
-    fill(context, SHADOW, 5, 60, width, 5);
-    fill(context, SHADOW, width, 16, 5, 44);
+    const { canvas, context } = createCanvas(width + 5, BODY + MACHINE.height + 5);
+    fill(context, SHADOW, 5, BODY + 50, width, 5);
+    fill(context, SHADOW, width, BODY + 6, 5, 44);
 
-    plate(context, base, 0, 10, width, 20);
-    fill(context, top, 1, 11, width - 2, 1);
-    fill(context, light, 1, 11, 1, 18);
-    fill(context, deep, 1, 27, width - 2, 1);
-    fill(context, dark, width - 2, 11, 1, 17);
-    fill(context, INK, 0, 28, width, 1);
-    fill(context, base, 1, 29, width - 2, 1);
-    fill(context, INK, 1, 30, width - 2, 1);
+    plate(context, base, 0, BODY, width, 20);
+    noise(context, [base, base, light, dark].map((color, index) => (index < 2 ? color : `${color}38`)), 1, BODY + 1, width - 2, 16, 3);
+    fill(context, top, 1, BODY + 1, width - 2, 1);
+    fill(context, light, 1, BODY + 1, 1, 18);
+    fill(context, deep, 1, BODY + 17, width - 2, 1);
+    fill(context, dark, width - 2, BODY + 1, 1, 17);
+    fill(context, INK, 0, BODY + 18, width, 1);
+    fill(context, base, 1, BODY + 19, width - 2, 1);
+    fill(context, INK, 1, BODY + 20, width - 2, 1);
+    // The body throws a shadow on the belt.
+    fill(context, SHADOW, 2, BODY + 21, width - 4, 3);
 
     // The two posts and the lower part.
-    fill(context, INK, 0, 30, 1, 30);
-    fill(context, light, 1, 30, 1, 28);
-    fill(context, dark, width - 2, 30, 1, 28);
-    fill(context, INK, width - 1, 30, 1, 30);
-    fill(context, INK, 2, 52, width - 4, 1);
-    fill(context, deep, 2, 53, width - 4, 5);
-    fill(context, base, 1, 58, width - 2, 1);
-    fill(context, INK, 0, 59, width, 1);
+    for (const [x, color] of [[0, light], [width - 3, dark]] as const) {
+        fill(context, INK, x, BODY + 20, 3, 30);
+        fill(context, color, x + 1, BODY + 20, 1, 28);
+    }
+    fill(context, INK, 2, BODY + 42, width - 4, 1);
+    fill(context, deep, 2, BODY + 43, width - 4, 5);
+    fill(context, base, 1, BODY + 48, width - 2, 1);
+    fill(context, INK, 0, BODY + 49, width, 1);
+    for (const x of [4, width - 6]) fill(context, '#1a191866', x, BODY + 45, 2, 1);
     return { canvas, context };
 };
 
 const drawLamp = (context: Context, color: string) => {
-    plate(context, color, 47, 14, 8, 7);
-    fill(context, 'rgb(255 255 255 / 0.3)', 48, 15, 6, 1);
-    fill(context, 'rgb(0 0 0 / 0.3)', 48, 19, 6, 1);
+    plate(context, color, 47, BODY + 4, 8, 7);
+    fill(context, 'rgb(255 255 255 / 0.45)', 48, BODY + 5, 3, 1);
+    fill(context, 'rgb(255 255 255 / 0.2)', 48, BODY + 5, 6, 2);
+    fill(context, 'rgb(0 0 0 / 0.3)', 48, BODY + 9, 6, 1);
 };
 
 export const drawPacker = (lamp: string): HTMLCanvasElement => {
     const { canvas, context } = drawBody(YELLOW_PAINT);
     for (let stripe = 0; stripe < 7; stripe++) {
-        [6, 5, 5, 4, 3].forEach((x, row) => fill(context, INK, x + stripe * 8, 22 + row, stripe === 6 ? 4 : 5, 1));
+        [6, 5, 5, 4, 3].forEach((x, row) => fill(context, INK, x + stripe * 8, BODY + 12 + row, stripe === 6 ? 4 : 5, 1));
     }
-
-    // The hopper, the lamp and the press.
-    plate(context, '#777b7b', 15, 0, 29, 17);
-    fill(context, '#a2a6a5', 16, 1, 27, 1);
-    fill(context, '#5a5e5d', 16, 15, 27, 1);
-    for (const x of [20, 27, 34]) fill(context, '#535755', x, 3, 3, 11);
     drawLamp(context, lamp);
-    fill(context, '#b9b9b7', 27, 29, 5, 2);
-    plate(context, '#6b6b69', 17, 31, 25, 4);
-    fill(context, '#dcdcda', 18, 32, 23, 1);
     return canvas;
 };
 
-/** Looks at every box from above and tells about it: a screen with a message, a lens and an antenna. */
-export const drawNotifier = (lamp: string): HTMLCanvasElement => {
+/** The hopper on top of the packer. It shakes while the packer works, so it is a picture of its own. */
+export const drawHopper = (): HTMLCanvasElement => {
+    const { canvas, context } = createCanvas(29, 17);
+    plate(context, '#777b7b', 0, 0, 29, 17);
+    fill(context, '#a9adac', 1, 1, 27, 1);
+    fill(context, '#a9adac', 1, 1, 1, 14);
+    fill(context, '#5a5e5d', 1, 15, 27, 1);
+    fill(context, '#5a5e5d', 27, 2, 1, 13);
+    for (const x of [5, 12, 19]) {
+        fill(context, '#454948', x, 3, 4, 10);
+        fill(context, '#2f3231', x, 3, 4, 2);
+        fill(context, '#8d9190', x, 13, 4, 1);
+    }
+    return canvas;
+};
+/** Top left corner of the hopper, from the corner of the machine. */
+export const HOPPER = { x: 15, y: -10 };
+
+/** The press under the body. Its rod is long, so it can come down to a box. */
+export const drawPress = (): HTMLCanvasElement => {
+    const { canvas, context } = createCanvas(27, 26);
+    fill(context, INK, 10, 0, 7, 23);
+    fill(context, '#8f9391', 11, 0, 5, 23);
+    fill(context, '#d3d5d4', 12, 0, 1, 23);
+    plate(context, '#8d8d8a', 0, 21, 27, 5);
+    fill(context, '#e6e6e3', 1, 22, 25, 1);
+    return canvas;
+};
+/** The lifted press: only its plate looks out from under the body. */
+export const PRESS = { x: 16, y: -1 };
+
+/** An envelope on a blue body and an antenna. It lights up when it writes to the player. */
+export const drawNotifier = (lamp: string, isWriting = false): HTMLCanvasElement => {
     const { canvas, context } = drawBody(BLUE_PAINT);
-
     // The antenna. Its tip has the color of the lamp.
-    fill(context, INK, 7, 3, 3, 8);
-    fill(context, '#a9acae', 8, 3, 1, 8);
-    plate(context, lamp, 6, 0, 5, 4);
-    plate(context, '#54575a', 4, 9, 9, 3);
+    fill(context, INK, ANTENNA.x - 1, 4, 3, BODY - 3);
+    fill(context, '#c3c6c8', ANTENNA.x, 4, 1, BODY - 4);
+    plate(context, lamp, ANTENNA.x - 3, 0, 7, 6);
+    fill(context, 'rgb(255 255 255 / 0.4)', ANTENNA.x - 2, 1, 3, 1);
+    plate(context, '#54575a', ANTENNA.x - 4, BODY - 2, 9, 3);
 
-    // The screen with a message.
-    plate(context, '#242422', 16, 13, 26, 13);
-    fill(context, CREAM, 19, 15, 13, 7);
-    fill(context, CREAM, 21, 22, 3, 1);
-    fill(context, CREAM, 21, 23, 1, 1);
-    for (const [y, width] of [[17, 9], [19, 6]] as const) fill(context, '#3b4660', 21, y, width, 1);
-    for (const x of [35, 38]) fill(context, '#8292b1', x, 18, 2, 2);
-    drawLamp(context, lamp);
+    plate(context, isWriting ? '#ffffff' : '#dfe3ea', 5, BODY + 3, 24, 13);
+    fill(context, isWriting ? '#cfe9ff' : '#b9c0cd', 6, BODY + 14, 22, 1);
+    for (let i = 0; i < 11; i++) {
+        const y = BODY + 4 + Math.round(i * 0.55);
+        fill(context, '#5b6a88', 6 + i, y, 1, 1);
+        fill(context, '#5b6a88', 27 - i, y, 1, 1);
+    }
+    for (let y = 6; y < 15; y += 3) fill(context, '#465370', 33, BODY + y, 6, 1);
 
     // The lens over the belt.
-    plate(context, '#54575a', 23, 29, 13, 5);
-    fill(context, '#8b8a82', 24, 30, 11, 1);
-    plate(context, '#9fd0e8', 26, 33, 7, 3);
+    plate(context, '#54575a', 23, BODY + 19, 13, 5);
+    fill(context, '#8b8a82', 24, BODY + 20, 11, 1);
+    plate(context, isWriting ? '#e8fbff' : '#9fd0e8', 26, BODY + 23, 7, 3);
     return canvas;
 };
+/** The tip of the antenna, from the left edge of the machine. */
+export const ANTENNA = { x: 43 };
+
+/** Radio waves around the tip of the antenna, one more arc in every frame. */
+export const drawWaves = (): HTMLCanvasElement[] =>
+    [1, 2, 3].map((arcs) => {
+        const { canvas, context } = createCanvas(35, 18);
+        for (let arc = 1; arc <= arcs; arc++) {
+            const radius = 2 + arc * 5;
+            for (let step = 0; step <= 40; step++) {
+                const angle = Math.PI * (1.2 + (step / 40) * 0.6);
+                const x = Math.round(17 + Math.cos(angle) * radius);
+                fill(context, arc === arcs ? '#9fe0ff' : '#5fa9cf', x, Math.round(18 + Math.sin(angle) * radius), 1, 1);
+            }
+        }
+        return canvas;
+    });
 
 /** A place for a machine: a dashed frame with a plus. */
 export const drawEmptySlot = (color: string): HTMLCanvasElement => {
@@ -111,83 +156,3 @@ export const drawEmptySlot = (color: string): HTMLCanvasElement => {
     fill(context, color, middle, 6, 1, 7);
     return canvas;
 };
-
-/** The steel plate and the orange housing the arm turns on. */
-export const drawArmBase = (): HTMLCanvasElement => {
-    const { canvas, context } = createCanvas(28, 24);
-    fill(context, SHADOW, 3, 21, 25, 3);
-    plate(context, '#54575a', 0, 3, 25, 18);
-    fill(context, '#6d7174', 1, 4, 23, 1);
-    fill(context, '#3f4144', 1, 18, 23, 2);
-    fill(context, '#a9acae', 2, 16, 1, 1);
-    fill(context, '#a9acae', 21, 16, 1, 1);
-    plate(context, '#bf7324', 4, 0, 17, 13);
-    fill(context, '#e8953a', 5, 1, 15, 1);
-    fill(context, '#8f5217', 5, 10, 15, 2);
-    return canvas;
-};
-
-/** The arm is drawn once for each of these positions, from the main belt (0) to the line (the last one). */
-export const ARM_POSES = 72;
-const POSE = { width: 126, height: 52, pivotX: 70, pivotY: 44 };
-/** The joint of the base, from the left edge of the line and its center. */
-const PIVOT = { x: ARM_BASE.left + 12, y: -4 };
-
-interface Point {
-    x: number;
-    y: number;
-}
-const between = (a: number, b: number, share: number) => Math.round(a + (b - a) * share);
-
-/** The arm turns like a crane seen from the side, so it folds in the middle of the way. */
-const poseAt = (share: number): { elbow: Point; hand: Point } => {
-    const lift = Math.sin(share * Math.PI);
-    return {
-        elbow: { x: between(-25, 16, share), y: Math.round(-19 - lift * 7) },
-        hand: { x: between(-56, 36, share), y: Math.round(-6 - lift * 14) },
-    };
-};
-
-/** Middle of the box in the claw, relative to the line, for a position from 0 to 1. */
-export const heldBox = (share: number): Point => {
-    const { hand } = poseAt(share);
-    return { x: PIVOT.x + hand.x, y: PIVOT.y + hand.y + 10 };
-};
-
-export const ARM_OFFSET: Point = { x: PIVOT.x - POSE.pivotX, y: PIVOT.y - POSE.pivotY };
-
-const drawBar = (context: Context, from: Point, to: Point, radius: number) => {
-    const steps = Math.max(Math.abs(to.x - from.x), Math.abs(to.y - from.y), 1);
-    const along = (paint: (x: number, y: number) => void) => {
-        for (let i = 0; i <= steps; i++) paint(between(from.x, to.x, i / steps), between(from.y, to.y, i / steps));
-    };
-    along((x, y) => disc(context, INK, x, y, radius + 1));
-    along((x, y) => disc(context, '#bf7324', x, y, radius));
-    along((x, y) => fill(context, '#f2a03c', x, y - radius + (radius > 1 ? 1 : 0), 1, 1));
-};
-
-const drawJoint = (context: Context, { x, y }: Point, radius: number) => {
-    disc(context, INK, x, y, radius + 1);
-    disc(context, '#54575a', x, y, radius);
-    fill(context, '#9a9da0', x - 1, y - 1, 1, 1);
-};
-
-export const drawArmPoses = (): HTMLCanvasElement[] =>
-    Array.from({ length: ARM_POSES }, (_, index) => {
-        const { canvas, context } = createCanvas(POSE.width, POSE.height);
-        const at = ({ x, y }: Point): Point => ({ x: x + POSE.pivotX, y: y + POSE.pivotY });
-        const pose = poseAt(index / (ARM_POSES - 1));
-        const pivot = at({ x: 0, y: 0 });
-        const elbow = at(pose.elbow);
-        const hand = at(pose.hand);
-        drawBar(context, elbow, hand, 1);
-        drawBar(context, pivot, elbow, 2);
-        drawJoint(context, elbow, 2);
-        drawJoint(context, pivot, 3);
-        // The claw holds the box from above and a little from the sides.
-        fill(context, INK, hand.x - 8, hand.y - 2, 17, 7);
-        fill(context, '#b4b7b8', hand.x - 7, hand.y - 1, 15, 1);
-        fill(context, '#86898b', hand.x - 7, hand.y, 15, 1);
-        context.clearRect(hand.x - 7, hand.y + 3, 15, 2);
-        return canvas;
-    });

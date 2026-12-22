@@ -2,7 +2,9 @@ import { LINE_GAP_SLOTS, lineDelayMs, LONGEST_DELAY_MS, SLOT_MS } from '@my-app/
 
 /** Where things stand, in art pixels. Measured from docs/design.pdf. */
 export const BELT = { center: 84, left: 73, width: 23, top: 103 };
-export const FURNACE = { left: 48, top: 48, width: 73, bottom: 103 };
+export const FURNACE = { left: 48, top: 54, width: 73, bottom: 103 };
+/** Ends under the bar at the top of the window, so its smoke is seen. */
+export const CHIMNEY = { x: 98, y: 33, width: 15, bottom: 50 };
 export const MOUTH = { left: 65, top: 68, width: 39 };
 
 /** Distance between two neighbouring places on the belt. */
@@ -28,7 +30,7 @@ export const ARM_BASE = { left: 128, top: -9 };
 export const SIGN = { left: 132, top: 19 };
 /** The arm puts boxes down here. */
 export const DROP_X = 176;
-export const CAT = { x: 14, y: 86 };
+export const CAT = { x: 12, y: 84 };
 export const MACHINE = { width: 59, top: -30, height: 50 };
 const FIRST_MACHINE_X = 241;
 const MACHINE_GAP = 108;
