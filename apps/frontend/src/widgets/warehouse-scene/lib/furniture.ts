@@ -12,7 +12,7 @@ import {
     type Context,
 } from '@/shared/lib/pixi/pixel-art';
 import { createRandom } from '@/shared/lib/random';
-import { BAY, INTAKE, MARKET, PIPE, RACK, SAFE, SORTER, TRUCK, WORKBENCH, YARD_WIDTH } from './layout';
+import { BAY, bayHeight, bayRows, INTAKE, MARKET, PIPE, RACK, SAFE, SORTER, TRUCK, WORKBENCH, YARD_WIDTH } from './layout';
 
 const FLOOR = ['#6b6862', '#706d66', '#65625c', '#5e5b56'];
 const ROAD = ['#454750', '#494b55', '#41434b', '#3c3e46'];
@@ -174,7 +174,7 @@ export const drawYard = (width: number, height: number): HTMLCanvasElement => {
     drawWall(context);
     drawRoad(context, width, height);
 
-    fill(context, SHADOW, RACK.x + 6, RACK.y + BAY.height * RACK.rows, BAY.width * RACK.columns, 6);
+    fill(context, SHADOW, RACK.x + 6, RACK.y + RACK.height, BAY.width * RACK.columns, 6);
     drawPipe(context);
     drawForklift(context, 268, 238);
     // Taller windows show more of the floor, so there is something on it.
@@ -266,8 +266,10 @@ const drawForgotten = (context: Context, width: number, beam: number) => {
 };
 
 /** One bay of the rack. The bays touch each other, so together they are one thing. */
-export const drawBay = (label: string, count: string, font: string): HTMLCanvasElement => {
-    const { width, height, label: beam } = BAY;
+export const drawBay = (label: string, count: string, font: string, bays: number): HTMLCanvasElement => {
+    const { width, label: beam } = BAY;
+    const height = bayHeight(bays);
+    const boards = bayRows(bays) === 1 ? [height - 5] : [beam + 29, height - 5];
     const { canvas, context } = createCanvas(width + 1, height + 1);
     fill(context, INK, 0, 0, width + 1, height + 1);
     fill(context, '#26262b', 4, beam, width - 7, height - beam);
@@ -281,12 +283,12 @@ export const drawBay = (label: string, count: string, font: string): HTMLCanvasE
         const number = drawText(count, font, YELLOW);
         context.drawImage(number, width - 6 - number.width, 1);
     }
-    for (const y of [beam + 29, height - 5]) {
+    for (const y of boards) {
         fill(context, '#ffb04d', 4, y, width - 7, 1);
         fill(context, '#dd8630', 4, y + 1, width - 7, 2);
         fill(context, '#7e4614', 4, y + 3, width - 7, 1);
     }
-    if (!label) drawForgotten(context, width, beam);
+    if (!label && boards.length > 1) drawForgotten(context, width, beam);
     for (const x of [1, width - 3]) {
         fill(context, '#3d5471', x, beam, 3, height - beam);
         fill(context, '#5a7ba3', x, beam, 1, height - beam);

@@ -15,10 +15,15 @@ import {
 import type { BeltTimeline } from '@/entities/belt-event';
 import { useFactory, useFactoryStore } from '@/entities/factory';
 import { canNotify, useMe } from '@/entities/user';
+import { Button } from '@/shared/ui/Button';
+import { ErrorText } from '@/shared/ui/ErrorText';
+import { Plate } from '@/shared/ui/Plate';
 import type { Viewport } from '@/shared/lib/pixi/viewport';
 import type { FactoryScene as Scene } from '../lib/createFactoryScene';
 import { worldHeight } from '../lib/layout';
+import { MoveTargets } from './MoveTargets';
 import { SceneButtons } from './SceneButtons';
+import { useCarriedMachine } from './useCarriedMachine';
 import { useSceneModel } from './useSceneModel';
 
 interface Props {
@@ -30,6 +35,9 @@ interface Props {
     isAway: boolean;
     /** Out of sight completely: does not draw. */
     isPaused: boolean;
+    /** The machine from this place is in the hands of the player. */
+    moving: MachinePlace | null;
+    onMoveEnd: () => void;
     onOpenBox: (eventId: number) => void;
     onOpenLine: (position: number) => void;
     onOpenPlace: (place: MachinePlace) => void;
@@ -44,6 +52,8 @@ export const FactoryScene = ({
     labelFont,
     isAway,
     isPaused,
+    moving,
+    onMoveEnd,
     onOpenBox,
     onOpenLine,
     onOpenPlace,
@@ -51,6 +61,7 @@ export const FactoryScene = ({
 }: Props) => {
     const host = useRef<HTMLDivElement>(null);
     const scene = useRef<Scene | null>(null);
+    const front = useRef<HTMLDivElement>(null);
     const [announced, setAnnounced] = useState('');
     const t = useTranslations('scene');
     const tType = useTranslations('eventType');
@@ -79,6 +90,14 @@ export const FactoryScene = ({
             calm: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
         });
     });
+    const { carried, cancel } = useCarriedMachine(snapshot?.factory, moving, () => {
+        onMoveEnd();
+        // The buttons of the places are gone, so the keyboard goes back to the scene.
+        front.current?.focus({ preventScroll: true });
+    });
+    const liftKey = JSON.stringify(carried?.lift ?? null);
+    const syncLift = useEffectEvent(() => scene.current?.setMove(carried?.lift ?? null));
+
     const syncScene = useEffectEvent((created: Scene) => {
         created.resize(viewport);
         created.setModel(model);
@@ -94,6 +113,7 @@ export const FactoryScene = ({
             scene.current = created;
             // The window, the language or the factory may have changed while Pixi was loading.
             syncScene(created);
+            syncLift();
         });
         return () => {
             isGone = true;
@@ -106,6 +126,7 @@ export const FactoryScene = ({
     useEffect(() => {
         if (scene.current) syncScene(scene.current);
     }, [modelKey]);
+    useEffect(() => syncLift(), [liftKey]);
     useEffect(() => {
         scene.current?.setPaused(isPaused);
     }, [isPaused]);
@@ -113,6 +134,10 @@ export const FactoryScene = ({
     const pointOf = (event: MouseEvent) => ({ x: event.clientX, y: event.clientY });
 
     const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
+        if (carried) {
+            scene.current?.setPointer(pointOf(event));
+            return;
+        }
         const isFree = event.target instanceof Element && !event.target.closest('button');
         scene.current?.setPointer(isFree ? pointOf(event) : null);
         event.currentTarget.style.cursor = isFree && scene.current?.boxAt(pointOf(event)) ? 'pointer' : '';
@@ -120,12 +145,14 @@ export const FactoryScene = ({
 
     const onClick = (event: MouseEvent) => {
         if (event.target instanceof Element && event.target.closest('button')) return;
+        // A press next to all the places leaves the machine where it was.
+        if (carried) return cancel();
         const box = scene.current?.boxAt(pointOf(event));
         if (box) onOpenBox(box.eventId);
     };
 
     const onKeyDown = (event: KeyboardEvent) => {
-        if (event.target !== event.currentTarget) return;
+        if (carried || event.target !== event.currentTarget) return;
         const step = STEPS[event.key];
         if (step) {
             event.preventDefault();
@@ -144,15 +171,16 @@ export const FactoryScene = ({
             <div ref={host} aria-hidden className="absolute inset-0 overflow-hidden" />
             {/* The page scrolls these buttons, and the picture under them follows. */}
             <div
+                ref={front}
                 role="application"
                 tabIndex={0}
                 aria-label={t('label')}
-                className="absolute inset-0 overflow-x-hidden overflow-y-auto overscroll-none -outline-offset-2"
+                className={`absolute inset-0 overflow-x-hidden overflow-y-auto overscroll-none -outline-offset-2 ${carried ? 'cursor-grabbing' : ''}`}
                 onScroll={(event: UIEvent<HTMLDivElement>) =>
                     scene.current?.setScroll(event.currentTarget.scrollTop / viewport.unit)
                 }
                 onPointerMove={onPointerMove}
-                onPointerLeave={() => scene.current?.setPointer(null)}
+                onPointerLeave={() => !carried && scene.current?.setPointer(null)}
                 onClick={onClick}
                 onKeyDown={onKeyDown}
                 onBlur={() => scene.current?.clearPick()}
@@ -161,15 +189,35 @@ export const FactoryScene = ({
                     className="relative overflow-hidden"
                     style={{ height: Math.floor(worldHeight(rows, viewport.height) * viewport.unit) }}
                 >
-                    <SceneButtons
-                        model={model}
-                        onOpenLine={onOpenLine}
-                        onOpenPlace={onOpenPlace}
-                        onOpenNewLine={onOpenNewLine}
-                        onActive={(target) => scene.current?.setActive(target)}
-                    />
+                    {carried ? (
+                        <MoveTargets
+                            targets={carried.targets}
+                            from={carried.from}
+                            isCombiner={carried.kind === 'combiner'}
+                            isPending={carried.isPending}
+                            onPut={carried.put}
+                            onCancel={cancel}
+                            onOver={(place) => scene.current?.setMoveOver(place)}
+                        />
+                    ) : (
+                        <SceneButtons
+                            model={model}
+                            onOpenLine={onOpenLine}
+                            onOpenPlace={onOpenPlace}
+                            onOpenNewLine={onOpenNewLine}
+                            onActive={(target) => scene.current?.setActive(target)}
+                        />
+                    )}
                 </div>
             </div>
+            {carried && (
+                <div className="absolute top-[calc(var(--spacing-hud)+0.75rem)] left-[calc(var(--u)*128)] z-10">
+                    <Plate role="status" className="flex items-center gap-3 bg-notice px-4 py-2">
+                        {carried.errorCode ? <ErrorText code={carried.errorCode} /> : <p className="font-semibold">{t('moveHint')}</p>}
+                        <Button onClick={cancel}>{t('moveCancel')}</Button>
+                    </Plate>
+                </div>
+            )}
             <p className="sr-only" aria-live="polite">
                 {announced}
             </p>

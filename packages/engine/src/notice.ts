@@ -1,7 +1,7 @@
 import type { EventType, FactoryLine, FactoryState } from '@my-app/types';
 import { FREQUENT_TYPES } from './balance';
 import { isRare, keywordsOf, matchesKeywords, sourceOf, typesOf } from './filter';
-import { hasMachine } from './warehouse';
+import { hasMachine } from './machines';
 
 interface Lines extends Pick<FactoryState, 'machines'> {
     lines: Pick<FactoryLine, 'position' | 'filter'>[];

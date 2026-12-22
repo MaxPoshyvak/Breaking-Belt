@@ -14,8 +14,8 @@ const drawRing = (parts: readonly Part[], left: number, top: number, width: numb
     const { canvas, context } = createCanvas(width, height);
     for (const { texture, x, y } of parts) context.drawImage(texture.source.resource as HTMLCanvasElement, x - left, y - top);
     const image = context.getImageData(0, 0, width, height);
-    // Shadows are half transparent and do not count.
-    const isSolid = (index: number) => image.data[index * 4 + 3]! > 127;
+    // Shadows are half transparent and do not count, also where several of them overlap.
+    const isSolid = (index: number) => image.data[index * 4 + 3]! > 200;
     const outside = new Uint8Array(width * height);
     const queue = [0];
     outside[0] = 1;

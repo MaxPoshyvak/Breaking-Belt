@@ -1,5 +1,6 @@
-import { EVENT_TYPES, factoryStateSchema, type FactoryState } from '@my-app/types';
-import type { Prisma } from '@prisma/client';
+import { byKind } from '@my-app/engine';
+import { factoryMachineSchema, factoryStateSchema, stackSchema, type FactoryMachine, type FactoryState } from '@my-app/types';
+import type { LineMachine, Prisma } from '@prisma/client';
 
 /** The parts of a factory that `settle` and the actions change, as columns and rows. */
 export const toRows = (state: FactoryState) => ({
@@ -10,6 +11,7 @@ export const toRows = (state: FactoryState) => ({
     settledAt: new Date(state.settledAt),
     takenSlots: state.takenSlots,
     lines: state.lines.map((line) => ({ ...line, armReadyAt: new Date(line.armReadyAt) })),
+    machines: state.machines.map(({ kind, line, slot, ...memory }) => ({ kind, line, slot, state: memory })),
     stacks: state.stacks,
 });
 
@@ -22,7 +24,8 @@ export const factoryParts = {
 
 type FactoryRow = Prisma.FactoryGetPayload<{ include: typeof factoryParts }>;
 
-const typeOrder = (type: string) => EVENT_TYPES.findIndex((one) => one === type);
+export const toMachine = ({ state, ...machine }: LineMachine): FactoryMachine =>
+    factoryMachineSchema.parse({ ...Object(state), ...machine });
 
 /** The database keeps text and JSON, so everything is checked on the way back. */
 export const toState = (row: FactoryRow): FactoryState =>
@@ -34,8 +37,8 @@ export const toState = (row: FactoryRow): FactoryState =>
         settledAt: row.settledAt.getTime(),
         takenSlots: row.takenSlots,
         lines: row.lines.map((line) => ({ ...line, armReadyAt: line.armReadyAt.getTime() })),
-        machines: row.machines,
+        machines: row.machines.map(toMachine),
         // The same order as in the engine.
-        stacks: row.stacks.sort((a, b) => typeOrder(a.type) - typeOrder(b.type) || Number(a.packed) - Number(b.packed)),
+        stacks: row.stacks.map((stack) => stackSchema.parse(stack)).sort(byKind),
         safe: row.safeItems.map((item) => ({ ...item, caughtAt: item.caughtAt.getTime() })),
     });

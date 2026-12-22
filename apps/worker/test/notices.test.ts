@@ -110,9 +110,10 @@ describe.skipIf(!databaseUrl)('notices', () => {
     });
 
     const addPlayer = async (chat: string, filter: LineFilter, { hasNotifier = true, full = false, timezone = 'Europe/Prague' } = {}) => {
-        const { lines, stacks, ...factory } = toRows({
+        const { lines, stacks, machines, ...factory } = toRows({
             ...createStarterFactory(NOON.getTime()),
-            ...(full && { stacks: [{ type: 'edit', packed: false, count: 100 }] }),
+            machines: hasNotifier ? [{ kind: 'notifier', line: 1, slot: 1 }] : [],
+            ...(full && { stacks: [{ type: 'edit' as const, scanned: false, packed: false, count: 100 }] }),
         });
         const { id } = await prisma.user.create({
             data: {
@@ -125,7 +126,7 @@ describe.skipIf(!databaseUrl)('notices', () => {
                         ...factory,
                         lines: { createMany: { data: lines.map((line) => ({ ...line, filterLevel: 3, filter })) } },
                         stacks: { createMany: { data: stacks } },
-                        machines: { create: hasNotifier ? { line: 1, slot: 1, kind: 'notifier' } : [] },
+                        machines: { createMany: { data: machines } },
                     },
                 },
             },

@@ -1,17 +1,22 @@
 /** Where things stand in the warehouse, in art pixels. Goods are kept on the left and sold on the right. */
 export const YARD_WIDTH = 384;
 
-/** One rack with a bay for every type. */
-export const RACK = { x: 8, y: 36, columns: 3, rows: 2 };
-export const BAY = { width: 122, height: 77, label: 14, perRow: 5, rows: 2 };
-export const bayAt = (index: number) => ({
+/** One rack with a bay for every type of goods. */
+export const RACK = { x: 8, y: 36, columns: 3, height: 154 };
+export const BAY = { width: 122, label: 14, perRow: 5 };
+/** The rack is always the same size. With products there are twice as many bays, each with one shelf instead of two. */
+export const WIDE_BAYS = 6;
+export const bayRows = (bays: number): number => (bays > WIDE_BAYS ? 1 : 2);
+export const bayHeight = (bays: number): number => (bays > WIDE_BAYS ? 38 : 77);
+export const bayBoxes = (bays: number): number => BAY.perRow * bayRows(bays);
+export const bayAt = (index: number, bays: number) => ({
     x: RACK.x + (index % RACK.columns) * BAY.width,
-    y: RACK.y + Math.floor(index / RACK.columns) * BAY.height,
+    y: RACK.y + Math.floor(index / RACK.columns) * bayHeight(bays),
 });
 /** Middle of a box, from the top left corner of its bay. */
-export const boxInBay = (index: number) => ({
+export const boxInBay = (index: number, bays: number) => ({
     x: 17 + (index % BAY.perRow) * 22,
-    y: BAY.label + (index < BAY.perRow ? 20 : 48),
+    y: BAY.label + (bayRows(bays) === 1 ? 10 : index < BAY.perRow ? 20 : 48),
 });
 
 /** Small things on the floor. The sign of each one stands under it. */

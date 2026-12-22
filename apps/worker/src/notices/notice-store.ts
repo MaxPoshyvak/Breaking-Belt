@@ -1,10 +1,9 @@
-import { BeltHistory, factoryParts, toState, type PrismaClient } from '@my-app/database';
+import { BeltHistory, factoryParts, toMachine, toState, type PrismaClient } from '@my-app/database';
 import { countSlots, NOTIFIER, slotTime, warehouseSlots } from '@my-app/engine';
 import {
     beltMinuteBoxesSchema,
     eventTypeSchema,
     factoryLineSchema,
-    factoryMachineSchema,
     localeSchema,
     type EventType,
     type FactoryLine,
@@ -43,7 +42,6 @@ export interface PendingNotice {
 }
 
 const linesSchema = z.array(factoryLineSchema.pick({ position: true, filter: true }));
-const machinesSchema = z.array(factoryMachineSchema);
 const TELEGRAM = { provider: 'telegram', canMessage: true, telegramId: { not: null } } as const;
 /** They count towards the limit of the day. */
 const INSTANT = ['pending', 'sent', 'failed'];
@@ -68,7 +66,7 @@ export class NoticeStore {
                 timezone: timezone ?? 'UTC',
                 digestDay: digestDay?.toISOString().slice(0, 10) ?? null,
                 lines: linesSchema.parse(factory.lines),
-                machines: machinesSchema.parse(factory.machines),
+                machines: factory.machines.map(toMachine),
             };
         });
     }

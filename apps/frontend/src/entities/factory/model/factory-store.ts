@@ -9,13 +9,13 @@ import {
     type Catch,
     type KeywordMatches,
 } from '@my-app/engine';
-import type { FactoryState, FactoryView, PriceMultipliers } from '@my-app/types';
+import type { EventType, FactoryState, FactoryView, PriceMultipliers } from '@my-app/types';
 
 /** The part of the belt that the factory needs. */
 export interface BeltSource {
     now: (clock: number) => number | null;
     readonly knownUntil: number | null;
-    bySlot: () => ReadonlyMap<number, { type: FactoryState['stacks'][number]['type']; eventId: number; title: string }>;
+    bySlot: () => ReadonlyMap<number, { type: EventType; eventId: number; title: string }>;
     forgetBefore: (slotAt: number) => void;
 }
 

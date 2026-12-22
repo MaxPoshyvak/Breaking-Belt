@@ -22,6 +22,8 @@ const SOUND_OF: Partial<Record<FactoryAction['kind'], SoundName>> = {
     addLine: 'upgrade',
     buyMachine: 'upgrade',
     moveMachine: 'clank',
+    removeMachine: 'clank',
+    setCombiner: 'clank',
 };
 
 /**

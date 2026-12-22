@@ -1,5 +1,5 @@
-import { createCanvas, fill, noise, INK, plate, SHADOW, type Context } from '@/shared/lib/pixi/pixel-art';
-import { MACHINE } from './layout';
+import { createCanvas, fill, noise, INK, plate, SHADOW, YELLOW, type Context } from '@/shared/lib/pixi/pixel-art';
+import { LINE_GAP, MACHINE } from './layout';
 
 /** The hopper and the antenna stand above the body, so the picture starts higher than the machine. */
 export const MACHINE_RISE = 22;
@@ -15,6 +15,8 @@ interface Paint {
     deep: string;
 }
 const YELLOW_PAINT: Paint = { base: '#c49638', top: '#ffcc4a', light: '#e5ae45', dark: '#8a6a22', deep: '#7a5a1e' };
+const TEAL_PAINT: Paint = { base: '#537d81', top: '#7fb0b3', light: '#669499', dark: '#38595d', deep: '#2f4c50' };
+const BRICK_PAINT: Paint = { base: '#8d4431', top: '#c96a4c', light: '#a9553d', dark: '#64301f', deep: '#52261a' };
 const BLUE_PAINT: Paint = { base: '#687896', top: '#9fb0cd', light: '#8292b1', dark: '#465370', deep: '#3b4660' };
 
 /** Above the boxes: the body over the belt on two posts. Through its window the belt and the boxes are seen. */
@@ -139,6 +141,93 @@ export const drawWaves = (): HTMLCanvasElement[] =>
         return canvas;
     });
 
+/** A dark screen with green bars and two lamps: the red one is on while the scanner gets its breath back. */
+export const drawScanner = (isReady: boolean): HTMLCanvasElement => {
+    const { canvas, context } = drawBody(TEAL_PAINT);
+    plate(context, '#122b2a', 7, BODY + 3, 29, 13);
+    if (isReady) [3, 6, 4, 8, 5, 7, 3, 6].forEach((height, index) => fill(context, '#6bdfc4', 10 + index * 3, BODY + 14 - height, 1, height));
+    else fill(context, '#3f7d72', 10, BODY + 13, 22, 1);
+    for (const [x, color] of [[39, isReady ? '#6e2a20' : '#e8553a'], [47, isReady ? LAMP.working : '#2c5a30']] as const) {
+        plate(context, color, x, BODY + 4, 8, 7);
+        fill(context, 'rgb(255 255 255 / 0.35)', x + 1, BODY + 5, 3, 1);
+    }
+    // The head that the light comes from.
+    plate(context, isReady ? '#d8fff4' : '#7fa9a2', 25, BODY + 18, 9, 5);
+    return canvas;
+};
+
+/** The light falls on the box. Two hard steps, like all light here. */
+export const drawBeam = (): HTMLCanvasElement => {
+    const { canvas, context } = createCanvas(29, 21);
+    for (let y = 0; y < canvas.height; y++) {
+        const half = 4 + Math.floor(y / 2);
+        fill(context, 'rgb(112 235 214 / 0.35)', 14 - half, y, half * 2 + 1, 1);
+        if (half > 6) fill(context, 'rgb(216 255 244 / 0.3)', 14 - half + 4, y, half * 2 - 7, 1);
+    }
+    return canvas;
+};
+export const BEAM = { x: 15, y: 21 };
+
+/** Where things are drawn on the combiner, from the corner of the machine. */
+export const COMBINER = { rows: [54, 74], icon: 13, count: 24, gear: { x: 42, y: 52 }, product: { x: 29, y: 95 } } as const;
+
+/** Stands on two lines at once: two windows, and between them a dark board that shows the recipe. */
+export const drawCombiner = (lamp: string): HTMLCanvasElement => {
+    const { base, top, light, dark, deep } = BRICK_PAINT;
+    const { width, height } = MACHINE;
+    const { canvas, context } = createCanvas(width + 5, BODY + LINE_GAP + height + 5);
+    const upper = drawBody(BRICK_PAINT).canvas;
+    context.drawImage(upper, 0, LINE_GAP);
+    context.drawImage(upper, 0, 0);
+    // The middle joins both halves.
+    const middle = BODY + 42;
+    const long = LINE_GAP - 24;
+    fill(context, SHADOW, width, middle, 5, long);
+    plate(context, base, 0, middle, width, long + 1);
+    noise(context, [base, base, `${light}38`, `${dark}38`], 1, middle + 1, width - 2, long - 1, 7);
+    fill(context, top, 1, middle + 1, width - 2, 1);
+    fill(context, light, 1, middle + 1, 1, long - 2);
+    fill(context, dark, width - 2, middle + 1, 1, long - 1);
+    fill(context, INK, 0, middle + long, width, 1);
+    fill(context, base, 1, middle + long + 1, width - 2, 1);
+
+    plate(context, '#262523', 3, middle + 2, width - 6, 41);
+    fill(context, '#3a3835', 4, middle + 22, 34, 1);
+    // An arrow down to the place where the product comes out.
+    plate(context, deep, 16, middle + 43, 27, 19);
+    for (const x of [6, 46]) {
+        for (let i = 0; i < 4; i++) fill(context, YELLOW, x + i, middle + 49 + i, 7 - i * 2, 1);
+        fill(context, YELLOW, x + 2, middle + 46, 3, 3);
+    }
+    // Vents and the lamp on the upper head.
+    for (let i = 0; i < 4; i++) {
+        fill(context, deep, 6, BODY + 5 + i * 3, 30, 1);
+        fill(context, light, 6, BODY + 6 + i * 3, 30, 1);
+    }
+    drawLamp(context, lamp);
+    // Two short pipes let the steam out.
+    for (const x of [8, 18]) {
+        plate(context, '#777b7b', x, BODY - 7, 7, 8);
+        fill(context, '#a9adac', x + 1, BODY - 6, 1, 6);
+        fill(context, INK, x + 2, BODY - 6, 3, 1);
+    }
+    return canvas;
+};
+
+/** The gear turns while the combiner works. */
+export const drawGears = (): HTMLCanvasElement[] =>
+    [0, 1].map((turn) => {
+        const { canvas, context } = createCanvas(13, 13);
+        const teeth = turn === 0 ? [[5, 0], [5, 10], [0, 5], [10, 5]] : [[1, 1], [9, 1], [1, 9], [9, 9]];
+        for (const [x, y] of teeth) fill(context, '#8f9391', x!, y!, 3, 3);
+        fill(context, '#8f9391', 3, 2, 7, 9);
+        fill(context, '#8f9391', 2, 3, 9, 7);
+        fill(context, '#c3c6c8', 3, 2, 6, 1);
+        fill(context, '#c3c6c8', 2, 3, 1, 5);
+        fill(context, '#262523', 5, 5, 3, 3);
+        return canvas;
+    });
+
 /** A place for a machine: a dashed frame with a plus. */
 export const drawEmptySlot = (color: string): HTMLCanvasElement => {
     const { width, height } = MACHINE;
@@ -154,5 +243,14 @@ export const drawEmptySlot = (color: string): HTMLCanvasElement => {
     const middle = Math.floor(width / 2);
     fill(context, color, middle - 3, 9, 7, 1);
     fill(context, color, middle, 6, 1, 7);
+    return canvas;
+};
+
+/** A place that lights up for the machine in the hands of the player. */
+export const drawTargetSlot = (): HTMLCanvasElement => {
+    const canvas = drawEmptySlot('#fff0b8');
+    const context = canvas.getContext('2d')!;
+    context.globalCompositeOperation = 'destination-over';
+    fill(context, '#ffcc5766', 0, 0, canvas.width, canvas.height);
     return canvas;
 };

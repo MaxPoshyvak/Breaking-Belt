@@ -11,8 +11,11 @@ export const EMPTY_LOAD: Load = { stacks: [], safeEventIds: [] };
 
 type Kind = Omit<Stack, 'count'>;
 
-export const countIn = (stacks: readonly Stack[], { type, packed }: Kind): number =>
-    stacks.find((stack) => isSameStack(stack, { type, packed }))?.count ?? 0;
+/** Only what makes a kind: a box from the scene knows more. */
+const kindOf = ({ type, scanned, packed }: Kind): Kind => ({ type, scanned, packed });
+
+export const countIn = (stacks: readonly Stack[], kind: Kind): number =>
+    stacks.find((stack) => isSameStack(stack, kind))?.count ?? 0;
 
 export const loadSlots = ({ stacks, safeEventIds }: Load): number => countSlots(stacks) + safeEventIds.length;
 
@@ -21,7 +24,7 @@ export const loadStacks = ({ stacks, safeEventIds }: Load, { safe }: FactoryStat
     ...stacks,
     ...safe
         .filter(({ eventId }) => safeEventIds.includes(eventId))
-        .map(({ type }) => ({ type, packed: false, count: 1 })),
+        .map(({ type }) => ({ type, scanned: false, packed: false, count: 1 })),
 ];
 
 /** Chooses `count` boxes of a kind, as far as the stock and the free places allow. */
@@ -29,7 +32,7 @@ export const setCount = (load: Load, factory: FactoryState, kind: Kind, count: n
     const now = countIn(load.stacks, kind);
     const free = places - loadSlots(load) + now;
     const next = Math.max(0, Math.min(count, countIn(factory.stacks, kind), free));
-    return { ...load, stacks: changeStack(load.stacks, { type: kind.type, packed: kind.packed, count: next - now }) };
+    return { ...load, stacks: changeStack(load.stacks, { ...kindOf(kind), count: next - now }) };
 };
 
 export const setSafeItem = (load: Load, eventId: number, isChosen: boolean, places: number): Load => {

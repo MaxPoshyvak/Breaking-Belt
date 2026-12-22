@@ -1,5 +1,6 @@
 export * from './common';
 export * from './event';
+export * from './goods';
 export * from './belt';
 export * from './health';
 export * from './factory';

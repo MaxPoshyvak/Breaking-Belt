@@ -28,7 +28,7 @@ const safeStacks = (state: FactoryState, safeEventIds: readonly number[]): Stack
     safeEventIds.map((eventId) => {
         const item = state.safe.find((one) => one.eventId === eventId);
         if (!item) throw new GameError('NOT_ENOUGH_STOCK');
-        return { type: item.type, packed: false, count: 1 };
+        return { type: item.type, scanned: false, packed: false, count: 1 };
     });
 
 const mergeStacks = (stacks: readonly Stack[]): Stack[] => stacks.reduce(changeStack, [] as Stack[]);
@@ -39,7 +39,7 @@ export const sell = (
     multipliers: PriceMultipliers,
     now: number,
 ): FactoryState => {
-    const chosen = stacks === 'best' ? pickBest(state, multipliers, via) : mergeStacks(stacks);
+    const chosen = stacks === 'best' ? pickBest(state, multipliers, via) : mergeStacks(stacks.map((stack) => ({ ...stack, scanned: stack.scanned ?? false })));
     const rare = safeStacks(state, [...new Set(safeEventIds)]);
     if (chosen.length + rare.length === 0) throw new GameError('NOTHING_TO_SELL');
     for (const stack of chosen) {

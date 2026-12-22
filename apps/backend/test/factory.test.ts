@@ -1,12 +1,14 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { BASE_MULTIPLIERS, HISTORY_DAYS, settle, SLOT_MS, slotStart, stackValue, TRUCK, type SettleBox } from '@my-app/engine';
+import { BASE_MULTIPLIERS, COMBINER, HISTORY_DAYS, REFUND_PERCENT, SCANNER, settle, SLOT_MS, slotStart, stackValue, TRUCK, type SettleBox } from '@my-app/engine';
 import {
     CLIENT_IP_HEADER,
     SERVER_SECRET_HEADER,
     type AuthTokens,
     type BeltMinuteBox,
+    type Combiner,
+    type CombinerSettings,
     type EventType,
     type FactoryView,
     type SaleRequest,
@@ -210,6 +212,51 @@ describe.skipIf(!databaseUrl || !redisUrl)('factory', () => {
         expect(await act('PATCH', '/lines/3/filter', { filter })).toMatchObject({ status: 404, code: 'LINE_NOT_FOUND' });
     });
 
+    test('a combiner and a scanner remember what is in them', async () => {
+        const { act } = await signIn();
+        await setMoney(100_000_000);
+        await act('POST', '/lines');
+        await prisma.line.updateMany({ data: { filterLevel: 2, armLevel: 5 } });
+        await act('PATCH', '/lines/1/filter', { filter: { kind: 'type', type: 'edit' } });
+        await act('PATCH', '/lines/2/filter', { filter: { kind: 'type', type: 'new_article' } });
+        const settings = { recipe: 'checked_article', isFlipped: false, leavesSurplus: true };
+        const place = { line: 1, slot: 1 };
+        expect(await act('POST', '/machines', { kind: 'combiner', ...place })).toMatchObject({ status: 400 });
+        const below = await act('POST', '/machines', { kind: 'combiner', line: 2, slot: 1, ...settings });
+        expect(below).toMatchObject({ status: 409, code: 'NO_LINE_BELOW' });
+        await act('POST', '/machines', { kind: 'combiner', ...place, ...settings });
+        const bought = await act('POST', '/machines', { kind: 'scanner', line: 2, slot: 2 });
+        expect(bought.data.factory).toMatchObject({
+            moneyCents: 100_000_000 - 40_000 - COMBINER.costs[0] - SCANNER.costs[0],
+            machines: [
+                { kind: 'combiner', ...place, ...settings, trays: [0, 0] },
+                { kind: 'scanner', line: 2, slot: 2 },
+            ],
+        });
+
+        await leaveFor(5 * MINUTE_MS);
+        await fillBelt(Array.from({ length: 200 }, (_, index) => (index % 4 === 0 ? 'new_article' : 'edit')));
+        const { factory } = (await act('GET', '')).data;
+        expect(factory.stacks.find(({ type, scanned }) => type === 'checked_article' && scanned)!.count).toBeGreaterThan(5);
+        expect(factory.machines[1]).toMatchObject({ readyAt: expect.any(Number) });
+        const [{ trays }] = factory.machines as [Combiner];
+        expect(trays[0] + trays[1]).toBeGreaterThan(0);
+        expect((await act('GET', '')).data.factory.machines).toEqual(factory.machines);
+
+        // Another recipe: what was in the trays goes to the warehouse.
+        const next: CombinerSettings = { recipe: 'digest', isFlipped: true, leavesSurplus: false };
+        expect(await act('PATCH', '/combiners', { place: { line: 2, slot: 2 }, settings: next })).toMatchObject({ status: 404 });
+        const changed = (await act('PATCH', '/combiners', { place, settings: next })).data;
+        expect(changed.factory.machines[0]).toEqual({ kind: 'combiner', ...place, ...next, trays: [0, 0] });
+        expect(countOf(changed)).toBe(countOf({ ...changed, factory }) + trays[0] + trays[1]);
+
+        expect(await act('DELETE', '/machines/1/x')).toMatchObject({ status: 400 });
+        const removed = (await act('DELETE', '/machines/2/2')).data;
+        expect(removed.factory.moneyCents).toBe(changed.factory.moneyCents + (SCANNER.costs[0] * REFUND_PERCENT) / 100);
+        expect(removed.factory.machines).toEqual(changed.factory.machines.slice(0, 1));
+        expect(await act('DELETE', '/machines/2/2')).toMatchObject({ status: 404, code: 'MACHINE_NOT_FOUND' });
+    });
+
     test('keywords pick boxes by title', async () => {
         const { act } = await signIn();
         const filter = { kind: 'custom', types: ['edit'], keywords: ['київ'] };
@@ -287,14 +334,14 @@ describe.skipIf(!databaseUrl || !redisUrl)('factory', () => {
             takenSlots: [],
             safe: [],
             stacks: [
-                { type: 'edit' as const, packed: false, count: 8 },
-                { type: 'big_edit' as const, packed: false, count: 2 },
-                { type: 'new_article' as const, packed: false, count: 2 },
+                { type: 'edit' as const, scanned: false, packed: false, count: 8 },
+                { type: 'big_edit' as const, scanned: false, packed: false, count: 2 },
+                { type: 'new_article' as const, scanned: false, packed: false, count: 2 },
             ],
             lines: data.factory.lines.map((line) => ({ ...line, armReadyAt, packBuffer: {} })),
         };
         const plain = settle(start, boxes, new Map([[3, matches]]), data.factory.settledAt);
-        expect(plain.catches.some(({ line, to }) => line === 1 && to === 'pack')).toBe(true);
+        expect(plain.catches.some(({ line, steps }) => line === 1 && steps.some(({ did }) => did === 'pack'))).toBe(true);
         expect(plain.catches.some(({ line }) => line === 3)).toBe(true);
         expect(plain.catches.every(({ slotAt }) => new Date(slotAt).getUTCHours() % 3 !== 0)).toBe(true);
         expect(data.factory).toEqual(plain.state);

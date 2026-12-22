@@ -1,9 +1,9 @@
 'use client';
 
-import { PACKER } from '@my-app/engine';
-import type { FactoryState } from '@my-app/types';
+import type { Goods } from '@my-app/engine';
 import { useTranslations } from 'next-intl';
-import type { FactorySnapshot } from '@/entities/factory';
+import { GoodsIcon, goodsKey } from '@/entities/belt-event';
+import { useGoodsName, type FactorySnapshot } from '@/entities/factory';
 import { Button } from '@/shared/ui/Button';
 import { countIn, setCount, setSafeItem, type Load } from '../model/load';
 
@@ -17,6 +17,7 @@ interface Props {
 
 interface Row {
     key: string;
+    goods: Goods;
     name: string;
     has: number;
     chosen: number;
@@ -26,20 +27,20 @@ interface Row {
 /** Everything in stock with a counter for each kind. The way to load without dragging. */
 export const LoadPicker = ({ snapshot: { factory, safeDetails }, load, places, onChange }: Props) => {
     const t = useTranslations('warehouse.sale');
-    const tType = useTranslations('eventType');
-    const nameOf = ({ type, packed }: FactoryState['stacks'][number]) =>
-        packed ? t('pack', { type: tType(type), boxes: PACKER.boxes }) : tType(type);
+    const nameOf = useGoodsName();
 
     const rows: Row[] = [
         ...factory.safe.map(({ eventId, type }) => ({
             key: `safe ${eventId}`,
-            name: safeDetails.find((item) => item.eventId === eventId)?.title ?? tType(type),
+            goods: { type, scanned: false, packed: false },
+            name: safeDetails.find((item) => item.eventId === eventId)?.title ?? nameOf({ type }),
             has: 1,
             chosen: load.safeEventIds.includes(eventId) ? 1 : 0,
             set: (count: number) => setSafeItem(load, eventId, count > 0, places),
         })),
         ...factory.stacks.map((stack) => ({
-            key: `${stack.type} ${stack.packed}`,
+            key: goodsKey(stack),
+            goods: stack,
             name: nameOf(stack),
             has: stack.count,
             chosen: countIn(load.stacks, stack),
@@ -50,9 +51,10 @@ export const LoadPicker = ({ snapshot: { factory, safeDetails }, load, places, o
 
     return (
         <ul className="flex max-h-[50vh] flex-col gap-3 overflow-y-auto pr-2">
-            {rows.map(({ key, name, has, chosen, set }) => (
+            {rows.map(({ key, goods, name, has, chosen, set }) => (
                 <li key={key} className="flex items-center justify-between gap-4">
-                    <p className="min-w-0">
+                    <GoodsIcon {...goods} />
+                    <p className="min-w-0 grow">
                         <span className="block truncate">{name}</span>
                         <span className="text-sm text-rivet">{t('has', { count: has })}</span>
                     </p>

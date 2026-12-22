@@ -1,4 +1,5 @@
 import type { Catch } from '@my-app/engine';
+import type { GoodsType, PackBuffer, ProductType } from '@my-app/types';
 import { Container, Sprite, TilingSprite, type Texture } from 'pixi.js';
 import { LINE_ARROW_GAP, LINE_BELT_HEIGHT, LINE_SPEED } from '@/entities/belt-event';
 import { drawSign, drawText, YELLOW } from '@/shared/lib/pixi/pixel-art';
@@ -7,19 +8,32 @@ import { type TextureCache, toTexture } from '@/shared/lib/pixi/texture';
 import { ARM_OFFSET, CLAW, clawAt, drawArmBase, drawArmPoses, heldBox, paintOf } from './arm';
 import { armTarget, stepArm, SWING_MS } from './arm-motion';
 import { ARM_BASE, DROP_X, LINE_BELT, lineY, MACHINE, machineX, SIGN } from './layout';
-import { ANTENNA, HOPPER, MACHINE_RISE, PRESS } from './machines';
-import { boxInPacker, PACK_MS, pressDepth, seenInPacker } from './packer-motion';
+import { ANTENNA, BEAM, COMBINER, HOPPER, MACHINE_RISE, PRESS } from './machines';
+import { seenInPacker, seenInTrays, type Pending, type Tray } from './work-motion';
 
-type MachineModel =
-    | { kind: 'packer'; /** Boxes of each type that wait for a full pack. */ waiting: Partial<Record<Catch['type'], number>>; size: number }
-    | { kind: 'notifier'; /** It has somebody to write to. */ isOn: boolean };
+export type MachineModel =
+    | { kind: 'packer'; /** Goods of each kind that wait for a full pack. */ waiting: PackBuffer; size: number }
+    | { kind: 'notifier'; /** It has somebody to write to. */ isOn: boolean }
+    | { kind: 'scanner'; /** It works again this long after the last box. */ restMs: number }
+    | {
+          kind: 'combiner';
+          /** It stands on two lines, and both of them have this model. The upper one draws it. */
+          isLower: boolean;
+          /** `waiting`: one of the parts will never come, so the player has to do something. */
+          state: 'working' | 'waiting' | 'stopped';
+          /** The part from the upper line goes first. */
+          trays: readonly [Tray, Tray];
+          product: ProductType;
+      };
 
 /** What the scene shows on one line. The texts are ready to draw. */
 export interface LineModel {
     position: number;
     label: string;
-    /** Why the line stands still, or null when it works. */
-    stoppedLabel: string | null;
+    /** A note next to the sign: why the arm takes nothing. Null when it works. */
+    stopLabel: string | null;
+    /** The belt itself stands still, because the goods have nowhere to go. */
+    isStopped: boolean;
     armLevel: number;
     cooldownMs: number;
     /** Machine places from left to right. */
@@ -41,6 +55,11 @@ export interface LineTextures {
     notifierWrites: Texture;
     notifierOff: Texture;
     waves: readonly Texture[];
+    scanner: Texture;
+    scannerRests: Texture;
+    beam: Texture;
+    combiner: Record<Extract<MachineModel, { kind: 'combiner' }>['state'] | 'busy', Texture>;
+    gears: readonly Texture[];
 }
 
 export interface ArmTextures {
@@ -72,46 +91,39 @@ export class ArmTextureCache {
 export interface LineEvents {
     onGrab: (caught: Catch, x: number, y: number) => void;
     onDrop: (caught: Catch, x: number, y: number) => void;
-    /** The packer took a box in. */
-    onPacker: (caught: Catch, x: number, y: number) => void;
-    /** The press has come down on a finished pack. */
-    onPress: (x: number, y: number) => void;
     onNotify: (x: number, y: number) => void;
 }
 
-interface Rider {
-    caught: Catch;
-    /** How far the box has moved since the arm put it down. */
-    way: number;
-    /** How long the packer has been working on it, in milliseconds. */
-    packedFor: number;
-    /** How far it is behind because it stood under the press. */
-    behind: number;
-    hasPassedNotifier: boolean;
-}
-
-interface Machine {
+export interface Machine {
     x: number;
+    /** Everything below, together. */
+    group: Container;
     press: Sprite;
     body: Sprite;
     hopper: Sprite;
     waves: Sprite;
     count: Sprite;
+    beam: Sprite;
+    gear: Sprite;
+    /** The recipe on the combiner: a picture and a number for each part, and the product. */
+    parts: { icon: Sprite; count: Sprite }[];
+    product: Sprite;
+    /** How far the press has come down in this frame. */
+    pressed: number;
+    isPacking: boolean;
     /** Milliseconds since it was busy the last time. */
     idleFor: number;
 }
 
-export type DrawBox = (caught: Catch, x: number, y: number, isPack: boolean) => void;
+export type DrawHeld = (caught: Catch, x: number, y: number) => void;
 
 /** An event older than this happened while nobody was looking: no sound and no sparks. */
 const FRESH_MS = 250;
 const WRITE_MS = 1_100;
 const BUSY_MS = 200;
-/** A box that was put down jumps a little. */
-const HOP = [-2, -1, 0, -1];
-const HOP_MS = 60;
+const GEAR_MS = 90;
 
-/** One line: the arm, the moving belt, the boxes on it and the machines. */
+/** One line: the arm, the moving belt and the machines. The boxes on it are drawn by `Riders`. */
 export class LineView {
     /** Under the boxes. */
     readonly back = new Container();
@@ -124,14 +136,15 @@ export class LineView {
     private readonly sign = new Sprite();
     private readonly stopSign = new Sprite();
     private readonly machines: Machine[];
-    private readonly riders = new Map<number, Rider>();
     private armTextures: ArmTextures;
     private activeSlot: number | null = null;
-    private position = 0.5;
+    private armPosition = 0.5;
     private drawnAt: number | null = null;
     private grabbedAt = 0;
     private held: Catch | null = null;
-    private readonly y: number;
+    private pendingAt: (slot: number) => readonly Pending[] = () => [];
+    /** Center of the belt. */
+    readonly y: number;
 
     constructor(
         private model: LineModel,
@@ -139,6 +152,7 @@ export class LineView {
         private readonly arms: ArmTextureCache,
         private readonly texts: TextureCache,
         private readonly labelFont: string,
+        private readonly iconOf: (type: GoodsType) => Texture,
         private readonly events: LineEvents,
         private readonly calm: boolean,
     ) {
@@ -154,17 +168,28 @@ export class LineView {
             const x = machineX(index + 1);
             const machine: Machine = {
                 x,
+                group: new Container(),
                 press: new Sprite(textures.press),
                 body: new Sprite(),
                 hopper: new Sprite(textures.hopper),
                 waves: new Sprite(),
                 count: new Sprite(),
+                beam: new Sprite(textures.beam),
+                gear: new Sprite(textures.gears[0]),
+                parts: [0, 1].map(() => ({ icon: new Sprite(), count: new Sprite() })),
+                product: new Sprite(),
+                pressed: 0,
+                isPacking: false,
                 idleFor: Infinity,
             };
+            machine.beam.position.set(x + BEAM.x, this.y + MACHINE.top + BEAM.y);
+            machine.gear.position.set(x + COMBINER.gear.x, this.y + MACHINE.top + COMBINER.gear.y);
             machine.count.position.set(x + 4, this.y + MACHINE.top + 39);
             machine.press.x = x + PRESS.x;
             machine.waves.position.set(x + ANTENNA.x - 17, this.y + MACHINE.top - MACHINE_RISE - 18);
-            this.front.addChild(machine.press, machine.body, machine.hopper, machine.waves, machine.count);
+            const recipe = [machine.gear, machine.product, ...machine.parts.flatMap(({ icon, count }) => [icon, count])];
+            machine.group.addChild(machine.press, machine.beam, machine.body, machine.hopper, machine.waves, machine.count, ...recipe);
+            this.front.addChild(machine.group);
             return machine;
         });
         this.front.addChild(this.base, this.sign, this.stopSign, this.arm, this.claw);
@@ -178,20 +203,73 @@ export class LineView {
         const sign = (text: string, color?: string) =>
             this.texts.get(`${color} ${text}`, () => drawSign(text, this.labelFont, { color }));
         this.sign.texture = sign(`${model.position} ${model.label}`);
-        this.stopSign.visible = model.stoppedLabel !== null;
-        if (model.stoppedLabel !== null) this.stopSign.texture = sign(model.stoppedLabel, '#814730');
+        this.stopSign.visible = model.stopLabel !== null;
+        if (model.stopLabel !== null) this.stopSign.texture = sign(model.stopLabel, model.isStopped ? '#814730' : '#4a422c');
         this.stopSign.position.set(SIGN.left + this.sign.texture.width + 3, this.y + SIGN.top);
 
         model.slots.forEach((slot, index) => {
-            const { body, count, hopper, press, waves, x } = this.machines[index]!;
+            const machine = this.machines[index]!;
+            const { body, count, hopper, press, waves, beam, gear, parts, product, x } = machine;
             const isPacker = slot?.kind === 'packer';
-            const empty = index + 1 === this.activeSlot ? this.textures.slotActive : this.textures.slot;
-            if (!slot) body.texture = empty;
+            const isCombiner = slot?.kind === 'combiner' && !slot.isLower;
+            if (!slot) body.texture = index + 1 === this.activeSlot ? this.textures.slotActive : this.textures.slot;
+            // The lower half of a combiner is drawn by the line above.
+            body.visible = slot?.kind !== 'combiner' || isCombiner;
             body.position.set(x, this.y + MACHINE.top - (slot ? MACHINE_RISE : 0));
             count.visible = hopper.visible = press.visible = isPacker;
-            if (!slot || isPacker) waves.visible = false;
+            for (const sprite of [gear, product, ...parts.flatMap((part) => [part.icon, part.count])]) sprite.visible = isCombiner;
+            waves.visible = beam.visible = false;
+            if (isCombiner) this.drawRecipe(machine, slot);
         });
         this.drawMachines(0);
+    }
+
+    private drawRecipe({ x, parts, product }: Machine, model: Extract<MachineModel, { kind: 'combiner' }>) {
+        const put = (sprite: Sprite, type: GoodsType, centerX: number, centerY: number) => {
+            sprite.texture = this.iconOf(type);
+            const { width, height } = sprite.texture;
+            sprite.position.set(x + centerX - Math.floor(width / 2), this.y + MACHINE.top + centerY - Math.floor(height / 2));
+        };
+        model.trays.forEach(({ type }, index) => {
+            const row = COMBINER.rows[index]!;
+            put(parts[index]!.icon, type, COMBINER.icon, row);
+            parts[index]!.count.position.set(x + COMBINER.count, this.y + MACHINE.top + row - 5);
+        });
+        put(product, model.product, COMBINER.product.x, COMBINER.product.y);
+    }
+
+    /** The belt runs, also when the arm waits. */
+    get isMoving(): boolean {
+        return !this.model.isStopped;
+    }
+    get position(): number {
+        return this.model.position;
+    }
+    get notifierSlot(): number | null {
+        const index = this.model.slots.findIndex((slot) => slot?.kind === 'notifier');
+        return index < 0 ? null : index + 1;
+    }
+    slotAt = (slot: number): MachineModel | null => this.model.slots[slot - 1] ?? null;
+    machine = (slot: number): Machine | null => this.machines[slot - 1] ?? null;
+    /** Boxes that are counted in a machine but have not come to it yet. */
+    setPending(pendingAt: (slot: number) => readonly Pending[]) {
+        this.pendingAt = pendingAt;
+    }
+    /** A box has passed the notifier. */
+    notify() {
+        const { notifierSlot } = this;
+        const model = notifierSlot && this.slotAt(notifierSlot);
+        const machine = notifierSlot && this.machine(notifierSlot);
+        if (!machine || !model || model.kind !== 'notifier') return;
+        machine.idleFor = 0;
+        if (model.isOn) this.events.onNotify(machine.x + ANTENNA.x, this.y);
+    }
+
+    /** The machine in this place is in the hands of the player: only its trace stays. */
+    setLiftedSlot(slot: number | null) {
+        this.machines.forEach(({ group }, index) => {
+            group.alpha = index + 1 === slot ? 0.3 : 1;
+        });
     }
 
     /** Lights up an empty place, or stops it. */
@@ -207,6 +285,7 @@ export class LineView {
             const machine = this.machines[slot - 1];
             const model = this.model.slots[slot - 1];
             if (!model || !machine) return null;
+            if (!machine.body.visible) return null;
             const parts = model.kind === 'packer' ? [machine.body, machine.hopper] : [machine.body];
             return { key: `machine ${model.kind} ${machine.hopper.y - machine.body.y}`, parts };
         }
@@ -219,34 +298,31 @@ export class LineView {
         this.belt.width = width - LINE_BELT.left;
     }
 
-    /** `catches` are the boxes of this line only, oldest first. */
-    draw(catches: readonly Catch[], next: Catch | null, now: number, width: number, drawBox: DrawBox) {
+    /** `last` and `next`: what the arm took and will take. */
+    draw(last: Catch | null, next: Catch | null, now: number, drawHeld: DrawHeld) {
         const seconds = this.drawnAt === null ? 0 : Math.max(0, now - this.drawnAt) / 1000;
         this.drawnAt = now;
-        const isMoving = this.model.stoppedLabel === null;
-        const last = catches.at(-1) ?? null;
+        const { isMoving } = this;
 
         const target = armTarget(last, next, now, this.model.cooldownMs);
         // A stopped arm freezes, but it still puts down the box it holds.
-        if (isMoving || target.holds) this.position = stepArm(this.position, target, seconds);
-        this.drawArm(target.holds, now, drawBox);
+        if (isMoving || target.holds) this.armPosition = stepArm(this.armPosition, target, seconds);
+        this.drawArm(target.holds, now, drawHeld);
 
         if (isMoving) this.belt.tilePosition.x = (this.belt.tilePosition.x + seconds * LINE_SPEED) % LINE_ARROW_GAP;
-        this.drawRiders(catches, now, isMoving ? seconds : 0, width, drawBox);
-        this.drawCount(catches);
         this.drawMachines(seconds * 1000);
     }
 
-    private drawArm(holds: Catch | null, now: number, drawBox: DrawBox) {
+    private drawArm(holds: Catch | null, now: number, drawHeld: DrawHeld) {
         const { poses } = this.armTextures;
-        this.arm.texture = poses[Math.round(this.position * (poses.length - 1))]!;
+        this.arm.texture = poses[Math.round(this.armPosition * (poses.length - 1))]!;
         this.arm.position.set(ARM_OFFSET.x, this.y + ARM_OFFSET.y);
         this.claw.texture = holds ? this.textures.claw : this.textures.clawOpen;
-        const claw = clawAt(this.position);
+        const claw = clawAt(this.armPosition);
         this.claw.position.set(claw.x - CLAW.x, this.y + claw.y - CLAW.y);
-        const { x, y } = heldBox(this.position);
+        const { x, y } = heldBox(this.armPosition);
         if (holds) {
-            drawBox(holds, x, this.y + y, false);
+            drawHeld(holds, x, this.y + y);
             if (holds.at > this.grabbedAt) {
                 this.grabbedAt = holds.at;
                 if (now - holds.at < FRESH_MS) this.events.onGrab(holds, x, this.y + y);
@@ -258,122 +334,58 @@ export class LineView {
     }
 
     private drawMachines(passedMs: number) {
-        const { packer, packerStopped, packerWorks, notifier, notifierOff, notifierWrites, waves } = this.textures;
-        const isStopped = this.model.stoppedLabel !== null;
         this.model.slots.forEach((slot, index) => {
             const machine = this.machines[index]!;
             machine.idleFor += passedMs;
-            if (slot?.kind === 'packer') {
-                const isBusy = machine.idleFor < BUSY_MS;
-                machine.body.texture = isStopped ? packerStopped : isBusy ? packerWorks : packer;
-                // It shakes while it works.
-                const shake = isBusy && !isStopped && !this.calm ? Math.floor((this.drawnAt ?? 0) / 70) % 2 : 0;
-                machine.hopper.position.set(machine.x + HOPPER.x, this.y + MACHINE.top + HOPPER.y + shake);
-                const pressed = Math.max(0, ...[...this.riders.values()].map((rider) => this.pressOn(rider)));
-                machine.press.y = this.y + MACHINE.top + PRESS.y + Math.round(pressed);
-            } else if (slot) {
-                // The notifier also works while the line stands still.
-                const isWriting = slot.isOn && machine.idleFor < WRITE_MS;
-                machine.body.texture = !slot.isOn ? notifierOff : isWriting ? notifierWrites : notifier;
-                machine.waves.visible = isWriting;
-                const frame = this.calm ? waves.length - 1 : Math.floor(machine.idleFor / 180) % waves.length;
-                machine.waves.texture = waves[frame]!;
-            }
+            if (slot?.kind === 'packer') this.drawPacker(machine, slot, index + 1);
+            else if (slot?.kind === 'notifier') this.drawNotifier(machine, slot.isOn);
+            else if (slot?.kind === 'scanner') {
+                machine.body.texture = machine.idleFor < slot.restMs ? this.textures.scannerRests : this.textures.scanner;
+                machine.beam.visible = machine.idleFor < BUSY_MS;
+            } else if (slot?.kind === 'combiner' && !slot.isLower) this.drawCombiner(machine, slot, index + 1);
+            machine.pressed = 0;
+            machine.isPacking = false;
         });
     }
 
-    /** The number on the packer goes together with the boxes that the player sees. */
-    private drawCount(catches: readonly Catch[]) {
-        const index = this.model.slots.findIndex((slot) => slot?.kind === 'packer');
-        const slot = this.model.slots[index];
-        if (slot?.kind !== 'packer') return;
-        const isPacking = catches.some(({ slotAt, to }) => {
-            const packedFor = this.riders.get(slotAt)?.packedFor ?? 0;
-            return to === 'pack' && packedFor > 0 && packedFor < PACK_MS;
+    private numbers(text: string): Texture {
+        return this.texts.get(`count ${text}`, () => drawText(text, this.labelFont, YELLOW));
+    }
+
+    private drawPacker(machine: Machine, { waiting, size }: Extract<MachineModel, { kind: 'packer' }>, slot: number) {
+        const { packer, packerStopped, packerWorks } = this.textures;
+        const { isStopped } = this.model;
+        const isBusy = machine.idleFor < BUSY_MS;
+        machine.body.texture = isStopped ? packerStopped : isBusy ? packerWorks : packer;
+        // It shakes while it works.
+        const shake = isBusy && !isStopped && !this.calm ? Math.floor((this.drawnAt ?? 0) / 70) % 2 : 0;
+        machine.hopper.position.set(machine.x + HOPPER.x, this.y + MACHINE.top + HOPPER.y + shake);
+        machine.press.y = this.y + MACHINE.top + PRESS.y + Math.round(machine.pressed);
+        // The number goes together with the boxes that the player sees.
+        const seen = machine.isPacking ? size : seenInPacker(waiting, this.pendingAt(slot), size);
+        machine.count.texture = this.numbers(`${seen}/${size}`);
+    }
+
+    private drawNotifier(machine: Machine, isOn: boolean) {
+        const { notifier, notifierOff, notifierWrites, waves } = this.textures;
+        // It also works while the line stands still.
+        const isWriting = isOn && machine.idleFor < WRITE_MS;
+        machine.body.texture = !isOn ? notifierOff : isWriting ? notifierWrites : notifier;
+        machine.waves.visible = isWriting;
+        const frame = this.calm ? waves.length - 1 : Math.floor(machine.idleFor / 180) % waves.length;
+        machine.waves.texture = waves[frame]!;
+    }
+
+    private drawCombiner(machine: Machine, model: Extract<MachineModel, { kind: 'combiner' }>, slot: number) {
+        const { combiner, gears } = this.textures;
+        const isBusy = machine.idleFor < BUSY_MS;
+        machine.body.texture = combiner[isBusy && model.state === 'working' ? 'busy' : model.state];
+        if (isBusy && !this.calm) machine.gear.texture = gears[Math.floor((this.drawnAt ?? 0) / GEAR_MS) % gears.length]!;
+        const seen = seenInTrays(model.trays, this.pendingAt(slot));
+        // A tray holds more than one product needs, but here only the part that is missing matters.
+        model.trays.forEach(({ need }, index) => {
+            machine.parts[index]!.count.texture = this.numbers(`${Math.min(seen[index]!, need)}/${need}`);
         });
-        const onTheWay = catches.filter(
-            ({ slotAt, to }) => (to === 'pack' || to === 'buffer') && !this.riders.get(slotAt)?.packedFor,
-        );
-        const text = `${isPacking ? slot.size : seenInPacker(slot.waiting, onTheWay, slot.size)}/${slot.size}`;
-        this.machines[index]!.count.texture = this.texts.get(`count ${text}`, () => drawText(text, this.labelFont, YELLOW));
-    }
-
-    private pressOn({ caught, packedFor }: Rider): number {
-        return caught.to === 'pack' ? pressDepth(packedFor) : 0;
-    }
-
-    /** Way from the arm to the middle of a machine of this kind, or null when the line does not have it. */
-    private wayTo(kind: MachineModel['kind']): { way: number; machine: Machine } | null {
-        const machine = this.machines[this.model.slots.findIndex((slot) => slot?.kind === kind)];
-        return machine ? { way: machine.x + Math.floor(MACHINE.width / 2) - DROP_X, machine } : null;
-    }
-
-    private drawRiders(catches: readonly Catch[], now: number, seconds: number, width: number, drawBox: DrawBox) {
-        const packer = this.wayTo('packer');
-        const notifier = this.wayTo('notifier');
-        const known = new Set<number>();
-        for (const caught of catches) {
-            known.add(caught.slotAt);
-            const age = now - caught.at - SWING_MS;
-            if (age < 0) continue;
-            let rider = this.riders.get(caught.slotAt);
-            if (rider) {
-                // A pack slides forward a little until it is back in its place in the row.
-                const slide = rider.packedFor < PACK_MS ? 0 : Math.min(rider.behind, seconds * LINE_SPEED * 0.6);
-                rider.behind -= slide;
-                rider.way += seconds * LINE_SPEED + slide;
-            } else {
-                // A box from before the tab was opened again is already on its way.
-                const way = (age / 1000) * LINE_SPEED;
-                rider = {
-                    caught,
-                    way,
-                    behind: 0,
-                    packedFor: packer && way > packer.way ? PACK_MS : 0,
-                    hasPassedNotifier: Boolean(notifier && way > notifier.way),
-                };
-                this.riders.set(caught.slotAt, rider);
-            }
-            if (notifier && !rider.hasPassedNotifier && rider.way >= notifier.way) {
-                rider.hasPassedNotifier = true;
-                notifier.machine.idleFor = 0;
-                const slot = this.model.slots[this.machines.indexOf(notifier.machine)];
-                if (slot?.kind === 'notifier' && slot.isOn) this.events.onNotify(notifier.machine.x + ANTENNA.x, this.y);
-            }
-
-            let lift = 0;
-            let isPack = false;
-            // Without a packer the boxes have to be on the belt: it may have just been moved away.
-            const isForPacker = caught.to === 'buffer' || caught.to === 'pack';
-            if (isForPacker && packer && rider.way >= packer.way) {
-                const step = this.packBox(rider, packer.machine, seconds);
-                // It stands under the press until the pack is ready, or stays inside for good.
-                if (!step || rider.packedFor < PACK_MS) {
-                    rider.behind += rider.way - packer.way;
-                    rider.way = packer.way;
-                }
-                if (!step) continue;
-                ({ lift, isPack } = step);
-            }
-            const x = DROP_X + Math.round(rider.way);
-            const hop = this.calm ? 0 : (HOP[Math.floor(age / HOP_MS)] ?? 0);
-            if (x < width + 12) drawBox(caught, x, this.y + hop - lift, isPack);
-        }
-        for (const slotAt of this.riders.keys()) if (!known.has(slotAt)) this.riders.delete(slotAt);
-    }
-
-    /** Null when the box is inside the packer. */
-    private packBox(rider: Rider, machine: Machine, seconds: number): { lift: number; isPack: boolean } | null {
-        const before = rider.packedFor;
-        const isPack = rider.caught.to === 'pack';
-        if (before < PACK_MS) {
-            if (before === 0 && seconds > 0) this.events.onPacker(rider.caught, machine.x + 29, this.y);
-            rider.packedFor += seconds * 1000;
-            machine.idleFor = 0;
-        }
-        const step = boxInPacker(rider.packedFor, isPack);
-        if (step?.isPressed && !boxInPacker(before, isPack)?.isPressed) this.events.onPress(machine.x + 29, this.y);
-        return step;
     }
 
     destroy() {

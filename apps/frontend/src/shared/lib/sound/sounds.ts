@@ -137,6 +137,28 @@ export const SOUNDS = {
         volume: 0.22,
         vary: 0.05,
     },
+    /** The scanner reads a box: a short clean beep. */
+    scan: {
+        make: () =>
+            mix(
+                tone(0.22, { pitch: 1480, loudness: (time) => swell(0.008, 0.05, 0.06)(time) * 0.35 }),
+                hiss(0.22, { pitch: 4200, keep: 'high', loudness: (time) => swell(0.06, 0.02, 0.1)(time) * 0.05, seed: 17 }),
+            ),
+        volume: 0.12,
+        vary: 0.03,
+    },
+    /** Two parts become a product: the gears turn, and it lands on the belt. */
+    combine: {
+        make: () =>
+            mix(
+                ...[0, 0.07, 0.14].map((from) => metal(0.9, 420, 0.014, 0.25, from)),
+                tone(0.9, { pitch: glide(150, 66, 0.09), loudness: (time) => strike(0.06)(time) * 0.8, from: 0.22 }),
+                bell(0.9, 784, 0.16, 0.2, 0.24),
+                bell(0.9, 1175, 0.18, 0.16, 0.31),
+            ),
+        volume: 0.24,
+        vary: 0.05,
+    },
     /** The notifier has written to the player. */
     notify: {
         make: () => mix(bell(0.7, 988, 0.12, 0.45), bell(0.7, 1319, 0.2, 0.45, 0.1)),

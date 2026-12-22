@@ -28,6 +28,8 @@ export const errorCodeSchema = z.enum([
     'SLOT_TAKEN',
     'PACKER_ON_LINE',
     'NOTIFIER_ON_LINE',
+    'SCANNER_ON_LINE',
+    'NO_LINE_BELOW',
     'WAREHOUSE_FULL',
     'NOT_ENOUGH_STOCK',
     'NOTHING_TO_SELL',

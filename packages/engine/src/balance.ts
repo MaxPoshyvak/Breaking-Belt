@@ -1,4 +1,4 @@
-import type { EventType, SaleVia, Stack } from '@my-app/types';
+import type { EventType, GoodsType, ProductType, SaleVia, Stack } from '@my-app/types';
 
 /** Every number that shapes the game lives here and nowhere else. */
 
@@ -66,6 +66,33 @@ export const LINES = { costs: [40_000, 800_000], machineSlots: 3 } as const;
 /** Each next packer costs more. */
 export const PACKER = { costs: [100_000, 300_000, 900_000], boxes: 10, pricePercent: 130, filterLevel: 2 } as const;
 
+/** The arm is faster than the scanner. What comes while it is busy goes on as it is. */
+export const SCANNER = { costs: [300_000, 1_500_000, 4_000_000], perMinute: 3, pricePercent: 150 } as const;
+/** Every tray has room for this many of its part. */
+export const COMBINER = { costs: [70_000, 2_000_000], trayPlaces: 10 } as const;
+
+export interface RecipePart {
+    type: GoodsType;
+    count: number;
+}
+export interface Recipe {
+    parts: readonly [RecipePart, RecipePart];
+    /** Of everything that has gone into the product, counted in boxes from the belt. */
+    pricePercent: number;
+}
+/** The last two start from the product of another combiner. */
+export const RECIPES = {
+    digest: { parts: [{ type: 'edit', count: 3 }, { type: 'big_edit', count: 1 }], pricePercent: 250 },
+    checked_article: { parts: [{ type: 'edit', count: 3 }, { type: 'new_article', count: 1 }], pricePercent: 200 },
+    report: { parts: [{ type: 'big_edit', count: 2 }, { type: 'hot_topic', count: 1 }], pricePercent: 180 },
+    exclusive: { parts: [{ type: 'ai_news', count: 1 }, { type: 'big_edit', count: 4 }], pricePercent: 500 },
+    front_page: { parts: [{ type: 'checked_article', count: 1 }, { type: 'hot_topic', count: 1 }], pricePercent: 300 },
+    sensation: { parts: [{ type: 'report', count: 1 }, { type: 'new_article', count: 2 }], pricePercent: 250 },
+} as const satisfies Record<ProductType, Recipe>;
+
+/** What comes back when a machine is taken away, in percent of what the last one of its kind cost. */
+export const REFUND_PERCENT = 70;
+
 /** Free. It only writes to Telegram and never earns money. */
 export const NOTIFIER = { filterLevel: 2, instantPerDay: 20, digestHour: 20 } as const;
 
@@ -82,9 +109,9 @@ export const SAFE_PLACES = 3;
 export const PAY_PERCENT = { truck: 100, black_market: 70 } as const satisfies Record<SaleVia, number>;
 
 export const STARTER_STACKS: readonly Stack[] = [
-    { type: 'edit', packed: false, count: 8 },
-    { type: 'big_edit', packed: false, count: 2 },
-    { type: 'new_article', packed: false, count: 2 },
+    { type: 'edit', scanned: false, packed: false, count: 8 },
+    { type: 'big_edit', scanned: false, packed: false, count: 2 },
+    { type: 'new_article', scanned: false, packed: false, count: 2 },
 ];
 
 /** Price multipliers are in thousandths. They follow how often a type really happens (docs/spec.md §5.4). */
