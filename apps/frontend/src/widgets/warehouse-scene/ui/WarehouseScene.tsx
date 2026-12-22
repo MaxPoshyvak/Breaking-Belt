@@ -1,19 +1,29 @@
 'use client';
 
 import { isTruckHere, truckSlots } from '@my-app/engine';
-import type { SaleVia } from '@my-app/types';
 import { useTranslations } from 'next-intl';
-import { useEffect, useEffectEvent, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, type CSSProperties, type FocusEvent, type PointerEvent } from 'react';
 import type { BeltTimeline } from '@/entities/belt-event';
 import { useFactory, useFactoryStore, type FactorySnapshot } from '@/entities/factory';
-import { UpgradeRow } from '@/features/buy-upgrade';
-import { countIn, EMPTY_LOAD, keepInStock, setCount, setSafeItem, type Load } from '@/features/sell-boxes';
+import {
+    countIn,
+    EMPTY_LOAD,
+    keepInStock,
+    setCount,
+    setSafeItem,
+    takeOut,
+    type Load,
+} from '@/features/sell-boxes';
 import type { Viewport } from '@/shared/lib/pixi/viewport';
-import { Plate } from '@/shared/ui/Plate';
-import type { BoxRef, WarehouseScene as Scene } from '../lib/createWarehouseScene';
-import { MARKET, safeBox, SAFE, SHELF_PLACES, YARD_WIDTH } from '../lib/layout';
+import { Button } from '@/shared/ui/Button';
+import type { BoxRef, Thing, WarehouseScene as Scene, Zone } from '../lib/createWarehouseScene';
+import { MARKET, marketY, SAFE, SALES_X, TRUCK_BUTTONS_Y, WORKBENCH, YARD_WIDTH } from '../lib/layout';
+import { AmountSwitch, type Amount } from './AmountSwitch';
+import { SafeDialog } from './SafeDialog';
 import { SaleDialog } from './SaleDialog';
+import { SellButton } from './SellButton';
 import { TruckPanel } from './TruckPanel';
+import { UpgradesDialog } from './UpgradesDialog';
 import { useWarehouseModel } from './useWarehouseModel';
 
 interface Props {
@@ -21,15 +31,17 @@ interface Props {
     viewport: Viewport;
     /** Font of the signs inside the scene. */
     labelFont: string;
-    isOpen: boolean;
+    /** The player looks at the factory, so nothing here can be pressed. */
+    isAway: boolean;
+    /** Out of sight completely: does not draw. */
+    isPaused: boolean;
     onOpenBox: (eventId: number) => void;
 }
 
 /** A shorter move of the mouse is a click. In CSS pixels. */
 const DRAG_PX = 6;
-const SLIDE_MS = 400;
-/** With smaller art pixels the text does not fit into the picture, so it moves next to it. */
-const ROOMY_UNIT = 1.75;
+/** The scene is built this long after the factory, so it is ready before the player looks at it. */
+const BUILD_AFTER_MS = 1_500;
 
 const at = (left: number, top: number, width: number, height?: number): CSSProperties => ({
     left: `calc(var(--u) * ${left})`,
@@ -38,22 +50,29 @@ const at = (left: number, top: number, width: number, height?: number): CSSPrope
     height: height && `calc(var(--u) * ${height})`,
 });
 
-const Content = ({ timeline, viewport, labelFont, isOpen, onOpenBox, snapshot }: Props & { snapshot: FactorySnapshot }) => {
+type Panel = 'safe' | 'upgrades' | 'truck' | 'market';
+
+const Content = ({ timeline, viewport, labelFont, isPaused, onOpenBox, snapshot }: Props & { snapshot: FactorySnapshot }) => {
     const { factory } = snapshot;
     const store = useFactoryStore();
     const t = useTranslations('warehouse');
-    const tType = useTranslations('eventType');
     const host = useRef<HTMLDivElement>(null);
     const scene = useRef<Scene | null>(null);
     const press = useRef<{ box: BoxRef; x: number; y: number; isDrag: boolean } | null>(null);
-    const [chosen, setChosen] = useState(EMPTY_LOAD);
-    const [market, setMarket] = useState(EMPTY_LOAD);
-    const [sale, setSale] = useState<SaleVia | null>(null);
+    const [amount, setAmount] = useState<Amount>(1);
+    const [chosen, setChosen] = useState({ truck: EMPTY_LOAD, market: EMPTY_LOAD });
+    const [panel, setPanel] = useState<Panel | null>(null);
 
+    const isHere = isTruckHere(factory, factory.settledAt);
+    if (!isHere && chosen.truck !== EMPTY_LOAD) setChosen({ ...chosen, truck: EMPTY_LOAD });
     // Boxes may be gone after a sale in another tab, or with the button on the other screen.
-    const load = keepInStock(chosen, factory);
-    const places = truckSlots(factory);
-    const model = useWarehouseModel(factory, load);
+    const truck = isHere ? keepInStock(chosen.truck, factory) : EMPTY_LOAD;
+    const market = keepInStock(chosen.market, takeOut(factory, truck));
+    const loads = { truck, market };
+    /** What each way of selling can still take from: everything that the other one does not have. */
+    const stock = { truck: takeOut(factory, market), market: takeOut(factory, truck) };
+    const places = { truck: truckSlots(factory), market: Infinity };
+    const model = useWarehouseModel(factory, truck, market);
     const modelKey = JSON.stringify(model);
 
     const create = useEffectEvent(async (element: HTMLDivElement) => {
@@ -77,7 +96,7 @@ const Content = ({ timeline, viewport, labelFont, isOpen, onOpenBox, snapshot }:
     const syncScene = useEffectEvent((created: Scene) => {
         created.resize(viewport);
         created.setModel(model);
-        created.setPaused(!isOpen);
+        created.setPaused(isPaused);
     });
 
     useEffect(() => {
@@ -102,43 +121,38 @@ const Content = ({ timeline, viewport, labelFont, isOpen, onOpenBox, snapshot }:
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [modelKey]);
     useEffect(() => {
-        if (isOpen) return scene.current?.setPaused(false);
-        const timer = setTimeout(() => scene.current?.setPaused(true), SLIDE_MS);
-        return () => clearTimeout(timer);
-    }, [isOpen]);
+        scene.current?.setPaused(isPaused);
+    }, [isPaused]);
 
-    const openMarket = (load: Load = EMPTY_LOAD) => {
-        setMarket(load);
-        setSale('black_market');
+    /** How many boxes like this one move now. */
+    const countOf = (box: BoxRef): number => {
+        if (box.eventId !== undefined) return 1;
+        const has = box.from === 'shelf' ? countIn(takeOut(stock.truck, truck).stacks, box) : countIn(loads[box.from].stacks, box);
+        return amount === 'all' ? has : Math.min(amount, has);
     };
+    const add = (load: Load, zone: Zone, box: BoxRef, count: number): Load =>
+        box.eventId === undefined
+            ? setCount(load, stock[zone], box, countIn(load.stacks, box) + count, places[zone])
+            : setSafeItem(load, box.eventId, count > 0, places[zone]);
 
-    /** A click moves one box. */
-    const onBoxClick = (box: BoxRef) => {
-        if ('packed' in box) {
-            const count = countIn(load.stacks, box) + (box.from === 'shelf' ? 1 : -1);
-            setChosen(setCount(load, factory, box, count, places));
-        } else if (box.from === 'safe') onOpenBox(box.eventId);
-        else setChosen(setSafeItem(load, box.eventId, false, places));
-    };
-
-    /** Dragging moves everything of this kind that fits. */
-    const onBoxDrop = (box: BoxRef, zone: ReturnType<Scene['zoneAt']>) => {
-        const isFromTruck = box.from === 'truck' || box.from === 'truckSafe';
-        if (zone === 'market') {
-            openMarket(
-                'eventId' in box
-                    ? setSafeItem(EMPTY_LOAD, box.eventId, true, Infinity)
-                    : setCount(EMPTY_LOAD, factory, box, Infinity, Infinity),
-            );
-        } else if (isFromTruck !== (zone === 'truck')) {
-            const isLoading = zone === 'truck';
-            setChosen(
-                'eventId' in box
-                    ? setSafeItem(load, box.eventId, isLoading, places)
-                    : setCount(load, factory, box, isLoading ? Infinity : 0, places),
-            );
+    /** Puts boxes into the truck or on the counter. Null means back on the shelf. */
+    const move = (box: BoxRef, to: Zone | null) => {
+        if (to === box.from || (to === 'truck' && !isHere)) return;
+        const count = countOf(box);
+        const next = { ...loads };
+        if (box.from !== 'shelf') next[box.from] = add(next[box.from], box.from, box, -count);
+        if (to) {
+            // The stock is counted again: the box may have just left the other place.
+            const free = takeOut(factory, next[to === 'truck' ? 'market' : 'truck']);
+            next[to] =
+                box.eventId === undefined
+                    ? setCount(next[to], free, box, countIn(next[to].stacks, box) + count, places[to])
+                    : setSafeItem(next[to], box.eventId, true, places[to]);
         }
+        setChosen(next);
     };
+    /** A click carries boxes to the truck, or to the black market while there is no truck. */
+    const onBoxClick = (box: BoxRef) => move(box, box.from !== 'shelf' ? null : isHere ? 'truck' : 'market');
 
     const pointOf = (event: PointerEvent<HTMLDivElement>) => ({
         x: event.clientX,
@@ -164,7 +178,7 @@ const Content = ({ timeline, viewport, labelFont, isOpen, onOpenBox, snapshot }:
             return;
         }
         held.isDrag ||= Math.hypot(x - held.x, y - held.y) > DRAG_PX;
-        if (held.isDrag) scene.current?.setDrag({ box: held.box, x, y });
+        if (held.isDrag) scene.current?.setDrag({ box: held.box, count: countOf(held.box), x, y });
     };
     const release = () => {
         const held = press.current;
@@ -176,17 +190,29 @@ const Content = ({ timeline, viewport, labelFont, isOpen, onOpenBox, snapshot }:
         const held = release();
         if (!held) return;
         const { x, y } = pointOf(event);
-        if (held.isDrag) onBoxDrop(held.box, scene.current?.zoneAt(x, y) ?? null);
+        if (held.isDrag) move(held.box, scene.current?.zoneAt(x, y) ?? null);
         else onBoxClick(held.box);
     };
 
-    const upgradePlace = SHELF_PLACES[2];
-    const isRoomy = viewport.unit >= ROOMY_UNIT;
-    const warehouseUpgrade = (
-        <Plate className="px-3 py-2">
-            <UpgradeRow upgrade={{ kind: 'warehouse' }} />
-        </Plate>
+    const highlight = (thing: Thing) => ({
+        onPointerEnter: () => scene.current?.setActive(thing),
+        onPointerLeave: () => scene.current?.setActive(null),
+        onFocus: (event: FocusEvent) => event.currentTarget.matches(':focus-visible') && scene.current?.setActive(thing),
+        onBlur: () => scene.current?.setActive(null),
+    });
+    const thing = (name: Thing, place: typeof SAFE) => (
+        <button
+            type="button"
+            aria-label={name === 'safe' ? model.safe.label : model.upgradesLabel}
+            aria-haspopup="dialog"
+            className="absolute cursor-pointer outline-none"
+            style={at(place.x - 4, place.y, place.width + 8, place.height + 18)}
+            onClick={() => setPanel(name)}
+            {...highlight(name)}
+        />
     );
+    const close = () => setPanel(null);
+    const sideOf = (zone: Zone) => ({ snapshot: { ...snapshot, factory: stock[zone] }, load: loads[zone] });
     return (
         <>
             <div
@@ -199,73 +225,82 @@ const Content = ({ timeline, viewport, labelFont, isOpen, onOpenBox, snapshot }:
                 onPointerCancel={release}
                 onPointerLeave={() => scene.current?.setPointer(null)}
             />
-            {factory.safe.map(({ eventId, type }, index) => {
-                if (load.safeEventIds.includes(eventId)) return null;
-                const title = snapshot.safeDetails.find((item) => item.eventId === eventId)?.title ?? tType(type);
-                const { x, y } = safeBox(index);
-                // The mouse goes through to the picture, where the box can be dragged too.
-                return (
-                    <button
-                        key={eventId}
-                        type="button"
-                        aria-label={t('openSafe', { title })}
-                        className="pointer-events-none absolute"
-                        style={at(SAFE.x + x - 14, SAFE.y + y - 14, 28, 28)}
-                        onClick={() => onOpenBox(eventId)}
-                    />
-                );
-            })}
-            <button
-                type="button"
-                aria-label={`${t('market')}. ${t('sellHere')}`}
-                aria-haspopup="dialog"
-                className="absolute cursor-pointer hover:bg-money/10"
-                style={at(MARKET.x, MARKET.y, MARKET.width, MARKET.height)}
-                onClick={() => openMarket()}
-            />
-            {isRoomy && (
-                <div className="absolute" style={at(upgradePlace.x, SAFE.y, SAFE.width)}>
-                    {warehouseUpgrade}
-                </div>
-            )}
-            <div className="absolute bottom-0 min-w-80 overflow-y-auto" style={at(YARD_WIDTH + 22, 150, 206)}>
-                <TruckPanel snapshot={snapshot} load={load} onChange={setChosen} onChoose={() => setSale('truck')}>
-                    {!isRoomy && warehouseUpgrade}
-                </TruckPanel>
+            {thing('safe', SAFE)}
+            {thing('upgrades', WORKBENCH)}
+            <div className="absolute flex justify-end" style={at(8, 196, YARD_WIDTH - 16)}>
+                <AmountSwitch amount={amount} onChange={setAmount} />
             </div>
-            {sale && (
-                <SaleDialog
-                    key={sale}
-                    via={sale}
-                    snapshot={snapshot}
-                    load={sale === 'truck' ? load : keepInStock(market, factory)}
-                    places={sale === 'truck' ? places : Infinity}
-                    canSell={sale === 'black_market' || isTruckHere(factory, factory.settledAt)}
-                    onChange={sale === 'truck' ? setChosen : setMarket}
-                    onSold={() => {
-                        if (sale === 'truck') setChosen(EMPTY_LOAD);
-                        setSale(null);
+            <div className="absolute min-w-80" style={at(SALES_X, TRUCK_BUTTONS_Y, MARKET.width)}>
+                <TruckPanel
+                    {...sideOf('truck')}
+                    onChange={(load) => setChosen({ ...loads, truck: load })}
+                    onChoose={() => setPanel('truck')}
+                />
+            </div>
+            <div
+                className="absolute min-w-80"
+                style={at(SALES_X, marketY(viewport.unit) + MARKET.height + 5, MARKET.width)}
+            >
+                <div className="flex gap-2">
+                    <div className="grow">
+                        <SellButton
+                            via="black_market"
+                            {...sideOf('market')}
+                            onSold={() => setChosen({ ...loads, market: EMPTY_LOAD })}
+                        />
+                    </div>
+                    <Button className="self-start py-2" aria-haspopup="dialog" onClick={() => setPanel('market')}>
+                        {t('byHand')}
+                    </Button>
+                </div>
+                {snapshot.isSaved && <p className="mt-2 text-sm">{t('guest')}</p>}
+            </div>
+            {panel === 'safe' && (
+                <SafeDialog
+                    snapshot={{ ...snapshot, factory: takeOut(stock.truck, truck) }}
+                    canLoad={isHere}
+                    onLook={(eventId) => {
+                        close();
+                        onOpenBox(eventId);
                     }}
-                    onClose={() => setSale(null)}
+                    onMove={(eventId, to) => {
+                        setChosen({ ...loads, [to]: setSafeItem(loads[to], eventId, true, places[to]) });
+                        close();
+                    }}
+                    onClose={close}
+                />
+            )}
+            {panel === 'upgrades' && <UpgradesDialog onClose={close} />}
+            {(panel === 'market' || (panel === 'truck' && isHere)) && (
+                <SaleDialog
+                    via={panel === 'truck' ? 'truck' : 'black_market'}
+                    {...sideOf(panel)}
+                    places={places[panel]}
+                    onChange={(load) => setChosen({ ...loads, [panel]: load })}
+                    onClose={close}
                 />
             )}
         </>
     );
 };
 
-/** The warehouse to the right of the factory. It is built when the player looks at it for the first time. */
+/** The warehouse to the right of the factory. */
 export const WarehouseScene = (props: Props) => {
     const t = useTranslations('warehouse');
     const snapshot = useFactory();
-    const [wasOpen, setWasOpen] = useState(false);
-    if (props.isOpen && !wasOpen) setWasOpen(true);
+    const [isBuilt, setIsBuilt] = useState(false);
+    useEffect(() => {
+        const timer = setTimeout(() => setIsBuilt(true), BUILD_AFTER_MS);
+        return () => clearTimeout(timer);
+    }, []);
+    if (!props.isPaused && !isBuilt) setIsBuilt(true);
     return (
         <section
-            inert={!props.isOpen}
+            inert={props.isAway}
             aria-label={t('region')}
-            className={`fixed inset-0 top-[calc(var(--spacing-hud)-var(--u)*24)] overflow-hidden transition-transform duration-400 ${props.isOpen ? '' : 'translate-x-full'}`}
+            className="absolute inset-x-0 top-[calc(var(--spacing-hud)-var(--u)*24)] bottom-0 overflow-hidden"
         >
-            {wasOpen && snapshot && <Content {...props} snapshot={snapshot} />}
+            {isBuilt && snapshot && <Content {...props} snapshot={snapshot} />}
         </section>
     );
 };

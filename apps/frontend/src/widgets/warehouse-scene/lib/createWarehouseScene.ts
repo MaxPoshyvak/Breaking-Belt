@@ -1,31 +1,51 @@
 import type { EventType } from '@my-app/types';
 import { EVENT_TYPES } from '@my-app/types';
-import { Container, Graphics, Sprite, Texture, TilingSprite } from 'pixi.js';
+import { Container, Sprite, Texture, TilingSprite } from 'pixi.js';
 import { BOX_ART, drawLineBeltTile, LINE_ARROW_GAP, LINE_BELT_HEIGHT, LINE_SPEED, PACK_ART } from '@/entities/belt-event';
 import { createPixiApp, resizePixiApp } from '@/shared/lib/pixi/createPixiApp';
+import { Highlight } from '@/shared/lib/pixi/highlight';
 import { drawRows, drawSign } from '@/shared/lib/pixi/pixel-art';
 import { SpritePool } from '@/shared/lib/pixi/sprite-pool';
 import { TextureCache, toTexture } from '@/shared/lib/pixi/texture';
 import type { Viewport } from '@/shared/lib/pixi/viewport';
-import { drawMarket, drawSafe, drawShelf, drawTruck, drawYard, shelfBox } from './furniture';
-import { INTAKE, MARKET, SAFE, safeBox, SHELF, SHELF_PLACES, TRAILER, TRUCK, TRUCK_SIGN } from './layout';
+import { drawBay, drawMarket, drawSafe, drawTruck, drawWorkbench, drawYard } from './furniture';
+import {
+    BAY,
+    bayAt,
+    boxInBay,
+    boxOnCounter,
+    INTAKE,
+    MARKET,
+    marketY,
+    SAFE,
+    TRAILER,
+    TRUCK,
+    TRUCK_SIGN,
+    WORKBENCH,
+} from './layout';
 
-/** One box that can be pressed or dragged. */
-export type BoxRef =
-    | { from: 'shelf' | 'truck'; type: EventType; packed: boolean }
-    | { from: 'safe' | 'truckSafe'; type: EventType; eventId: number };
+/** One box that can be pressed or dragged. `eventId` is set for a box from the safe. */
+export interface BoxRef {
+    from: 'shelf' | 'truck' | 'market';
+    type: EventType;
+    packed: boolean;
+    eventId?: number;
+}
 
 /**
  * Everything the scene shows, with ready texts. This and the callbacks are the whole contract:
  * another picture of the warehouse can be put in its place without touching the rest of the game.
  */
 export interface WarehouseModel {
+    /** A bay without a type has empty texts. */
     shelves: { label: string; count: string; boxes: BoxRef[] }[];
-    safe: { label: string; count: string; boxes: BoxRef[] };
-    market: { label: string; offer: string };
+    safe: { label: string; isFull: boolean };
+    upgradesLabel: string;
+    market: { label: string; offer: string; boxes: BoxRef[] };
     truck: { label: string; isHere: boolean; boxes: BoxRef[] };
 }
 
+export type Thing = 'safe' | 'upgrades';
 export type Zone = 'truck' | 'market';
 
 export interface WarehouseScene {
@@ -33,8 +53,10 @@ export interface WarehouseScene {
     setModel: (model: WarehouseModel) => void;
     boxAt: (x: number, y: number) => BoxRef | null;
     zoneAt: (x: number, y: number) => Zone | null;
-    /** Shows a box under the mouse while it is dragged. */
-    setDrag: (drag: { box: BoxRef; x: number; y: number } | null) => void;
+    /** Shows boxes under the mouse while they are dragged. */
+    setDrag: (drag: { box: BoxRef; count: number; x: number; y: number } | null) => void;
+    /** Shows which thing is under the mouse or in focus. */
+    setActive: (thing: Thing | null) => void;
     setPointer: (point: { x: number; y: number } | null) => void;
     setPaused: (isPaused: boolean) => void;
     destroy: () => void;
@@ -62,8 +84,11 @@ interface Options {
 const TRUCK_SPEED = 260;
 /** A box needs this long to leave the factory on its line. */
 const LINE_RIDE_MS = 30_000;
-export const SHELF_BOXES = SHELF.perRow * SHELF.rows;
+export const BAY_BOXES = BAY.perRow * BAY.rows;
 export const TRUCK_BOXES = TRAILER.perRow * TRAILER.rows;
+export const MARKET_BOXES = MARKET.places;
+/** Space between a thing on the floor and its sign. */
+const SIGN_GAP = 3;
 
 interface Drawn {
     box: BoxRef;
@@ -88,47 +113,64 @@ export const createWarehouseScene = async (options: Options): Promise<WarehouseS
     const beltTile = toTexture(drawLineBeltTile());
     const intake = new TilingSprite({ texture: beltTile, width: INTAKE.width - 1, height: LINE_BELT_HEIGHT });
     intake.y = INTAKE.y + 4;
-    const shelves = SHELF_PLACES.map(({ x, y }) => {
+    const safeTextures = [false, true].map((isFull) => toTexture(drawSafe(isFull)));
+    const benchTexture = toTexture(drawWorkbench());
+    const bays = Array.from(EVENT_TYPES, (_, index) => {
         const sprite = new Sprite();
+        const { x, y } = bayAt(index);
         sprite.position.set(x, y);
         return sprite;
     });
-    const safe = new Sprite();
+    const safe = new Sprite(safeTextures[0]);
     safe.position.set(SAFE.x, SAFE.y);
+    const safeSign = new Sprite();
+    const bench = new Sprite(benchTexture);
+    bench.position.set(WORKBENCH.x, WORKBENCH.y);
+    const benchSign = new Sprite();
     const market = new Sprite();
-    market.position.set(MARKET.x, MARKET.y);
+    market.x = MARKET.x;
     const truck = new Sprite(truckTexture);
     truck.y = TRUCK.y;
     const truckSign = new Sprite();
     truckSign.position.set(TRUCK_SIGN.x, TRUCK_SIGN.y);
     const boxes = new Container();
     const pool = new SpritePool(boxes);
-    const mark = new Graphics();
+    app.stage.addChild(yard, intake, ...bays, safe, safeSign, bench, benchSign, market, truck, truckSign, boxes);
+    const highlight = new Highlight(app.stage);
     const dragged = new Sprite();
-    dragged.visible = false;
-    app.stage.addChild(yard, intake, ...shelves, safe, market, truck, truckSign, boxes, mark, dragged);
+    const draggedCount = new Sprite();
+    const drag = new Container({ children: [dragged, draggedCount], visible: false });
+    app.stage.addChild(drag);
 
     /** How far the truck has driven away. */
     let away = model.truck.isHere ? 0 : Infinity;
     /** What the truck took with it. */
     let sent: readonly BoxRef[] = [];
     let drawn: Drawn[] = [];
+    let active: Thing | null = null;
     let pointer: { x: number; y: number } | null = null;
 
-    const textureOf = (box: BoxRef) => ('packed' in box && box.packed ? pack : boxTextures[box.type]);
+    const textureOf = (box: BoxRef) => (box.packed ? pack : boxTextures[box.type]);
 
     const setModel = (next: WarehouseModel) => {
         if (model.truck.isHere && !next.truck.isHere) sent = model.truck.boxes;
         if (next.truck.isHere) sent = [];
         model = next;
         next.shelves.forEach(({ label, count }, index) => {
-            const sprite = shelves[index];
-            if (sprite) sprite.texture = texts.get(`shelf ${label} ${count}`, () => drawShelf(label, count, labelFont));
+            const sprite = bays[index];
+            if (sprite) sprite.texture = texts.get(`bay ${label} ${count}`, () => drawBay(label, count, labelFont));
         });
-        safe.texture = texts.get(`safe ${next.safe.label} ${next.safe.count}`, () =>
-            drawSafe(next.safe.label, next.safe.count, labelFont),
-        );
-        market.texture = texts.get(`market ${next.market.label}`, () =>
+        const signUnder = (sprite: Sprite, label: string, thing: typeof SAFE) => {
+            sprite.texture = texts.get(`sign ${label}`, () => drawSign(label, labelFont));
+            sprite.position.set(
+                Math.max(4, thing.x + Math.floor((thing.width - sprite.texture.width) / 2)),
+                thing.y + thing.height + SIGN_GAP,
+            );
+        };
+        safe.texture = safeTextures[next.safe.isFull ? 1 : 0]!;
+        signUnder(safeSign, next.safe.label, SAFE);
+        signUnder(benchSign, next.upgradesLabel, WORKBENCH);
+        market.texture = texts.get(`market ${next.market.label} ${next.market.offer}`, () =>
             drawMarket(next.market.label, next.market.offer, labelFont),
         );
         truckSign.texture = texts.get(`truck ${next.truck.label}`, () =>
@@ -139,6 +181,7 @@ export const createWarehouseScene = async (options: Options): Promise<WarehouseS
     const resize = (next: Viewport) => {
         const isSame = yard.texture !== Texture.EMPTY && next.width === viewport.width && next.height === viewport.height;
         viewport = next;
+        market.y = marketY(next.unit);
         resizePixiApp(app, next);
         if (isSame) return;
         const old = yard.texture;
@@ -171,6 +214,31 @@ export const createWarehouseScene = async (options: Options): Promise<WarehouseS
         }
     };
 
+    const zoneUnder = (x: number, y: number): Zone | null => {
+        const isIn = (left: number, top: number, width: number, height: number) =>
+            toArt(x) >= left && toArt(x) < left + width && toArt(y) >= top && toArt(y) < top + height;
+        if (isIn(TRUCK.x, TRUCK_SIGN.y, TRUCK.width, TRUCK.y + TRUCK.height - TRUCK_SIGN.y)) return 'truck';
+        return isIn(MARKET.x, market.y, MARKET.width, MARKET.height) ? 'market' : null;
+    };
+
+    /** The place where the dragged box will go, the box under the mouse, or a thing that can be opened. */
+    const showHighlight = () => {
+        highlight.hide();
+        if (drag.visible) {
+            const zone = pointer && zoneUnder(pointer.x, pointer.y);
+            if (zone === 'market') highlight.show(`market ${market.texture.uid}`, [market]);
+            else if (zone === 'truck' && away === 0) highlight.show('truck', [truck]);
+            return;
+        }
+        const marked = pointer && boxUnder(pointer.x, pointer.y);
+        if (marked) {
+            const { texture, x, y } = marked;
+            const place = { x: x - Math.floor(texture.width / 2), y: y - Math.floor(texture.height / 2) };
+            highlight.show(`box ${texture.uid}`, [{ texture, ...place }]);
+        } else if (active === 'safe') highlight.show('safe', [safe]);
+        else if (active === 'upgrades') highlight.show('upgrades', [bench]);
+    };
+
     app.ticker.add(({ deltaMS }) => {
         const farthest = viewport.width - TRUCK.x + 10;
         const step = calm ? Infinity : (deltaMS / 1000) * TRUCK_SPEED;
@@ -182,16 +250,15 @@ export const createWarehouseScene = async (options: Options): Promise<WarehouseS
         pool.begin();
         drawIntake();
         model.shelves.forEach((shelf, index) => {
-            const place = SHELF_PLACES[index];
-            if (!place) return;
+            const place = bayAt(index);
             shelf.boxes.forEach((box, at) => {
-                const { x, y } = shelfBox(at);
+                const { x, y } = boxInBay(at);
                 draw(box, place.x + x, place.y + y);
             });
         });
-        model.safe.boxes.forEach((box, index) => {
-            const { x, y } = safeBox(index);
-            draw(box, SAFE.x + x, SAFE.y + y);
+        model.market.boxes.forEach((box, index) => {
+            const { x, y } = boxOnCounter(index);
+            draw(box, MARKET.x + x, market.y + y);
         });
         const inTrailer = model.truck.isHere ? (away === 0 ? model.truck.boxes : []) : truck.visible ? sent : [];
         inTrailer.forEach((box, index) => {
@@ -203,13 +270,7 @@ export const createWarehouseScene = async (options: Options): Promise<WarehouseS
         if (!model.truck.isHere) drawn = drawn.slice(0, drawn.length - inTrailer.length);
         pool.end();
 
-        const marked = pointer && !dragged.visible ? boxUnder(pointer.x, pointer.y) : null;
-        mark.visible = marked !== null;
-        if (!marked) return;
-        const { width, height } = marked.texture;
-        const left = marked.x - Math.floor(width / 2) - 1;
-        const top = marked.y - Math.floor(height / 2) - 1;
-        mark.clear().rect(left + 0.5, top + 0.5, width + 1, height + 1).stroke({ color: '#ffcc57', width: 1 });
+        showHighlight();
     });
 
     setModel(model);
@@ -219,20 +280,23 @@ export const createWarehouseScene = async (options: Options): Promise<WarehouseS
         resize,
         setModel,
         boxAt: (x, y) => boxUnder(x, y)?.box ?? null,
-        zoneAt: (x, y) => {
-            const isIn = (zone: { x: number; y: number; width: number; height: number }) =>
-                toArt(x) >= zone.x && toArt(x) < zone.x + zone.width && toArt(y) >= zone.y && toArt(y) < zone.y + zone.height;
-            if (isIn(TRUCK)) return 'truck';
-            return isIn(MARKET) ? 'market' : null;
-        },
-        setDrag: (drag) => {
-            dragged.visible = drag !== null;
-            if (!drag) return;
-            dragged.texture = textureOf(drag.box);
-            dragged.position.set(
-                Math.round(toArt(drag.x) - dragged.texture.width / 2),
-                Math.round(toArt(drag.y) - dragged.texture.height / 2),
+        zoneAt: zoneUnder,
+        setDrag: (next) => {
+            drag.visible = next !== null;
+            if (!next) return;
+            pointer = { x: next.x, y: next.y };
+            dragged.texture = textureOf(next.box);
+            drag.position.set(
+                Math.round(toArt(next.x) - dragged.texture.width / 2),
+                Math.round(toArt(next.y) - dragged.texture.height / 2),
             );
+            draggedCount.visible = next.count > 1;
+            const label = `×${next.count}`;
+            draggedCount.texture = texts.get(`count ${label}`, () => drawSign('', labelFont, { value: label }));
+            draggedCount.position.set(dragged.texture.width - 2, dragged.texture.height - 8);
+        },
+        setActive: (thing) => {
+            active = thing;
         },
         setPointer: (point) => {
             pointer = point;
@@ -243,7 +307,8 @@ export const createWarehouseScene = async (options: Options): Promise<WarehouseS
         },
         destroy: () => {
             texts.clear();
-            for (const texture of [...Object.values(boxTextures), pack, truckTexture, beltTile, yard.texture]) texture.destroy(true);
+            highlight.clear();
+            for (const texture of [...Object.values(boxTextures), ...safeTextures, benchTexture, pack, truckTexture, beltTile, yard.texture]) texture.destroy(true);
             app.destroy({ removeView: true }, { children: true });
         },
     };

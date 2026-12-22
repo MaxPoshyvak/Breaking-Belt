@@ -83,7 +83,7 @@ Before saying a task is done: lint, typecheck and tests must pass.
 
 ## Visual style
 
-- Fine pixel art in the style of `docs/design.pdf`: steel, brick, orange, muted ground colors. Base resolution 640×360, integer scaling, nearest-neighbour filtering.
+- Fine pixel art in the style of `docs/design.pdf`: steel, brick, orange, green grass and wood. Base resolution 640×360, integer scaling, nearest-neighbour filtering.
 - All sprites share one palette, one light direction (top left) and one outline color. Don't mix in sprites from different packs.
 - UI panels look like part of the factory. No glassmorphism, purple gradients, glow blobs, emoji icons or generic SaaS cards.
 - Pixel fonts only for short labels and headings. Longer text uses Onest.

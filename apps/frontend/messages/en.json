@@ -113,11 +113,11 @@
         "applied": "Done, the arm knows"
     },
     "line": {
-        "title": "Line {position, number}",
+        "title": "Arm of line {position, number}",
         "close": "Close"
     },
     "upgrade": {
-        "arm": "Arm speed",
+        "arm": "Speed",
         "armValue": "{rate, plural, one {# box} other {# boxes}} a minute",
         "filter": "Filter",
         "filterValue": "Level {level, number}",
@@ -160,7 +160,6 @@
         "send": "Send for {amount}",
         "sendEmpty": "The truck is empty",
         "byHand": "Choose by hand",
-        "sellHere": "Sell here",
         "sale": {
             "truckTitle": "What goes by truck",
             "marketTitle": "What goes to the black market",
@@ -177,8 +176,13 @@
             "cancel": "Close"
         },
         "guest": "The factory lives in this browser. If you clear its data, the factory is gone.",
-        "openSafe": "Rare box: {title}",
         "region": "Warehouse. The left arrow goes back to the factory.",
-        "help": "Click a box to load it, or drag it into the truck or to the black market."
+        "upgrades": "Upgrades",
+        "amount": "Take",
+        "safeEmpty": "The safe is empty. Rare boxes come here by themselves.",
+        "look": "What is it",
+        "toTruck": "To the truck",
+        "toMarket": "To the black market",
+        "marketEmpty": "The counter is empty"
     }
 }

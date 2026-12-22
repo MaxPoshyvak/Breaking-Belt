@@ -2,6 +2,7 @@ import type { Catch } from '@my-app/engine';
 import { Container, Sprite, TilingSprite, type Texture } from 'pixi.js';
 import { LINE_ARROW_GAP, LINE_BELT_HEIGHT, LINE_SPEED } from '@/entities/belt-event';
 import { drawSign, drawText, YELLOW } from '@/shared/lib/pixi/pixel-art';
+import type { Part } from '@/shared/lib/pixi/highlight';
 import type { TextureCache } from '@/shared/lib/pixi/texture';
 import { armTarget, stepArm, SWING_MS } from './arm-motion';
 import { ARM_BASE, DROP_X, LINE_BELT, lineY, MACHINE, machineX, SIGN } from './layout';
@@ -23,6 +24,7 @@ export interface LineTextures {
     base: Texture;
     arm: readonly Texture[];
     slot: Texture;
+    slotActive: Texture;
     packer: Texture;
     packerStopped: Texture;
 }
@@ -47,6 +49,8 @@ export class LineView {
     private readonly stopSign = new Sprite();
     private readonly machines: { body: Sprite; count: Sprite; x: number }[];
     private readonly riders = new Map<number, Rider>();
+    private readonly base: Sprite;
+    private activeSlot: number | null = null;
     private position = 0.5;
     private drawnAt: number | null = null;
     private readonly y: number;
@@ -62,7 +66,7 @@ export class LineView {
         this.belt.position.set(LINE_BELT.left, this.y + LINE_BELT.top + 4);
         this.back.addChild(this.belt);
 
-        const base = new Sprite(textures.base);
+        const base = (this.base = new Sprite(textures.base));
         base.position.set(ARM_BASE.left, this.y + ARM_BASE.top);
         this.sign.position.set(SIGN.left, this.y + SIGN.top);
         this.machines = model.slots.map((_, index) => {
@@ -89,11 +93,28 @@ export class LineView {
         model.slots.forEach((slot, index) => {
             const { body, count, x } = this.machines[index]!;
             const working = model.stoppedLabel === null ? this.textures.packer : this.textures.packerStopped;
-            body.texture = slot ? working : this.textures.slot;
+            body.texture = slot ? working : index + 1 === this.activeSlot ? this.textures.slotActive : this.textures.slot;
             body.position.set(x, this.y + MACHINE.top - (slot ? PACKER_RISE : 0));
             count.visible = slot !== null;
             if (slot) count.texture = this.texts.get(`count ${slot.waiting}`, () => drawText(slot.waiting, this.labelFont, YELLOW));
         });
+    }
+
+    /** Lights up an empty place, or stops it. */
+    setActiveSlot(slot: number | null) {
+        if (slot === this.activeSlot) return;
+        this.activeSlot = slot;
+        this.setModel(this.model);
+    }
+
+    /** What the highlight goes around: a machine, or the arm with its sign. */
+    parts(slot: number | null): { key: string; parts: Part[] } | null {
+        if (slot !== null) {
+            const body = this.machines[slot - 1]?.body;
+            return this.model.slots[slot - 1] && body ? { key: 'machine', parts: [body] } : null;
+        }
+        const key = `arm ${this.textures.arm.indexOf(this.arm.texture)} ${this.model.position} ${this.model.label}`;
+        return { key, parts: [this.base, this.arm, this.sign] };
     }
 
     resize(width: number) {

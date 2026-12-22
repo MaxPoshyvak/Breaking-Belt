@@ -1,21 +1,35 @@
-/** Where things stand in the warehouse, in art pixels. Based on docs/design.pdf, with a shelf for every type. */
-export const SHELF = { width: 118, height: 78, perRow: 5, rows: 2 };
-export const SHELF_PLACES = [
-    { x: 8, y: 34 },
-    { x: 132, y: 34 },
-    { x: 256, y: 34 },
-    { x: 8, y: 120 },
-    { x: 132, y: 120 },
-    { x: 256, y: 120 },
-] as const;
-export const SAFE = { x: 8, y: 206, width: 118, height: 78 };
-/** Middle of a place in the safe, from its top left corner. */
-export const safeBox = (index: number) => ({ x: 22 + index * 37, y: 46 });
-export const MARKET = { x: 132, y: 206, width: 118, height: 78 };
+/** Where things stand in the warehouse, in art pixels. Goods are kept on the left and sold on the right. */
 export const YARD_WIDTH = 384;
+
+/** One rack with a bay for every type. */
+export const RACK = { x: 8, y: 36, columns: 3, rows: 2 };
+export const BAY = { width: 122, height: 77, label: 14, perRow: 5, rows: 2 };
+export const bayAt = (index: number) => ({
+    x: RACK.x + (index % RACK.columns) * BAY.width,
+    y: RACK.y + Math.floor(index / RACK.columns) * BAY.height,
+});
+/** Middle of a box, from the top left corner of its bay. */
+export const boxInBay = (index: number) => ({
+    x: 17 + (index % BAY.perRow) * 22,
+    y: BAY.label + (index < BAY.perRow ? 20 : 48),
+});
+
+/** Small things on the floor. The sign of each one stands under it. */
+export const SAFE = { x: 22, y: 236, width: 42, height: 42 };
+export const WORKBENCH = { x: 100, y: 240, width: 72, height: 38 };
 /** Boxes from the factory arrive here. */
-export const INTAKE = { y: 304, width: 310, height: 23 };
-export const TRUCK = { x: 414, y: 58, width: 188, height: 84 };
+export const INTAKE = { y: 306, width: 330, height: 23 };
+
+export const SALES_X = 414;
+export const TRUCK = { x: SALES_X, y: 58, width: 188, height: 84 };
 /** The inside of the trailer: places for boxes from the bottom left. */
 export const TRAILER = { x: 424, y: 126, perRow: 6, rows: 3, stepX: 20, stepY: 17 };
-export const TRUCK_SIGN = { x: 414, y: 34 };
+export const TRUCK_SIGN = { x: SALES_X, y: 34 };
+export const TRUCK_BUTTONS_Y = 148;
+
+export const MARKET = { x: SALES_X, width: 188, height: 72, places: 8 };
+/** The buttons of the truck, in CSS pixels. They do not shrink with the picture, so what is under them moves. */
+const TRUCK_BUTTONS_PX = 116;
+export const marketY = (unit: number): number => TRUCK_BUTTONS_Y + Math.ceil(TRUCK_BUTTONS_PX / unit);
+/** Middle of a box on the counter, from the top left corner of the market. */
+export const boxOnCounter = (index: number) => ({ x: 20 + index * 21, y: 43 });

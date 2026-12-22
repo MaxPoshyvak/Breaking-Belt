@@ -28,10 +28,14 @@ export const ARM_BASE = { left: 128, top: -9 };
 export const SIGN = { left: 132, top: 19 };
 /** The arm puts boxes down here. */
 export const DROP_X = 176;
+export const CAT = { x: 14, y: 86 };
 export const MACHINE = { width: 59, top: -30, height: 50 };
 const FIRST_MACHINE_X = 241;
 const MACHINE_GAP = 108;
 export const machineX = (slot: number): number => FIRST_MACHINE_X + (slot - 1) * MACHINE_GAP;
+
+/** Top of the sign that sells the next line. */
+export const newLineY = (lines: number): number => lineY(lines + 1) - 26;
 
 /** Room for `rows` lines, so the last one is not cut off. */
 export const worldHeight = (rows: number, viewportHeight: number): number =>

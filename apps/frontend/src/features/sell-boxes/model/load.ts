@@ -45,3 +45,10 @@ export const keepInStock = (load: Load, factory: FactoryState): Load => ({
         .filter(({ count }) => count > 0),
     safeEventIds: load.safeEventIds.filter((id) => factory.safe.some(({ eventId }) => eventId === id)),
 });
+
+/** The factory without the boxes that are already chosen for another way of selling. */
+export const takeOut = (factory: FactoryState, { stacks, safeEventIds }: Load): FactoryState => ({
+    ...factory,
+    stacks: stacks.reduce((rest, stack) => changeStack(rest, { ...stack, count: -stack.count }), factory.stacks),
+    safe: factory.safe.filter(({ eventId }) => !safeEventIds.includes(eventId)),
+});

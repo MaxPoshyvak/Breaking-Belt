@@ -49,10 +49,9 @@ export const drawPacker = (lamp: string): HTMLCanvasElement => {
 };
 
 /** A place for a machine: a dashed frame with a plus. */
-export const drawEmptySlot = (): HTMLCanvasElement => {
+export const drawEmptySlot = (color: string): HTMLCanvasElement => {
     const { width, height } = MACHINE;
     const { canvas, context } = createCanvas(width, height);
-    const color = '#c49638';
     for (let x = 0; x < width; x += 7) {
         fill(context, color, x, 0, Math.min(4, width - x), 2);
         fill(context, color, x, height - 2, Math.min(4, width - x), 2);
