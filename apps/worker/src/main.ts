@@ -28,6 +28,8 @@ const lead = async () => {
     await world.start();
     const jobs = await startJobs(env.REDIS_URL, [
         { name: 'poll-stories', everyMs: 5 * MINUTE_MS, run: () => world.pollStories() },
+        // Every hour, so a worker that was off at midnight still sets the prices of the day.
+        { name: 'update-prices', everyMs: 60 * MINUTE_MS, run: () => store.updatePrices(new Date()) },
         {
             name: 'delete-old',
             everyMs: 60 * MINUTE_MS,

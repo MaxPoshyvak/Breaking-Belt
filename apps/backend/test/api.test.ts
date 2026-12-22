@@ -1,38 +1,18 @@
-import 'reflect-metadata';
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:test';
-import type { INestApplication } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { BELT_CHANNEL } from '@my-app/types';
 import Redis from 'ioredis';
-import { AppModule } from '../src/app.module';
-import type { Env } from '../src/config/env';
-import { PrismaService } from '../src/modules/prisma/prisma.service';
-import { setupApp } from '../src/setup-app';
-
-/** These need a real database and Redis. CI has both; locally set the two variables (tables are emptied!). */
-const databaseUrl = process.env.TEST_DATABASE_URL;
-const redisUrl = process.env.TEST_REDIS_URL;
+import type { PrismaService } from '../src/modules/prisma/prisma.service';
+import { databaseUrl, redisUrl, startApi } from './start-api';
 
 describe.skipIf(!databaseUrl || !redisUrl)('API', () => {
-    let app: INestApplication;
+    let app: NestExpressApplication;
     let prisma: PrismaService;
     let api: string;
     const redis = redisUrl ? new Redis(redisUrl) : undefined;
 
     beforeAll(async () => {
-        const env: Env = {
-            NODE_ENV: 'test',
-            PORT: 0,
-            DATABASE_URL: databaseUrl!,
-            REDIS_URL: redisUrl!,
-            CORS_ORIGINS: ['https://game.example'],
-        };
-        const module = await Test.createTestingModule({ imports: [AppModule.forRoot(env)] }).compile();
-        app = module.createNestApplication({ forceCloseConnections: true, logger: false });
-        setupApp(app, env);
-        await app.listen(0);
-        api = `${await app.getUrl()}/api`.replace('[::1]', 'localhost');
-        prisma = app.get(PrismaService);
+        ({ app, url: api, prisma } = await startApi());
     });
     beforeEach(async () => {
         await prisma.$executeRaw`TRUNCATE "Event", "BeltMinute" RESTART IDENTITY`;
@@ -105,6 +85,20 @@ describe.skipIf(!databaseUrl || !redisUrl)('API', () => {
                 { slotAt: minute - 60_000 + 40_000, box: { eventId: b.id, type: 'edit', title: 'b' } },
             ],
         });
+    });
+
+    test('older boxes come on request, but not from before a guest could catch them', async () => {
+        const [a, b] = [await addEvent('a'), await addEvent('b')];
+        const minute = Math.floor(Date.now() / 60_000) * 60_000;
+        await prisma.beltMinute.createMany({
+            data: [
+                { minute: new Date(minute - 20 * 60_000), boxes: [[0, 'edit', a.id]] },
+                { minute: new Date(minute - 40 * 60_000), boxes: [[0, 'edit', b.id]] },
+            ],
+        });
+        const answer = await fetch(`${api}/belt/recent?since=${minute - 60 * 60_000}`);
+        const { data } = (await answer.json()) as { data: { slots: { box: { title: string } }[] } };
+        expect(data.slots.map(({ box }) => box.title)).toEqual(['a']);
     });
 
     test('two browsers get the same slot, and health follows the worker', async () => {

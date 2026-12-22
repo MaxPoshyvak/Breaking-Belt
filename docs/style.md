@@ -15,7 +15,7 @@ How the game looks. Measured from the pictures in `docs/design.pdf`, which are t
 | Main belt | 31 wide, 39 with rails |
 | Line belt | 23 high |
 | Concrete strip under a line | 60 high |
-| Distance between lines | 86 |
+| Distance between lines | 84, exactly three places on the main belt |
 | Machine | 58×48, the antenna and the hopper stick out above |
 | Empty slot | 60×48, dashed |
 | Furnace | 72×54, plus the chimney |

@@ -36,3 +36,102 @@ model TypeDayCount {
 
   @@id([type, day])
 }
+
+/// Price multiplier of a type from this UTC day on, in thousandths. The last row is the price of today.
+model TypePrice {
+  type       String
+  day        DateTime @db.Date
+  multiplier Int
+
+  @@id([type, day])
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  isGuest      Boolean  @default(true)
+  /// Raising it makes every token of the user useless.
+  tokenVersion Int      @default(0)
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  lastSeenAt   DateTime @default(now()) @db.Timestamptz(3)
+  factory      Factory?
+}
+
+model Factory {
+  id             String        @id @default(uuid()) @db.Uuid
+  userId         String        @unique @db.Uuid
+  moneyCents     BigInt
+  warehouseLevel Int
+  truckLevel     Int
+  truckReadyAt   DateTime      @db.Timestamptz(3)
+  /// The factory is calculated up to this moment.
+  settledAt      DateTime      @db.Timestamptz(3)
+  /// Belt slots emptied by lower lines while the box is still on its way up. At most a few numbers.
+  takenSlots     Json
+  version        Int           @default(0)
+  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lines          Line[]
+  machines       LineMachine[]
+  stacks         Stack[]
+  safeItems      SafeItem[]
+  actions        ActionLog[]
+}
+
+/// Lines are numbered from 1 at the top. The number never changes.
+model Line {
+  factoryId   String   @db.Uuid
+  position    Int
+  armLevel    Int
+  filterLevel Int
+  filter      Json
+  armReadyAt  DateTime @db.Timestamptz(3)
+  /// Boxes that wait for the packer, by type.
+  packBuffer  Json
+  factory     Factory  @relation(fields: [factoryId], references: [id], onDelete: Cascade)
+
+  @@id([factoryId, position])
+}
+
+model LineMachine {
+  factoryId String  @db.Uuid
+  line      Int
+  slot      Int
+  kind      String
+  factory   Factory @relation(fields: [factoryId], references: [id], onDelete: Cascade)
+
+  @@id([factoryId, line, slot])
+}
+
+model Stack {
+  factoryId String  @db.Uuid
+  type      String
+  packed    Boolean
+  count     Int
+  factory   Factory @relation(fields: [factoryId], references: [id], onDelete: Cascade)
+
+  @@id([factoryId, type, packed])
+}
+
+/// Title and link are copied, so a box in the safe outlives its event.
+model SafeItem {
+  factoryId String   @db.Uuid
+  eventId   Int
+  type      String
+  title     String
+  url       String
+  caughtAt  DateTime @db.Timestamptz(3)
+  factory   Factory  @relation(fields: [factoryId], references: [id], onDelete: Cascade)
+
+  @@id([factoryId, eventId])
+}
+
+/// Answers of the last 24 hours, so a repeated request changes nothing.
+model ActionLog {
+  factoryId      String   @db.Uuid
+  idempotencyKey String   @db.Uuid
+  response       Json
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+  factory        Factory  @relation(fields: [factoryId], references: [id], onDelete: Cascade)
+
+  @@id([factoryId, idempotencyKey])
+  @@index([createdAt])
+}

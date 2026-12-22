@@ -1,6 +1,8 @@
-import { SLOT_SECONDS } from './balance';
+import { BELT_LEAD_SECONDS, SLOT_SECONDS } from './balance';
 
 export const SLOT_MS = SLOT_SECONDS * 1000;
+/** Slots are filled and announced this long before their time. */
+export const BELT_LEAD_MS = BELT_LEAD_SECONDS * 1000;
 const MINUTE_MS = 60_000;
 
 /** Start of the slot that contains `time`. All times are in milliseconds since the epoch. */

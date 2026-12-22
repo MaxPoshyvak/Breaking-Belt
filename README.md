@@ -11,7 +11,7 @@ bun install
 bun run dev                          # http://localhost:3000
 ```
 
-`bun run dev` does the rest: opens Docker if it is closed (on a Mac), makes the missing `.env` files, starts PostgreSQL
+`bun run dev` does the rest: installs new packages, opens Docker if it is closed (on a Mac), fills the `.env` files, starts PostgreSQL
 and Redis, updates the tables and runs the apps.
 
 Checks: `bun run lint`, `bun run typecheck`, `bun run test`. The tests that need PostgreSQL and Redis are skipped

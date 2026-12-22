@@ -1,5 +1,6 @@
 import { Controller, Get, Header, ServiceUnavailableException } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
+import { BELT_LEAD_MS } from '@my-app/engine';
 import type { Health } from '@my-app/types';
 import { apiError } from '../../common/api-error';
 import { BeltFeed } from '../belt/belt-feed';
@@ -17,7 +18,7 @@ export class HealthController {
     @Header('Cache-Control', 'no-store')
     check(): Health {
         const { lastSlotAt } = this.feed;
-        if (lastSlotAt === null || Date.now() - lastSlotAt > MAX_SILENCE_MS) {
+        if (lastSlotAt === null || Date.now() + BELT_LEAD_MS - lastSlotAt > MAX_SILENCE_MS) {
             throw new ServiceUnavailableException(apiError('BELT_STOPPED', 'The belt has stopped'));
         }
         return { lastSlotAt };

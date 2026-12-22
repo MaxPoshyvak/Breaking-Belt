@@ -1,4 +1,4 @@
-import { SLOT_MS, slotPosition, slotStart } from '@my-app/engine';
+import { BELT_LEAD_MS, SLOT_MS, slotPosition, slotStart } from '@my-app/engine';
 import type { BeltSlot } from '@my-app/types';
 import { errorText, log } from '../lib/log';
 import { sleep } from '../lib/sleep';
@@ -11,7 +11,10 @@ export interface BeltStore {
 
 export type PublishSlot = (slot: BeltSlot) => Promise<void>;
 
-/** Fills one place of the belt every 2 seconds. A slot that was missed is never filled later. */
+/**
+ * Fills one place of the belt every 2 seconds, some time before a box in it can reach an arm. So browsers can show it
+ * coming, and nobody settles a slot that is still being saved. A slot that was missed is never filled later.
+ */
 export class BeltBuilder {
     private readonly stopped = new AbortController();
     private running: Promise<void> | undefined;
@@ -39,12 +42,12 @@ export class BeltBuilder {
             const slotAt = slotStart(Date.now());
             if (slotAt <= last) continue; // The timer fired a moment early.
             last = slotAt;
-            await this.fill(slotAt);
+            await this.fill(slotAt + BELT_LEAD_MS);
         }
     }
 
     async fill(slotAt: number) {
-        const event = this.pool.take(slotAt);
+        const event = this.pool.take(slotAt - BELT_LEAD_MS);
         let box: BeltSlot['box'] = null;
         if (event) {
             const { minute, slot } = slotPosition(slotAt);

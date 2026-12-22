@@ -12,7 +12,7 @@
         "build": "turbo run build",
         "lint": "eslint .",
         "typecheck": "turbo run typecheck",
-        "test": "turbo run test --concurrency=1",
+        "test": "bun test scripts && turbo run test --concurrency=1",
         "db:migrate": "bun run --cwd packages/database migrate",
         "db:deploy": "bun run --cwd packages/database deploy",
         "ai:not-a-release": "bun run --cwd apps/worker not-a-release"

@@ -1,9 +1,10 @@
 /**
  * `bun run dev`: gets everything the game needs, then runs the apps.
- * Opens Docker if it is closed, starts PostgreSQL and Redis, updates the tables.
+ * Installs packages, fills the `.env` files, opens Docker if it is closed, starts PostgreSQL and Redis, updates the tables.
  */
-import { copyFileSync, existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { completeEnv } from './env-file';
 
 const ROOT = join(import.meta.dir, '..');
 const ENV_FOLDERS = ['apps/backend', 'apps/worker', 'apps/frontend', 'packages/database'];
@@ -29,11 +30,23 @@ process.env.PATH = `${process.env.PATH}:${dirname(docker)}`;
 const dockerAnswers = () =>
     Bun.spawnSync([docker, 'info'], { env: process.env, stdout: 'ignore', stderr: 'ignore', timeout: 10_000 }).success;
 
-for (const folder of ENV_FOLDERS) {
-    const file = join(ROOT, folder, '.env');
-    if (existsSync(file)) continue;
-    copyFileSync(`${file}.example`, file);
-    say(`Made ${folder}/.env from .env.example`);
+// After `git pull` there may be new packages.
+if (!run(['bun', 'install'])) stop('Could not install the packages. The reason is above.');
+
+const envFiles = ENV_FOLDERS.map((folder) => {
+    const path = join(ROOT, folder, '.env');
+    return {
+        path,
+        name: `${folder}/.env`,
+        text: existsSync(path) ? readFileSync(path, 'utf8') : '',
+        example: readFileSync(`${path}.example`, 'utf8'),
+    };
+});
+for (const [index, text] of completeEnv(envFiles).entries()) {
+    const file = envFiles[index]!;
+    if (text === file.text) continue;
+    await Bun.write(file.path, text);
+    say(`Added what was missing to ${file.name}`);
 }
 
 if (!dockerAnswers()) {

@@ -382,6 +382,10 @@ A running log of what changed and why — so future-you never has to ask "wait, 
 | 2026-12-22 | `bun test` is the test runner everywhere | Already in the stack, runs TypeScript and Nest decorators without any setup |
 | 2026-12-22 | The worker runs its TypeScript directly with Bun, without a build step | One long-lived process, nothing to bundle |
 | 2026-12-22 | The language is switched in the browser: texts are swapped, the address and cookie follow, no navigation | A normal link to `/uk` would build the page again and reset the scene |
+| 2026-12-22 | The worker fills the belt 30 seconds ahead | The picture and the server's count are the same thing, without a delay on the client and without a race between saving and settling |
+| 2026-12-22 | `next-auth` 5 beta | Version 4 does not support the App Router helpers that the token flow in §5 needs |
+| 2026-12-22 | Session helpers (`hasSession`, `startGuestSession`) live in `shared/api`, only the NextAuth config is in `features/sign-in` | `apiClient` and `entities/factory` need them, and imports go only downward |
+| 2026-12-22 | Request limits are counted in the memory of the API | There is one API process. With a second one they move to Redis |
 | 2026-12-22 | Each belt slot is saved when it happens, in one SQL statement, before it is published | Players never see a box the server does not know, and a crash loses at most one slot |
 
 > ✍️ Add a new row every time you make an architectural decision that deviates from the current standard — this table, kept honest, is what makes the file an actual "Single Source of Truth" instead of a snapshot of good intentions.

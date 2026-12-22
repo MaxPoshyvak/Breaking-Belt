@@ -20,6 +20,8 @@ POSTGRES_DB=breaking_belt
 DATABASE_URL=postgresql://game:<the same password>@db:5432/breaking_belt
 CORS_ORIGINS=https://<game>.vercel.app
 PUBLIC_URL=https://<game>.vercel.app
+JWT_SECRET=<openssl rand -hex 32>
+SERVER_SECRET=<openssl rand -hex 32, the same one goes to Vercel>
 ```
 
 3. `/opt/breaking-belt/backup.sh` is a copy of `deploy/backup.sh`, started daily by the crontab of the user `deploy`.
@@ -37,7 +39,11 @@ The daily copy also goes outside the machine once `env/backup.env` has `BACKUP_U
 
 ## Vercel
 
-One variable: `NEXT_PUBLIC_API_URL=https://breaking-belt.88-96-34-23.sslip.io/api`. A push to `main` deploys by itself.
+A push to `main` deploys by itself. Set new variables here and on the machine before that. The game needs three:
+
+- `NEXT_PUBLIC_API_URL=https://breaking-belt.88-96-34-23.sslip.io/api`
+- `AUTH_SECRET`: `openssl rand -hex 32`
+- `SERVER_SECRET`: the same as on the machine. With it the API believes the visitor address that the frontend passes on, so the limit on new guests counts visitors and not Vercel.
 
 ## Alerts
 
