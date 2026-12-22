@@ -113,7 +113,7 @@ Products of the combiner. The PDF has no pictures of them, these are our own:
 
 ## Movement
 
-- Boxes move at a steady speed. The arm swings, grips and puts the box down. It is old and rusty: it never stands still between two boxes, it creeps back so slowly that the way back takes the whole cooldown. This changes only the look, not how often it takes a box. Fire has a few frames.
+- Boxes move at a steady speed. The arm swings, grips and puts the box down. It is old and rusty: it creeps back slowly, so the way back takes about the whole cooldown. If the next box is further away, it waits over the main belt and sways a little. When it may not take anything, it rests over its own line, so waiting never looks like slow work. This changes only the look, not how often it takes a box. Fire has a few frames.
 - With `prefers-reduced-motion` only the movement needed to understand the game stays.
 
 - What happens in the game is also seen: a box flares up in the furnace, the packer shakes and presses, the scanner runs a beam over the box, the gear of the combiner turns and the product drops out on the lower line, the notifier sends waves, coins fly after a sale, the truck closes its door and drives away.

@@ -175,6 +175,15 @@ export const drawCounter = (text: string, fontFamily: string): HTMLCanvasElement
     return canvas;
 };
 
+/** The text as it is, or cut with an ellipsis so that it is not wider than `most`. */
+const drawShort = (text: string, fontFamily: string, most: number): HTMLCanvasElement => {
+    let label = drawText(text, fontFamily);
+    for (let kept = [...text].slice(0, -1); label.width > most && kept.length > 0; kept.pop()) {
+        label = drawText(`${kept.join('').trimEnd()}…`, fontFamily);
+    }
+    return label;
+};
+
 export const SIGN_HEIGHT = LABEL.height + 4;
 
 interface SignOptions {
@@ -182,6 +191,8 @@ interface SignOptions {
     value?: string;
     /** The sign is at least this wide. It grows when the text needs more. */
     minWidth?: number;
+    /** The text is cut when the sign would be wider. */
+    maxWidth?: number;
     height?: number;
     color?: string;
 }
@@ -190,11 +201,12 @@ interface SignOptions {
 export const drawSign = (
     text: string,
     fontFamily: string,
-    { value = '', minWidth = 0, height = SIGN_HEIGHT, color = '#31312f' }: SignOptions = {},
+    { value = '', minWidth = 0, maxWidth = Infinity, height = SIGN_HEIGHT, color = '#31312f' }: SignOptions = {},
 ): HTMLCanvasElement => {
-    const label = drawText(text, fontFamily);
     const number = value ? drawText(value, fontFamily, YELLOW) : null;
-    const width = Math.max(minWidth, label.width + (number ? number.width + 6 : 0) + 11);
+    const around = (number ? number.width + 6 : 0) + 11;
+    const label = drawShort(text, fontFamily, maxWidth - around);
+    const width = Math.max(minWidth, label.width + around);
     const { canvas, context } = createCanvas(width, height);
     plate(context, color, 0, 0, width, height);
     fill(context, 'rgb(255 255 255 / 0.15)', 1, 1, width - 2, 1);

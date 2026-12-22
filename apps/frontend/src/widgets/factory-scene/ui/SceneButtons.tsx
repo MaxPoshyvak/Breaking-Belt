@@ -4,6 +4,7 @@ import type { MachinePlace } from '@my-app/types';
 import { useTranslations } from 'next-intl';
 import type { FocusEvent } from 'react';
 import { SIGN_HEIGHT } from '@/shared/lib/pixi/pixel-art';
+import { Plate } from '@/shared/ui/Plate';
 import type { SceneModel, SceneTarget } from '../lib/createFactoryScene';
 import { ARM_BASE, LINE_GAP, lineY, MACHINE, machineX, newLineY, SIGN } from '../lib/layout';
 import { sceneArea } from './scene-area';
@@ -31,7 +32,7 @@ export const SceneButtons = ({ model, onOpenLine, onOpenPlace, onOpenNewLine, on
     });
     return (
         <>
-            {model.lines.map(({ position, label, slots }) => {
+            {model.lines.map(({ position, label, stopLabel, stopReason, slots }) => {
                 const y = lineY(position);
                 return (
                     <div key={position}>
@@ -44,6 +45,25 @@ export const SceneButtons = ({ model, onOpenLine, onOpenPlace, onOpenNewLine, on
                             {...highlight({ kind: 'line', position })}
                             onClick={() => onOpenLine(position)}
                         />
+                        {stopLabel !== null && (
+                            <div className="group absolute z-1" style={sceneArea(SIGN.left, y + SIGN.top + SIGN_HEIGHT, SIGN.maxWidth, SIGN_HEIGHT)}>
+                                <button
+                                    type="button"
+                                    aria-label={`${stopLabel}. ${stopReason}`}
+                                    aria-haspopup="dialog"
+                                    className="block size-full cursor-pointer outline-none"
+                                    {...highlight({ kind: 'line', position })}
+                                    onClick={() => onOpenLine(position)}
+                                />
+                                {/* Above the sign: under the last line there may be no room. No wider than the sign, so the machines stay in sight. */}
+                                <div
+                                    aria-hidden
+                                    className="pointer-events-none absolute inset-x-0 bottom-full hidden group-focus-within:block group-hover:block"
+                                >
+                                    <Plate className="px-3 py-2 text-sm">{stopReason}</Plate>
+                                </div>
+                            </div>
+                        )}
                         {slots.map((machine, index) => {
                             const slot = index + 1;
                             const isCombiner = machine?.kind === 'combiner';

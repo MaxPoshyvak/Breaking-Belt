@@ -46,6 +46,7 @@ Line 1 with a level 1 arm and filter set to Wikipedia, three empty machine slots
 - Pointing at a box or a product shows its name and its price by truck today. After a machine has worked on it, the sign also lists what every machine has added. When a machine makes a thing dearer, the money it added floats up next to it.
 - An empty slot shows `+` and opens the machine picker: a card for every machine with a picture, what it does and its main effect. It fits on a laptop screen without scrolling.
 - Every window has a cross at the top right. The cross and the title stay in sight while the rest scrolls.
+- When a line takes nothing, a short note stands under its sign, never over a machine: "Arm is waiting" or "Warehouse is full". Pointing at it says why, the windows of the line and of the combiner say it in full.
 - HUD: money, warehouse fill, small notices ("Truck is waiting"), one settings button.
 
 ### Warehouse (to the right of the factory, same page)
@@ -211,7 +212,7 @@ Three slots per line, processed left to right.
 - It has one recipe at a time. The first part comes from the upper line, the second from the lower one; a button swaps them. A part on the wrong line rides past, so the player has to plan which line catches what.
 - The product always leaves on the lower line and goes through the machines to the right of the combiner. The upper line goes on with everything that the combiner did not take.
 - It takes only plain boxes and plain products. Scanned things and packs ride past.
-- Each tray holds 10 of its part. A part that has no room is surplus: it rides on through the next machines to the warehouse and is sold as usual. The last half of the warehouse (`COMBINER.keptPercent`) is kept from surplus: from there on the arm leaves it on the belt, so that a long absence still has room for products. There is no setting for this. In a simulation of 8 layouts and nights of 2, 8 and 24 hours, keeping nothing earned 79% of the best result, keeping half 92%, and keeping more left the arms standing in front of a half-empty warehouse.
+- Each tray holds 10 of its part. A part that has no room is surplus: it rides on through the next machines to the warehouse and is sold as usual. The last 20% of the warehouse (`COMBINER.keptPercent`) are kept from surplus: from there on the arm leaves it on the belt, so that a long absence still has room for products. There is no setting for this. It was half at first, but then arms stood in front of a half-empty warehouse. In a simulation of 8 layouts and absences of 2, 8 and 24 hours, keeping nothing earned 81% of the best result, 20% earned 89% and half 95%. Over a night of 8 hours 20% earns 84% and half 92%.
 - Changing the recipe is free. The old parts go to the warehouse, so there must be room for them. When the combiner moves, the parts stay inside.
 
 | Product | Code | Parts | Multiplier | Base price |

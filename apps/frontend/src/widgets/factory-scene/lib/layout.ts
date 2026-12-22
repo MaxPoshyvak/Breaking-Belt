@@ -26,13 +26,15 @@ export const slotY = (slotAt: number, now: number): number =>
 export const STRIP = { left: 128, top: -34, height: 60 };
 export const LINE_BELT = { left: 162, top: -11 };
 export const ARM_BASE = { left: 128, top: -9 };
-export const SIGN = { left: 132, top: 19 };
 /** The arm puts boxes down here. */
 export const DROP_X = 176;
 export const CAT = { x: 12, y: 84 };
 const FIRST_MACHINE_X = 241;
 const MACHINE_GAP = 108;
 export const machineX = (slot: number): number => FIRST_MACHINE_X + (slot - 1) * MACHINE_GAP;
+/** The signs of a line stand one under another at its arm. They end before the first machine, so they never cover it. */
+const SIGN_LEFT = 132;
+export const SIGN = { left: SIGN_LEFT, top: 19, maxWidth: FIRST_MACHINE_X - SIGN_LEFT - 3 };
 
 /** Top of the sign that sells the next line. */
 export const newLineY = (lines: number): number => lineY(lines + 1) - 26;

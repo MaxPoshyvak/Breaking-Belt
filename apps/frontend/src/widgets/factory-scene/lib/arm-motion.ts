@@ -17,18 +17,29 @@ const rusty = (share: number) => share + Math.sin(share * Math.PI * 14) * 0.012;
 
 const ease = (share: number) => share * share * (3 - 2 * share);
 
+/** The way back takes a little longer than the pause of the arm, but not more: a slower arm looks broken. */
+const LONGEST_WAY_BACK = 1.5;
+/** Over the belt it moves a little up and down while it looks for its box. */
+const LOOKING = { share: 0.04, everyMs: 3_200 };
+
 /**
- * Where the arm should be. It carries a box quickly and creeps back so slowly that the way back takes the whole
- * time until the next box, so it never stands still between two boxes (docs/style.md, Movement).
+ * Where the arm should be. It carries a box quickly and creeps back, so it does not stand still between two boxes that
+ * come one after another (docs/style.md, Movement). When the right box is far away, it waits over the main belt.
+ * A `resting` arm takes nothing for now: it stays over its own line and does not reach for boxes.
  */
-export const armTarget = (last: Catch | null, next: Catch | null, now: number, cooldownMs: number): ArmTarget => {
+export const armTarget = (last: Catch | null, next: Catch | null, now: number, cooldownMs: number, resting = false): ArmTarget => {
     if (last && now < last.at + SWING_MS) {
         return { position: ease((now - last.at) / SWING_MS), holds: last };
     }
-    const from = last ? last.at + SWING_MS : now - cooldownMs;
-    const until = next?.at ?? from + cooldownMs;
-    if (now >= until || until <= from) return { position: 0, holds: null };
-    return { position: 1 - rusty((now - from) / (until - from)), holds: null };
+    const put = last ? last.at + SWING_MS : -Infinity;
+    const until = next?.at ?? Infinity;
+    const longest = cooldownMs * LONGEST_WAY_BACK;
+    const from = resting ? Math.max(put, until - longest) : put;
+    if (resting && now < from) return { position: 1, holds: null };
+    const end = Math.min(until, from + longest);
+    if (now < end) return { position: 1 - rusty((now - from) / (end - from)), holds: null };
+    const looking = now < until ? (1 - Math.cos(((now - Math.max(end, 0)) / LOOKING.everyMs) * Math.PI * 2)) / 2 : 0;
+    return { position: looking * LOOKING.share, holds: null };
 };
 
 /** Moves towards the target within one frame. */
