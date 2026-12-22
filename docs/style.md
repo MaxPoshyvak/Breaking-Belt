@@ -93,6 +93,13 @@ Products of the combiner. The PDF has no pictures of them, these are our own:
 | `front_page` | a newspaper with a thick headline and a red picture |
 | `sensation` | a loud yellow burst with an exclamation mark |
 
+## New Year
+
+- The same yard under snow: every tree, bush and stone stays in its place. No new pixel size, outline or light.
+- Snow is a little blue, so white flakes, boxes and signs stay easy to see: ground `#ccd9e6`, heaps `#dbe6f1`, light edge `#f4f8fc`, dark edge `#b4c7db`. Shadows on it are blue.
+- Snow never lies on a belt, on a machine or on a text. It is melted around the furnace.
+- Lights are 2×2 bulbs in red, yellow, blue, green and pink. Every second one shines, and they change places every 0.9 seconds.
+
 ## Interface
 
 - Panels, buttons and signs are parts of the factory: dark steel plates with a 1 pixel outline, a lighter top edge and small rivets in the corners.

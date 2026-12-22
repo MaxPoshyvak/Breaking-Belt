@@ -9,6 +9,9 @@ import { createParticleTextures, Particles } from '@/shared/lib/pixi/particles';
 import { SpritePool } from '@/shared/lib/pixi/sprite-pool';
 import { TextureCache, toTexture } from '@/shared/lib/pixi/texture';
 import type { Viewport } from '@/shared/lib/pixi/viewport';
+import type { Season } from '@/shared/lib/season';
+import { Garlands, isLitAt } from '@/shared/lib/season/Garlands';
+import { Snowfall } from '@/shared/lib/season/Snowfall';
 import { playSound, type SoundName } from '@/shared/lib/sound';
 import { findFlights, flightAt, type Flight, type Placed } from './flights';
 import { drawBay, drawEyes, drawMarket, drawMouse, drawPipeLight, drawSafe, drawSorter, drawWorkbench, drawYard, EYES } from './furniture';
@@ -30,6 +33,16 @@ import {
     WORKBENCH,
 } from './layout';
 import { TruckView } from './truck-view';
+import {
+    drawFloorTree,
+    drawMarketSnow,
+    drawTruckSnow,
+    FLOOR_TREE,
+    RISE,
+    ROAD_X,
+    TRUCK_SNOW,
+    WALL_GARLAND,
+} from './winter';
 
 /** One box that can be pressed or dragged. `eventId` is set for a box from the safe. */
 export interface BoxRef extends Goods {
@@ -86,6 +99,8 @@ interface Options {
     model: WarehouseModel;
     labelFont: string;
     calm: boolean;
+    /** Changes only the look. */
+    season: Season | null;
 }
 
 /** A box rides this far in the factory before it is seen here, in art pixels. */
@@ -110,7 +125,7 @@ interface Drawn {
 
 /** Draws the warehouse. It knows neither prices nor rules: it only shows the model it gets. */
 export const createWarehouseScene = async (options: Options): Promise<WarehouseScene> => {
-    const { host, labelFont, calm } = options;
+    const { host, labelFont, calm, season } = options;
     let { viewport, model } = options;
     const app = await createPixiApp(host, viewport);
     const goodsTextures = new GoodsTextures();
@@ -177,11 +192,49 @@ export const createWarehouseScene = async (options: Options): Promise<WarehouseS
     const boxes = new Container();
     const pool = new SpritePool(boxes);
     app.stage.addChild(yard, mouse, intake, rack, safe, safeSign, bench, benchSign, market, eyes, truck.back, truckSign, boxes, truck.front, sorter, lights, smokeLayer);
+    const winter = season === 'newYear' ? createWinter() : null;
     const highlight = new Highlight(app.stage);
     const dragged = new Sprite();
     const draggedCount = new Sprite();
     const drag = new Container({ children: [dragged, draggedCount], visible: false });
     app.stage.addChild(coinLayer, drag);
+
+    /** The New Year look: a tree, lights and snow. */
+    function createWinter() {
+        const trees = [false, true].map((isLit) => toTexture(drawFloorTree(isLit)));
+        const tree = new Sprite(trees[1]);
+        tree.position.set(FLOOR_TREE.x, FLOOR_TREE.y);
+        const garlands = new Garlands(calm);
+        garlands.hang([WALL_GARLAND]);
+        const marketTexture = toTexture(drawMarketSnow());
+        const marketSnow = new Sprite(marketTexture);
+        marketSnow.x = MARKET.x;
+        const truckTextures = TRUCK_SNOW.map((part) => toTexture(drawTruckSnow(part)));
+        TRUCK_SNOW.forEach(({ x, y }, index) => truck.putOn(truckTextures[index]!, x, y - RISE));
+        const snowfall = calm ? null : new Snowfall();
+        app.stage.addChildAt(garlands.container, app.stage.getChildIndex(yard) + 1);
+        app.stage.addChildAt(tree, app.stage.getChildIndex(mouse));
+        app.stage.addChildAt(marketSnow, app.stage.getChildIndex(market) + 1);
+        // Behind the truck and the market, so it never covers their texts.
+        if (snowfall) app.stage.addChildAt(snowfall.container, app.stage.getChildIndex(market));
+        return {
+            resize: ({ width, height }: Viewport) => {
+                marketSnow.y = market.y - RISE;
+                snowfall?.resize(ROAD_X, width - ROAD_X, height);
+            },
+            draw: () => {
+                const clock = Date.now();
+                garlands.draw(clock);
+                snowfall?.draw(clock);
+                if (!calm) tree.texture = trees[isLitAt(clock, 1) ? 1 : 0]!;
+            },
+            destroy: () => {
+                garlands.destroy();
+                snowfall?.destroy();
+                for (const texture of [...trees, ...truckTextures, marketTexture]) texture.destroy(true);
+            },
+        };
+    }
 
     /** What the truck took with it. */
     let sent: readonly BoxRef[] = [];
@@ -275,10 +328,11 @@ export const createWarehouseScene = async (options: Options): Promise<WarehouseS
         const isSame = yard.texture !== Texture.EMPTY && next.width === viewport.width && next.height === viewport.height;
         viewport = next;
         market.y = marketY(next.unit);
+        winter?.resize(next);
         resizePixiApp(app, next);
         if (isSame) return;
         const old = yard.texture;
-        yard.texture = toTexture(drawYard(next.width, next.height));
+        yard.texture = toTexture(drawYard(next.width, next.height, season));
         if (old !== Texture.EMPTY) old.destroy(true);
     };
 
@@ -428,6 +482,7 @@ export const createWarehouseScene = async (options: Options): Promise<WarehouseS
         drawPipe(clock);
         drawDealer(clock);
         drawMouseRun(clock);
+        winter?.draw();
         smoke.draw(seconds);
         coins.draw(seconds);
         showHighlight();
@@ -476,6 +531,7 @@ export const createWarehouseScene = async (options: Options): Promise<WarehouseS
             goodsTextures.clear();
             highlight.clear();
             truck.destroy();
+            winter?.destroy();
             const textures = [
                 ...Object.values(particleTextures).flatMap((group) => Object.values<Texture>(group)),
                 ...[safeTextures, sorterTextures, mouseFrames].flat(),

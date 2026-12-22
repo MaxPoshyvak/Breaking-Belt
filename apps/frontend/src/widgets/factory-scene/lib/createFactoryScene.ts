@@ -10,11 +10,15 @@ import { SpritePool } from '@/shared/lib/pixi/sprite-pool';
 import { createParticleTextures, Particles } from '@/shared/lib/pixi/particles';
 import { TextureCache, toTexture } from '@/shared/lib/pixi/texture';
 import type { Viewport } from '@/shared/lib/pixi/viewport';
+import type { Season } from '@/shared/lib/season';
+import { Garlands } from '@/shared/lib/season/Garlands';
+import { Snowfall } from '@/shared/lib/season/Snowfall';
 import { playSound } from '@/shared/lib/sound';
 import { drawClaw } from './arm';
 import { Carried, type Move } from './carried';
+import { HAT_RISE, withHat } from './cat-hat';
 import { drawFireLight, drawFlames, FIRE_LIGHT, FLAME } from './furnace';
-import { BELT, BURN_Y, CAT, CHIMNEY, FURNACE, LINE_GAP, MACHINE, MOUTH, newLineY, SIGN, SLOT_GAP, slotY, worldHeight } from './layout';
+import { BELT, BURN_Y, CAT, CHIMNEY, FURNACE, LINE_GAP, lineY, MACHINE, MOUTH, newLineY, SIGN, SLOT_GAP, slotY, STRIP, worldHeight } from './layout';
 import { ArmTextureCache, LineView, type LineEvents, type LineModel } from './line-view';
 import {
     drawBeam,
@@ -58,6 +62,8 @@ interface Options {
     model: SceneModel;
     labelFont: string;
     calm: boolean;
+    /** Changes only the look of the yard. */
+    season: Season | null;
 }
 
 /** A thing that can be pressed. */
@@ -132,7 +138,8 @@ interface Drawn {
 
 /** Draws the belt, the lines and the furnace. It knows nothing about the rules of the game. */
 export const createFactoryScene = async (options: Options): Promise<FactoryScene> => {
-    const { host, timeline, source, labelFont, calm } = options;
+    const { host, timeline, source, labelFont, calm, season } = options;
+    const isWinter = season === 'newYear';
     let { viewport, model } = options;
     const app = await createPixiApp(host, viewport);
 
@@ -186,27 +193,32 @@ export const createFactoryScene = async (options: Options): Promise<FactoryScene
     fire.position.set(MOUTH.left + 2, FURNACE.bottom - 1 - FLAME.height);
     const fireLight = new Sprite(fireLights[0]);
     fireLight.position.set(FIRE_LIGHT.x, FIRE_LIGHT.y);
-    const meadow = new Meadow(calm);
+    const meadow = new Meadow(calm, season);
+    const garlands = isWinter ? new Garlands(calm) : null;
+    const snowfall = isWinter && !calm ? new Snowfall() : null;
     const sparkLayer = new Container();
     const sparks = new Particles(sparkLayer);
     const airLayer = new Container();
     const air = new Particles(airLayer);
     const cloudShade = toTexture(drawCloudShade());
-    const clouds = CLOUDS.map(() => new Sprite({ texture: cloudShade, alpha: 0.1 }));
+    const clouds = CLOUDS.map(() => new Sprite({ texture: cloudShade, alpha: isWinter ? 0.05 : 0.1 }));
     const sign = new Sprite();
     world.addChild(background, meadow.container, belt, fireLight, lineBacks, boxes, fire, lineFronts, sparkLayer, ...clouds, airLayer, newLineSign);
+    if (garlands) world.addChildAt(garlands.container, world.getChildIndex(fireLight));
     const highlight = new Highlight(world);
     world.addChild(sign);
     const catArt = drawCat();
-    const catFrames = catArt.sleep.map(toTexture);
-    const catTwitch = toTexture(catArt.twitch);
+    const dressCat = (art: HTMLCanvasElement) => toTexture(isWinter ? withHat(art) : art);
+    const catFrames = catArt.sleep.map(dressCat);
+    const catTwitch = dressCat(catArt.twitch);
     const cat = new Sprite(catFrames[0]);
-    cat.position.set(CAT.x, CAT.y);
+    cat.position.set(CAT.x, CAT.y - (isWinter ? HAT_RISE : 0));
     const butterflyFrames = drawButterfly().map(toTexture);
-    const butterflies = calm ? [] : BUTTERFLIES.map(() => new Sprite());
+    const butterflies = calm || isWinter ? [] : BUTTERFLIES.map(() => new Sprite());
     world.addChildAt(cat, 1);
     world.addChildAt(new Container({ children: butterflies }), world.children.length);
     app.stage.addChild(world);
+    if (snowfall) app.stage.addChild(snowfall.container);
 
     let lines: LineView[] = [];
     let backgroundKey = '';
@@ -293,7 +305,12 @@ export const createFactoryScene = async (options: Options): Promise<FactoryScene
         backgroundKey = key;
         const old = background.texture;
         const positions = model.lines.map(({ position }) => position);
-        background.texture = toTexture(drawBackground(viewport.width, height, positions));
+        background.texture = toTexture(drawBackground(viewport.width, height, positions, season));
+        garlands?.hang([
+            { x: FURNACE.left, y: FURNACE.top + 1, width: FURNACE.width },
+            // Along the lines, behind the machines.
+            ...positions.map((line) => ({ x: STRIP.left + 4, y: lineY(line) + STRIP.top + 3, width: viewport.width - STRIP.left })),
+        ]);
         meadow.plant(viewport.width, height, takenAreas(viewport.width, height, positions));
         if (old !== Texture.EMPTY) old.destroy(true);
         belt.height = height - BELT.top;
@@ -326,6 +343,7 @@ export const createFactoryScene = async (options: Options): Promise<FactoryScene
     const resize = (next: Viewport) => {
         viewport = next;
         resizePixiApp(app, next);
+        snowfall?.resize(0, next.width, next.height);
         layout();
     };
 
@@ -484,6 +502,8 @@ export const createFactoryScene = async (options: Options): Promise<FactoryScene
             ? catTwitch
             : catFrames[Math.floor(clock / (calm ? CAT_BREATH_MS * 2 : CAT_BREATH_MS)) % catFrames.length]!;
         meadow.draw(clock);
+        garlands?.draw(clock);
+        snowfall?.draw(clock, scroll);
         clouds.forEach((sprite, index) => {
             const { start, top, speed } = CLOUDS[index]!;
             const way = viewport.width + sprite.width;
@@ -578,6 +598,8 @@ export const createFactoryScene = async (options: Options): Promise<FactoryScene
             highlight.clear();
             arms.clear();
             meadow.clear();
+            garlands?.destroy();
+            snowfall?.destroy();
             const { waves, combiner, gears, ...single } = lineTextures;
             goodsTextures.clear();
             const textures = [

@@ -72,6 +72,24 @@ export const noise = (
     }
 };
 
+/** A soft spot of another shade. Its edge is broken into single pixels instead of a blur. */
+export const drawPatch = (
+    context: Context,
+    color: string,
+    x: number,
+    y: number,
+    half: number,
+    random: () => number,
+) => {
+    const tall = half * 0.55;
+    for (let row = -Math.ceil(tall); row <= tall; row++) {
+        for (let column = -half; column <= half; column++) {
+            const far = (column / half) ** 2 + (row / tall) ** 2;
+            if (far < 1 && random() > far * far) fill(context, color, x + column, y + row, 1, 1);
+        }
+    }
+};
+
 /** Planks with nails. `isTall`: the planks go across a vertical belt. */
 export const drawPlanks = (context: Context, x: number, y: number, width: number, height: number, plank: number) => {
     const random = createRandom(x * 13 + y * 7 + 5);

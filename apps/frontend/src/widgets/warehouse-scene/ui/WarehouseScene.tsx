@@ -17,6 +17,7 @@ import {
 } from '@/features/sell-boxes';
 import { LABEL } from '@/shared/lib/pixi/pixel-art';
 import type { Viewport } from '@/shared/lib/pixi/viewport';
+import { seasonAt } from '@/shared/lib/season';
 import { Button } from '@/shared/ui/Button';
 import type { BoxRef, Thing, WarehouseScene as Scene, Zone } from '../lib/createWarehouseScene';
 import { MARKET, marketY, SAFE, SALES_X, TRUCK_BUTTONS_Y, WORKBENCH, YARD_WIDTH } from '../lib/layout';
@@ -92,6 +93,7 @@ const Content = ({ timeline, viewport, labelFont, isPaused, onOpenBox, snapshot 
             model,
             labelFont,
             calm: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+            season: seasonAt(Date.now()),
         });
     });
     const syncScene = useEffectEvent((created: Scene) => {

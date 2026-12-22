@@ -1,4 +1,5 @@
 import { createCanvas, disc, fill, INK, lean, plate, withOutline, type Context } from '@/shared/lib/pixi/pixel-art';
+import { drawPineShape } from '@/shared/lib/pixi/pine';
 import { createRandom } from '@/shared/lib/random';
 
 const SHADE = 'rgb(20 34 18 / 0.35)';
@@ -46,7 +47,7 @@ const drawShade = (context: Context, x: number, y: number, half: number) => {
 };
 
 /** A picture and the point in it that stands on the ground. */
-interface Drawing {
+export interface Drawing {
     canvas: HTMLCanvasElement;
     /** The shadow stays where it is when the wind blows. */
     shade?: HTMLCanvasElement;
@@ -54,19 +55,19 @@ interface Drawing {
     footY: number;
 }
 
-const canvasFor = (width: number, height: number, footX: number, footY: number) => ({
+export const canvasFor = (width: number, height: number, footX: number, footY: number) => ({
     ...createCanvas(width, height),
     footX,
     footY,
 });
 
-const shadeFor = ({ canvas, footX, footY }: Drawing, half: number) => {
+export const shadeFor = ({ canvas, footX, footY }: Drawing, half: number) => {
     const shade = createCanvas(canvas.width, canvas.height);
     drawShade(shade.context, footX, footY, half);
     return shade.canvas;
 };
 
-const drawTree = (look: number): Drawing => {
+export const drawTree = (look: number): Drawing => {
     const { leaves, trunk } = CROWNS[look % CROWNS.length]!;
     const art = canvasFor(44, 50, 21, 45);
     const { context } = art;
@@ -83,29 +84,12 @@ const drawTree = (look: number): Drawing => {
 };
 
 const drawPine = (look: number): Drawing => {
-    const [dark, middle, light] = look % 2 ? ['#24503c', '#336b4c', '#4f8d62'] : ['#2a5a40', '#3c7853', '#5b9b6c'];
-    const { canvas, context } = createCanvas(30, 42);
-    const random = createRandom(look * 31 + 7);
-    fill(context, '#6b4528', 13, 34, 4, 8);
-    fill(context, '#8a5c37', 13, 34, 1, 8);
-    for (const [top, tall, wide] of [[19, 17, 13], [10, 15, 10], [1, 14, 7]] as const) {
-        for (let row = 0; row < tall; row++) {
-            // The branches hang down in steps.
-            const half = Math.round((row / tall) * wide * (row % 4 === 3 ? 1 : 0.88));
-            fill(context, middle!, 15 - half, top + row, half * 2, 1);
-            fill(context, light!, 15 - half, top + row, Math.ceil(half * 0.5), 1);
-            fill(context, dark!, 15 + Math.floor(half * 0.35), top + row, half - Math.floor(half * 0.35), 1);
-            if (row > 4) fill(context, random() > 0.5 ? dark! : light!, 15 + Math.floor((random() - 0.6) * half), top + row, 2, 1);
-        }
-        fill(context, dark!, 15 - wide + 1, top + tall - 1, wide * 2 - 2, 1);
-    }
-    const outlined = withOutline(canvas);
     const art = canvasFor(40, 50, 20, 45);
-    art.context.drawImage(outlined, 4, 2);
+    art.context.drawImage(withOutline(drawPineShape(look)), 4, 2);
     return { ...art, shade: shadeFor(art, 12) };
 };
 
-const drawBush = (look: number): Drawing => {
+export const drawBush = (look: number): Drawing => {
     const art = canvasFor(28, 20, 13, 16);
     const { context } = art;
     const leaves = CROWNS[look % 5 === 4 ? 2 : 0]!.leaves;
@@ -146,7 +130,7 @@ const drawTuft = (look: number): Drawing => {
     return art;
 };
 
-const drawStone = (look: number): Drawing => {
+export const drawStone = (look: number): Drawing => {
     const { canvas, context } = createCanvas(16, 11);
     disc(context, '#7f858b', 6, 6, 4);
     disc(context, '#7f858b', look % 2 ? 11 : 10, 8, 2);
@@ -156,9 +140,8 @@ const drawStone = (look: number): Drawing => {
     fill(context, '#5f656c', 3, 9, 12, 2);
     if (look % 3 === 0) fill(context, '#6f9a45', 5, 2, 5, 1);
     const art = canvasFor(22, 16, 8, 11);
-    drawShade(art.context, 9, 11, 7);
     art.context.drawImage(withOutline(canvas), 0, 0);
-    return art;
+    return { ...art, shade: shadeFor({ ...art, footX: 9 }, 7) };
 };
 
 const drawPond = (phase: number): Drawing => {
@@ -195,14 +178,15 @@ const drawPond = (phase: number): Drawing => {
     return art;
 };
 
-interface Kind {
-    name: 'pond' | 'tree' | 'pine' | 'bush' | 'flowers' | 'tuft' | 'stone';
+export interface Kind {
+    name: 'pond' | 'tree' | 'pine' | 'bush' | 'flowers' | 'tuft' | 'stone' | 'gifts' | 'snowman';
     /** Room around the point where it stands. */
     left: number;
     up: number;
     right: number;
     down: number;
-    draw: (look: number) => Drawing;
+    /** `isLit`: lights blink between two pictures. */
+    draw: (look: number, isLit: boolean) => Drawing;
     /** Different pictures of the same kind. */
     looks: number;
     /** How far the wind bends it, in art pixels. */
@@ -274,8 +258,8 @@ export const placePlants = (width: number, height: number, taken: readonly Area[
 export type Wind = -1 | 0 | 1;
 
 /** The picture of a plant and its top left corner. */
-export const drawPlant = ({ kind, look }: Pick<Plant, 'kind' | 'look'>, wind: Wind): Drawing => {
-    const drawing = kind.draw(kind.name === 'pond' ? wind : look);
+export const drawPlant = ({ kind, look }: Pick<Plant, 'kind' | 'look'>, wind: Wind, isLit = false): Drawing => {
+    const drawing = kind.draw(kind.name === 'pond' ? wind : look, isLit);
     const { canvas, context } = createCanvas(drawing.canvas.width, drawing.canvas.height);
     if (drawing.shade) context.drawImage(drawing.shade, 0, 0);
     context.drawImage(wind && kind.bends ? lean(drawing.canvas, wind * kind.bends) : drawing.canvas, 0, 0);

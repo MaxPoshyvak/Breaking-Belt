@@ -63,6 +63,13 @@ Line 1 with a level 1 arm and filter set to Wikipedia, three empty machine slots
 - The settings button in the HUD works for guests too. A guest sees only language and sound. A signed-in user also sees connected accounts, time zone, sign out everywhere and account deletion.
 - There are no separate language or sound buttons on the game screen.
 
+### Seasons
+
+- Around the New Year (20 December to 10 January, UTC, the same for everyone) the yard is under snow: decorated pines, a snowman, gifts, garlands on the furnace and along the lines, falling snow. The warehouse has a tree, a garland and snow on the road.
+- A season changes only the look: no rules, no prices, no texts.
+- The days of a season are in one place, `shared/lib/season/season.ts`. Halloween is planned next.
+- With `prefers-reduced-motion` no snow falls and the lights do not blink.
+
 ### Languages
 
 English and Ukrainian from the first release. Both are complete: no screen, error or Telegram message exists in only one of them.
@@ -505,9 +512,26 @@ Rough plan: the M0 evening, then about one day each. If time runs out, cut the t
 
 ### M6 — Later
 
-After launch. The missing numbers (lines 4–8, orders) are agreed first.
+Agreed with Max on 2026-12-22. It is made in parts, one after another: each part is tested, shown to Max and live before the next one starts. Until a part is built, §5–9 describe the game as it is now.
 
-Orders, museum of rare boxes with a public page, earthquakes, launches, lines 4–8, mobile, email notifications.
+- **M6.0 New Year yard.** See §4, Seasons.
+- **M6.1 Orders and the second truck.**
+  - The first order comes after the second line is bought, then one every 30 minutes. It lives 8 hours, at most 3 are open.
+  - It asks for 1–2 kinds of goods: as much as fits in the truck, but not more than the belt gives in 20 minutes.
+  - Two of three are usual: what the factory already makes, for ×1.3. One of three is special: a product that needs another recipe or filter, for ×2. Without a combiner all are usual.
+  - The second truck takes the whole order at once and does not hold the first one. Prices are those of the moment of delivery.
+  - "Load best" leaves the goods of open orders alone. An order can be refused without a penalty.
+- **M6.2 Faster belt and lines 4–8.**
+  - Three full arms already take the whole belt, so the belt gets 60 places a minute and all Wikipedias.
+  - Lines 4–8 cost $25,000, $50,000, $100,000, $200,000 and $400,000. Prices of further machines are checked in a simulation first.
+  - A 7-day absence must still settle in under a second. This is measured before anything else.
+- **M6.3 New goods and the museum.**
+  - Earthquakes: always $15, about 55 a day. One new recipe, "Map of the day": 1 earthquake + 3 new articles, ×2.5.
+  - Rocket launches: a rare box for $300, about one a day, no recipe.
+  - Museum: a rare box can hang on the wall instead of being sold. It brings no money. Its public page is turned on by a player with an account.
+- **M6.4 Phones.**
+
+Email notifications are dropped: the game keeps no emails, and Telegram does the same job.
 
 ## 14. Rows to add to the ADR table in ARCHITECTURE.md
 

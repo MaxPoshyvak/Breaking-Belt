@@ -19,6 +19,7 @@ import { Button } from '@/shared/ui/Button';
 import { ErrorText } from '@/shared/ui/ErrorText';
 import { Plate } from '@/shared/ui/Plate';
 import { LABEL } from '@/shared/lib/pixi/pixel-art';
+import { seasonAt } from '@/shared/lib/season';
 import type { Viewport } from '@/shared/lib/pixi/viewport';
 import type { FactoryScene as Scene } from '../lib/createFactoryScene';
 import { worldHeight } from '../lib/layout';
@@ -89,6 +90,7 @@ export const FactoryScene = ({
             model,
             labelFont,
             calm: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+            season: seasonAt(Date.now()),
         });
     });
     const { carried, cancel } = useCarriedMachine(snapshot?.factory, moving, () => {

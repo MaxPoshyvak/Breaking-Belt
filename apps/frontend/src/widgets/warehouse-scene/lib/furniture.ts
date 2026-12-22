@@ -12,7 +12,9 @@ import {
     type Context,
 } from '@/shared/lib/pixi/pixel-art';
 import { createRandom } from '@/shared/lib/random';
+import type { Season } from '@/shared/lib/season';
 import { BAY, bayHeight, bayRows, INTAKE, MARKET, PIPE, RACK, SAFE, SORTER, TRUCK, WORKBENCH, YARD_WIDTH } from './layout';
+import { drawSnowyRoad } from './winter';
 
 const FLOOR = ['#6b6862', '#706d66', '#65625c', '#5e5b56'];
 const ROAD = ['#454750', '#494b55', '#41434b', '#3c3e46'];
@@ -168,11 +170,12 @@ const drawPipe = (context: Context) => {
 };
 
 /** Everything in the warehouse that never moves: the wall, the floor, the road and the belt from the factory. */
-export const drawYard = (width: number, height: number): HTMLCanvasElement => {
+export const drawYard = (width: number, height: number, season: Season | null): HTMLCanvasElement => {
     const { canvas, context } = createCanvas(width, height);
     drawFloor(context, height);
     drawWall(context);
     drawRoad(context, width, height);
+    if (season === 'newYear') drawSnowyRoad(context, width, height);
 
     fill(context, SHADOW, RACK.x + 6, RACK.y + RACK.height, BAY.width * RACK.columns, 6);
     drawPipe(context);

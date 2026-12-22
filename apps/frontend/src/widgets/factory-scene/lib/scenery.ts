@@ -1,22 +1,11 @@
-import { createCanvas, drawRows, fill, INK, noise, type Context } from '@/shared/lib/pixi/pixel-art';
+import { createCanvas, drawPatch, drawRows, fill, INK, noise, type Context } from '@/shared/lib/pixi/pixel-art';
 import { createRandom } from '@/shared/lib/random';
 
 /** Fresh grass. The noise is close in color, so boxes and signs stay easy to see. */
 const GRASS = ['#5f8a3c', '#638d3e', '#5b853a', '#557d37'];
 const SHADE = 'rgb(20 34 18 / 0.35)';
 
-/** A soft spot of another shade. Its edge is broken into single pixels instead of a blur. */
-const drawPatch = (context: Context, color: string, x: number, y: number, half: number, random: () => number) => {
-    const tall = half * 0.55;
-    for (let row = -Math.ceil(tall); row <= tall; row++) {
-        for (let column = -half; column <= half; column++) {
-            const far = (column / half) ** 2 + (row / tall) ** 2;
-            if (far < 1 && random() > far * far) fill(context, color, x + column, y + row, 1, 1);
-        }
-    }
-};
-
-const drawBlades = (context: Context, x: number, y: number, color: string) => {
+export const drawBlades = (context: Context, x: number, y: number, color: string) => {
     fill(context, color, x, y, 1, 2);
     fill(context, color, x + 2, y - 1, 1, 3);
     fill(context, color, x + 4, y, 1, 2);
