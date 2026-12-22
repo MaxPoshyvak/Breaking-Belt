@@ -1,39 +1,105 @@
-# The part of the game that never sleeps: API, worker and Redis on one machine.
-# PostgreSQL is remote and the frontend is on Vercel.
-# Needs a file `.env.production` next to this one, see docs/deploy.md.
+# The part of the game that never sleeps: API, worker, Redis and PostgreSQL on one machine.
+# The machine is shared: all services together get at most 2 GB of memory and 1 core.
+# The frontend is on Vercel. `deploy/deploy.sh` runs this file on the machine, see docs/deploy.md.
 name: breaking-belt
 
+x-app: &app
+    restart: unless-stopped
+    pull_policy: never
+    env_file:
+        - path: ${ENV_FILE:?}
+          format: raw
+    logging: &logging
+        driver: json-file
+        options: { max-size: 10m, max-file: '3' }
+
 services:
+    db:
+        image: postgres:16-alpine
+        restart: unless-stopped
+        # POSTGRES_USER, POSTGRES_PASSWORD and POSTGRES_DB are read on the very first start only.
+        env_file:
+            - path: ${ENV_FILE:?}
+              format: raw
+        volumes:
+            - db-data:/var/lib/postgresql/data
+        mem_limit: 768m
+        cpus: 0.25
+        healthcheck:
+            # Over TCP: the first start runs a temporary server that listens only on the socket.
+            test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+            interval: 5s
+            timeout: 3s
+            retries: 20
+        logging: *logging
+
     redis:
         image: redis:7-alpine
         restart: unless-stopped
         # BullMQ needs every key to stay until it is deleted.
         command: redis-server --maxmemory 128mb --maxmemory-policy noeviction --save ""
+        mem_limit: 192m
+        cpus: 0.05
+        healthcheck:
+            test: ['CMD', 'redis-cli', 'ping']
+            interval: 5s
+            timeout: 3s
+            retries: 20
+        logging: *logging
+
+    # Runs once per deploy, before the new version starts.
+    migrate:
+        <<: *app
+        image: breaking-belt-worker:${TAG:?}
+        profiles: [migrate]
+        restart: 'no'
+        working_dir: /app/packages/database
+        command: ['bun', 'run', 'deploy']
+        depends_on:
+            db: { condition: service_healthy }
 
     backend:
-        build:
-            context: .
-            dockerfile: apps/backend/Dockerfile
-        restart: unless-stopped
-        depends_on: [redis]
-        env_file: .env.production
+        <<: *app
+        image: breaking-belt-backend:${TAG:?}
+        depends_on:
+            db: { condition: service_healthy }
+            redis: { condition: service_healthy }
         environment:
             NODE_ENV: production
             PORT: 4000
             REDIS_URL: redis://redis:6379
-        # Only the web server on the same machine reaches it, and that one adds HTTPS.
-        ports:
-            - '127.0.0.1:${API_PORT:-4000}:4000'
+        mem_limit: 512m
+        cpus: 0.4
+        # Answers 503 while the worker is silent, so this covers the worker too.
+        healthcheck:
+            test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:4000/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+            interval: 10s
+            timeout: 5s
+            retries: 6
+            start_period: 60s
+        # No open ports: the shared Caddy reaches it by this name and adds HTTPS.
+        networks:
+            default:
+            proxy:
+                aliases: [breaking-belt-api]
 
     worker:
-        build:
-            context: .
-            dockerfile: apps/worker/Dockerfile
-        restart: unless-stopped
-        depends_on: [redis]
-        env_file: .env.production
+        <<: *app
+        image: breaking-belt-worker:${TAG:?}
+        depends_on:
+            db: { condition: service_healthy }
+            redis: { condition: service_healthy }
         environment:
             NODE_ENV: production
             REDIS_URL: redis://redis:6379
+        mem_limit: 512m
+        cpus: 0.3
         # Time to save the counters.
         stop_grace_period: 30s
+
+volumes:
+    db-data:
+
+networks:
+    proxy:
+        external: true
