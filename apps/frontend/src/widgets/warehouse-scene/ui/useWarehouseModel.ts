@@ -1,6 +1,6 @@
 'use client';
 
-import { isProduct, isRare, isTruckHere, lineBeltPercent, PAY_PERCENT, SAFE_PLACES, truckSlots } from '@my-app/engine';
+import { hasOrders, isOrderReady, isProduct, isRare, isTruckHere, lineBeltPercent, ORDERS, PAY_PERCENT, SAFE_PLACES, truckSlots } from '@my-app/engine';
 import { EVENT_TYPES, GOODS_TYPES, type FactoryState, type GoodsType } from '@my-app/types';
 import { useTranslations } from 'next-intl';
 import { lineSpeed } from '@/entities/belt-event';
@@ -34,11 +34,12 @@ const hasProducts = ({ machines, stacks }: FactoryState) =>
     machines.some(({ kind }) => kind === 'combiner') || stacks.some(({ type }) => isProduct(type));
 
 /** Splits the stock between the shelves, the truck and the counter, and writes the signs. */
-export const useWarehouseModel = (factory: FactoryState, truck: Load, market: Load): WarehouseModel => {
+export const useWarehouseModel = (factory: FactoryState, truck: Load, market: Load, delivered: number): WarehouseModel => {
     const t = useTranslations('warehouse');
     const nameOf = useGoodsName();
     const left = takeOut(takeOut(factory, truck), market);
     const onCounter = loadSlots(market);
+    const { open } = factory.orders;
     const types: readonly GoodsType[] = hasProducts(factory) ? GOODS_TYPES : EVENT_TYPES;
 
     const shelf = (type: GoodsType): WarehouseModel['shelves'][number] => {
@@ -66,5 +67,13 @@ export const useWarehouseModel = (factory: FactoryState, truck: Load, market: Lo
             isHere: isTruckHere(factory, factory.settledAt),
             boxes: laidOut('truck', factory, truck, TRUCK_BOXES),
         },
+        orders: hasOrders(factory)
+            ? {
+                  label: t('orders', { count: open.length, max: ORDERS.maxOpen }),
+                  note: open.some((order) => isOrderReady(factory, order)) ? t('ordersReady') : '',
+                  isHere: open.length > 0,
+                  delivered,
+              }
+            : null,
     };
 };

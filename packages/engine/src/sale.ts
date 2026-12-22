@@ -1,6 +1,7 @@
 import type { FactoryState, PriceMultipliers, SaleRequest, SaleVia, Stack } from '@my-app/types';
 import { TRUCK } from './balance';
 import { GameError } from './game-error';
+import { withoutOrdered } from './orders';
 import { stackValue, totalValue } from './prices';
 import { changeStack, countSlots, isSameStack, truckSlots } from './warehouse';
 
@@ -8,12 +9,12 @@ const MINUTE_MS = 60_000;
 
 export const isTruckHere = (state: FactoryState, now: number): boolean => now >= state.truckReadyAt;
 
-/** The most valuable boxes that fit. The black market has no limit, so it takes everything. */
+/** The most valuable boxes that fit. What the open orders ask for stays in the warehouse. The black market has no limit, so it takes everything. */
 export const pickBest = (state: FactoryState, multipliers: PriceMultipliers, via: SaleVia): Stack[] => {
     if (via === 'black_market') return state.stacks;
     let left = truckSlots(state);
     const priceOf = (stack: Stack) => stackValue({ ...stack, count: 1 }, multipliers, via);
-    return [...state.stacks]
+    return withoutOrdered(state)
         .sort((a, b) => priceOf(b) - priceOf(a))
         .map((stack) => {
             const count = Math.min(stack.count, left);

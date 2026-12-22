@@ -6,6 +6,7 @@ import {
     keywordsOf,
     matchesKeywords,
     settle,
+    settleBelt,
     type Catch,
     type KeywordMatches,
 } from '@my-app/engine';
@@ -100,7 +101,7 @@ export class FactoryStore {
         const until = Math.floor(Math.min(now, knownUntil));
         const { state, catches } = settle(factory, boxes, matches, until);
         for (const one of catches) this.caught.set(one.slotAt, one);
-        this.next = settle(state, boxes, matches, Math.min(state.settledAt + BELT_LEAD_MS, knownUntil)).catches;
+        this.next = settleBelt(state, boxes, matches, Math.min(state.settledAt + BELT_LEAD_MS, knownUntil)).catches;
 
         for (const slotAt of this.caught.keys()) if (slotAt < now - KEEP_MS) this.caught.delete(slotAt);
         this.belt.forgetBefore(Math.min(firstNeededSlot(state, until), now - KEEP_MS));

@@ -13,7 +13,7 @@ import {
 } from '@/shared/lib/pixi/pixel-art';
 import { createRandom } from '@/shared/lib/random';
 import type { Season } from '@/shared/lib/season';
-import { BAY, bayHeight, bayRows, INTAKE, MARKET, PIPE, RACK, SAFE, SORTER, TRUCK, WORKBENCH, YARD_WIDTH } from './layout';
+import { BAY, bayHeight, bayRows, INTAKE, MARKET, PIPE, RACK, SAFE, SORTER, TRUCK, VAN, WORKBENCH, YARD_WIDTH } from './layout';
 import { drawSnowyRoad } from './winter';
 
 const FLOOR = ['#6b6862', '#706d66', '#65625c', '#5e5b56'];
@@ -515,5 +515,55 @@ export const drawMouse = (): HTMLCanvasElement[] =>
         fill(context, '#c98f8a', 0, 4 - step, 4, 1);
         fill(context, INK, step ? 6 : 7, 7, 1, 1);
         fill(context, INK, step ? 12 : 11, 7, 1, 1);
+        return canvas;
+    });
+
+/** Middles of the wheels of the second truck, from its left end. */
+export const VAN_WHEELS = [18, 66].map((x) => ({ x, y: 32 }));
+
+/** The second truck: small and green, closed on all sides, with a list of orders on its wall. */
+export const drawVan = (): HTMLCanvasElement => {
+    const { canvas, context } = createCanvas(VAN.width + 3, VAN.height);
+    fill(context, SHADOW, 3, 35, VAN.width, 4);
+    // The body.
+    plate(context, '#54585a', 1, 28, 80, 6);
+    plate(context, '#4f7a4a', 0, 2, 56, 29);
+    noise(context, ['#4f7a4a', '#4f7a4a', '#54804f', '#4a7345'], 1, 3, 54, 27, 23);
+    fill(context, '#86b37e', 1, 3, 54, 1);
+    fill(context, '#86b37e', 1, 3, 1, 27);
+    fill(context, '#33552f', 1, 27, 54, 3);
+    fill(context, '#33552f', 54, 4, 1, 26);
+    plate(context, '#86b37e', 0, 0, 57, 4);
+    // The list: three lines and a check mark.
+    plate(context, '#ece4d0', 19, 7, 17, 18);
+    plate(context, '#c98f58', 24, 5, 7, 4);
+    for (const y of [12, 16, 20]) {
+        fill(context, '#8d8776', 26, y, 7, 1);
+        fill(context, y === 20 ? '#c49638' : '#3f8f47', 22, y - 1, 2, 2);
+    }
+    // The cab.
+    plate(context, '#4f7a4a', 55, 9, 26, 22);
+    fill(context, '#86b37e', 56, 10, 24, 1);
+    fill(context, '#33552f', 56, 27, 24, 3);
+    plate(context, '#8fc1cf', 62, 12, 17, 10);
+    fill(context, '#a9d4df', 63, 13, 15, 2);
+    fill(context, '#3f5a66', 69, 17, 6, 4);
+    for (let i = 0; i < 6; i++) fill(context, '#e4f4f8', 64 + i, 19 - i, 1, 1);
+    fill(context, '#23401f', 60, 24, 4, 1);
+    plate(context, '#9b9e9b', 77, 25, 7, 7);
+    fill(context, '#ffe79a', 80, 26, 3, 3);
+    return canvas;
+};
+
+export const drawVanWheels = (): HTMLCanvasElement[] =>
+    [0, 1].map((turn) => {
+        const { canvas, context } = createCanvas(15, 15);
+        disc(context, INK, 7, 7, 6);
+        disc(context, '#2b2a2b', 7, 7, 5);
+        disc(context, INK, 7, 7, 3);
+        disc(context, '#8b8f8d', 7, 7, 2);
+        const [x, y] = turn ? [1, 1] : [0, 1];
+        fill(context, INK, 7 + x, 7 - y, 1, 1);
+        fill(context, INK, 7 - x, 7 + y, 1, 1);
         return canvas;
     });

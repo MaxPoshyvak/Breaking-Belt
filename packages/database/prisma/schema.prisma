@@ -133,6 +133,8 @@ model Factory {
   /// Belt slots emptied by lower lines while the box is still on its way up. At most a few numbers.
   takenSlots     Json
   version        Int           @default(0)
+  /// Open orders and when the next one comes. Empty until the factory has settled for the first time after they appeared.
+  orders         Json?
   /// The report about the last absence, for the first minutes after the return.
   away           Json?
   user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)

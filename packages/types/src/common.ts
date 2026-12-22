@@ -35,6 +35,7 @@ export const errorCodeSchema = z.enum([
     'NOTHING_TO_SELL',
     'TRUCK_AWAY',
     'TRUCK_TOO_SMALL',
+    'ORDER_NOT_FOUND',
     // The client itself could not reach the API or understand the answer.
     'NETWORK_ERROR',
 ]);

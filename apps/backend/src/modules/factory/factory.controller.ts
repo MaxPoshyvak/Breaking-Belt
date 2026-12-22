@@ -16,6 +16,7 @@ import {
     LinePositionParamDto,
     MachinePlaceParamDto,
     MoveMachineRequestDto,
+    OrderIdParamDto,
     SaleRequestDto,
     SetCombinerRequestDto,
     SetFilterRequestDto,
@@ -102,5 +103,19 @@ export class FactoryController {
     @ApiHeader(KEY_HEADER)
     sell(@UserId() userId: string, @IdempotencyKey() key: string, @Body() body: SaleRequestDto) {
         return this.factory.sell(userId, key, body);
+    }
+
+    /** The second truck takes everything the order asks for. */
+    @Post('orders/:id/delivery')
+    @HttpCode(200)
+    @ApiHeader(KEY_HEADER)
+    deliverOrder(@UserId() userId: string, @IdempotencyKey() key: string, @Param() { id }: OrderIdParamDto) {
+        return this.factory.deliverOrder(userId, key, id);
+    }
+
+    @Delete('orders/:id')
+    @ApiHeader(KEY_HEADER)
+    refuseOrder(@UserId() userId: string, @IdempotencyKey() key: string, @Param() { id }: OrderIdParamDto) {
+        return this.factory.refuseOrder(userId, key, id);
     }
 }

@@ -98,6 +98,37 @@ export const safeItemSchema = z.object({
 });
 export type SafeItem = z.infer<typeof safeItemSchema>;
 
+/** `usual`: what the factory already makes. `special`: what it could make with another recipe or filter. */
+export const orderKindSchema = z.enum(['usual', 'special']);
+export type OrderKind = z.infer<typeof orderKindSchema>;
+
+/** Scanned goods are as good as plain ones, so an order does not name them. */
+export const orderItemSchema = z.object({
+    type: goodsTypeSchema,
+    packed: z.boolean(),
+    count: z.number().int().positive(),
+});
+export type OrderItem = z.infer<typeof orderItemSchema>;
+
+export const orderSchema = z.object({
+    /** Orders of one factory are numbered from 1. */
+    id: z.number().int().positive(),
+    kind: orderKindSchema,
+    items: z.array(orderItemSchema).min(1),
+    createdAt: timeSchema,
+    expiresAt: timeSchema,
+});
+export type Order = z.infer<typeof orderSchema>;
+
+export const orderBookSchema = z.object({
+    open: z.array(orderSchema),
+    /** When the next order may come. 0 until the factory is big enough for orders. */
+    nextAt: timeSchema,
+    /** How many have come so far. */
+    made: countSchema,
+});
+export type OrderBook = z.infer<typeof orderBookSchema>;
+
 /** Everything the rules need to know about a factory. Times are milliseconds since the epoch. */
 export const factoryStateSchema = z.object({
     moneyCents: countSchema,
@@ -114,6 +145,8 @@ export const factoryStateSchema = z.object({
     machines: z.array(factoryMachineSchema),
     stacks: z.array(stackSchema),
     safe: z.array(safeItemSchema),
+    /** Factories from before the orders have none. */
+    orders: orderBookSchema.default({ open: [], nextAt: 0, made: 0 }),
 });
 export type FactoryState = z.infer<typeof factoryStateSchema>;
 
@@ -180,6 +213,8 @@ export const machinePlaceParamSchema = z.object({
 /** Changes the recipe of the combiner that stands in this place, or how it works. */
 export const setCombinerRequestSchema = z.object({ place: machinePlaceSchema, settings: combinerSettingsSchema });
 export type SetCombinerRequest = z.infer<typeof setCombinerRequestSchema>;
+
+export const orderIdParamSchema = z.object({ id: z.coerce.number().pipe(z.number().int().positive()) });
 
 export const saleViaSchema = z.enum(['truck', 'black_market']);
 export type SaleVia = z.infer<typeof saleViaSchema>;

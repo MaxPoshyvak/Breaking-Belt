@@ -6,6 +6,7 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState, type CSSPropertie
 import type { BeltTimeline } from '@/entities/belt-event';
 import { useFactory, useFactoryStore, type FactorySnapshot } from '@/entities/factory';
 import { useMe } from '@/entities/user';
+import { useDeliveredCount } from '@/features/deliver-order';
 import {
     countIn,
     EMPTY_LOAD,
@@ -20,7 +21,7 @@ import type { Viewport } from '@/shared/lib/pixi/viewport';
 import { seasonAt } from '@/shared/lib/season';
 import { Button } from '@/shared/ui/Button';
 import type { BoxRef, Thing, WarehouseScene as Scene, Zone } from '../lib/createWarehouseScene';
-import { MARKET, marketY, SAFE, SALES_X, TRUCK_BUTTONS_Y, WORKBENCH, YARD_WIDTH } from '../lib/layout';
+import { MARKET, marketY, NOTE_Y, SAFE, SALES_X, TRUCK_BUTTONS_Y, VAN, vanY, WORKBENCH, YARD_WIDTH } from '../lib/layout';
 import { AmountSwitch, type Amount } from './AmountSwitch';
 import { SafeDialog } from './SafeDialog';
 import { SaleDialog } from './SaleDialog';
@@ -39,6 +40,7 @@ interface Props {
     /** Out of sight completely: does not draw. */
     isPaused: boolean;
     onOpenBox: (eventId: number) => void;
+    onOpenOrders: () => void;
 }
 
 /** A shorter move of the mouse is a click. In CSS pixels. */
@@ -55,7 +57,7 @@ const at = (left: number, top: number, width: number, height?: number): CSSPrope
 
 type Panel = 'safe' | 'upgrades' | 'truck' | 'market';
 
-const Content = ({ timeline, viewport, labelFont, isPaused, onOpenBox, snapshot }: Props & { snapshot: FactorySnapshot }) => {
+const Content = ({ timeline, viewport, labelFont, isPaused, onOpenBox, onOpenOrders, snapshot }: Props & { snapshot: FactorySnapshot }) => {
     const { factory } = snapshot;
     const isGuest = useMe(snapshot.isSaved)?.isGuest;
     const store = useFactoryStore();
@@ -76,7 +78,7 @@ const Content = ({ timeline, viewport, labelFont, isPaused, onOpenBox, snapshot 
     /** What each way of selling can still take from: everything that the other one does not have. */
     const stock = { truck: takeOut(factory, market), market: takeOut(factory, truck) };
     const places = { truck: truckSlots(factory), market: Infinity };
-    const model = useWarehouseModel(factory, truck, market);
+    const model = useWarehouseModel(factory, truck, market, useDeliveredCount());
     const modelKey = JSON.stringify(model);
 
     const create = useEffectEvent(async (element: HTMLDivElement) => {
@@ -203,17 +205,19 @@ const Content = ({ timeline, viewport, labelFont, isPaused, onOpenBox, snapshot 
         onFocus: (event: FocusEvent) => event.currentTarget.matches(':focus-visible') && scene.current?.setActive(thing),
         onBlur: () => scene.current?.setActive(null),
     });
-    const thing = (name: Thing, place: typeof SAFE) => (
+    const thing = (name: Thing, label: string, place: CSSProperties, onOpen: () => void) => (
         <button
             type="button"
-            aria-label={name === 'safe' ? model.safe.label : model.upgradesLabel}
+            aria-label={label}
             aria-haspopup="dialog"
             className="absolute cursor-pointer outline-none"
-            style={at(place.x - 4, place.y, place.width + 8, place.height + 18)}
-            onClick={() => setPanel(name)}
+            style={place}
+            onClick={onOpen}
             {...highlight(name)}
         />
     );
+    /** A little wider than the picture, and with the sign below it. */
+    const around = ({ x, y, width, height }: typeof SAFE) => at(x - 4, y, width + 8, height + 18);
     const close = () => setPanel(null);
     const sideOf = (zone: Zone) => ({ snapshot: { ...snapshot, factory: stock[zone] }, load: loads[zone] });
     return (
@@ -228,8 +232,20 @@ const Content = ({ timeline, viewport, labelFont, isPaused, onOpenBox, snapshot 
                 onPointerCancel={release}
                 onPointerLeave={() => scene.current?.setPointer(null)}
             />
-            {thing('safe', SAFE)}
-            {thing('upgrades', WORKBENCH)}
+            {thing('safe', model.safe.label, around(SAFE), () => setPanel('safe'))}
+            {thing('upgrades', model.upgradesLabel, around(WORKBENCH), () => setPanel('upgrades'))}
+            {model.orders &&
+                thing(
+                    'orders',
+                    [model.orders.label, model.orders.note].filter(Boolean).join('. '),
+                    at(VAN.x, vanY(viewport.unit), MARKET.width, VAN.height),
+                    onOpenOrders,
+                )}
+            {isGuest && (
+                <p className="absolute text-sm" style={at(8, NOTE_Y, YARD_WIDTH - 16)}>
+                    {t('guest')}
+                </p>
+            )}
             <div className="absolute flex justify-end" style={at(8, 196, YARD_WIDTH - 16)}>
                 <AmountSwitch amount={amount} onChange={setAmount} />
             </div>
@@ -259,7 +275,6 @@ const Content = ({ timeline, viewport, labelFont, isPaused, onOpenBox, snapshot 
                         {t('byHand')}
                     </Button>
                 </div>
-                {isGuest && <p className="mt-2 text-sm">{t('guest')}</p>}
             </div>
             {panel === 'safe' && (
                 <SafeDialog

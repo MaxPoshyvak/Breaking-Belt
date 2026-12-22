@@ -4,8 +4,10 @@ import {
     buyLine,
     buyMachine,
     buyUpgrade,
+    deliverOrder,
     GameError,
     moveMachine,
+    refuseOrder,
     removeMachine,
     sell,
     setCombiner,
@@ -36,7 +38,7 @@ import { PrismaService } from '../prisma/prisma.service';
 type Tx = Prisma.TransactionClient;
 type Change = (state: FactoryState, now: number, multipliers: PriceMultipliers) => FactoryState;
 
-const NOT_FOUND_CODES = new Set(['LINE_NOT_FOUND', 'MACHINE_NOT_FOUND']);
+const NOT_FOUND_CODES = new Set(['LINE_NOT_FOUND', 'MACHINE_NOT_FOUND', 'ORDER_NOT_FOUND']);
 /** A lost answer is asked for again within this time. */
 const REPORT_KEEP_MS = 5 * 60_000;
 const TRANSACTION = { maxWait: 5_000, timeout: 20_000 };
@@ -78,6 +80,11 @@ export class FactoryService {
 
     sell = (userId: string, key: string, request: SaleRequest) =>
         this.change(userId, key, (state, now, multipliers) => sell(state, request, multipliers, now));
+
+    deliverOrder = (userId: string, key: string, id: number) =>
+        this.change(userId, key, (state, _now, multipliers) => deliverOrder(state, id, multipliers));
+
+    refuseOrder = (userId: string, key: string, id: number) => this.change(userId, key, (state) => refuseOrder(state, id));
 
     /** The one path for every change (docs/spec.md §12). A repeated key gives the stored answer and does nothing. */
     private change(userId: string, idempotencyKey: string, change: Change): Promise<FactoryView> {
