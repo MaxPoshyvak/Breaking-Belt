@@ -1,0 +1,419 @@
+# Breaking Belt — Spec
+
+A pixel-art factory game in the browser. The items on the belt are real events from the internet: Wikipedia edits, AI news, new AI models. You catch them with robot arms, pack them, sell them and upgrade the factory. It can also message you on Telegram when something you care about happens.
+
+- Visual reference: `docs/design.pdf` (screens, machines, economy; text in Ukrainian, in-game labels in English)
+- Architecture: `ARCHITECTURE.md`. Deviations are listed in §14 and must be added to its ADR table.
+- The UI is in two languages, English and Ukrainian (§4). Code, comments and docs are in English.
+
+## 1. Goals
+
+1. A visitor understands the game and makes the first sale within 10 seconds, with no sign-up.
+2. The factory keeps working while the player is away, without the server simulating every factory.
+3. Portfolio piece: the hard parts (live ingest, deterministic offline settlement, safe concurrent sales) are real and tested.
+
+Not goals for v1: making money, mobile layout, trading between players, chat, leaderboards.
+
+## 2. Rules that never change
+
+- The main belt never stops.
+- While the player is away only the warehouse fills up. Money appears only when the player sells.
+- Every upgrade changes what the factory can do, or a clear physical limit (speed, space).
+- Notifications never earn money.
+- The server is the only authority on money, stock and upgrades. The client only animates.
+
+## 3. Core loop
+
+1. Boxes ride the main belt from bottom to top. Whatever nobody takes burns in the furnace at the top.
+2. Each line has an arm. The arm takes boxes that match its filter, if it is ready and there is room.
+3. The box passes the machines on the line and lands in the warehouse.
+4. The player sells: black market now for less, or by truck for the full price.
+5. Money buys upgrades and new lines.
+
+### New factory
+
+Line 1 with a level 1 arm and filter set to Wikipedia, three empty machine slots, 12 boxes in the warehouse, a truck waiting, $0.
+
+## 4. Screens
+
+### Factory (`/`)
+
+- Main belt is vertical, on the left, moving **up** into the furnace.
+- Lines are horizontal, go **right** to the warehouse, and stack **downwards**. A new line is always added below the last one.
+- Vertical scroll shows more lines. Swipe right, `→` key or the warehouse button opens the warehouse.
+- Clicking any box opens a card: what happened, when, link to the source.
+- An empty slot shows `+` and opens the machine picker.
+- HUD: money, warehouse fill, small notices ("Truck is waiting").
+
+### Warehouse (slides in from the right, same page)
+
+- Shelves by event type, a safe with 3 places, the black market, the truck.
+- "Load best" fills the truck with the most valuable stacks. Manual drag is also possible. Loading is client-side until the player presses "Send".
+- **The look of this screen may change later.** Keep the warehouse scene replaceable: no game logic or price math in it.
+
+### Languages
+
+English and Ukrainian from the first release. Both are complete: no screen, error or Telegram message exists in only one of them.
+
+- `next-intl`. English at `/`, Ukrainian at `/uk`. First visit follows the browser language, English if it is neither.
+- A small `EN / UA` switch in the HUD and in settings. It changes the language without a reload and without resetting the scenes. The choice is kept in a cookie and, for saved users, in `User.locale`.
+- Everything is translated: HUD, labels inside the Pixi scenes, machine and event type names, dialogs, errors, the away report, page metadata, Telegram messages.
+- Event titles are **not** translated. They stay in the language of the source.
+- Plurals use ICU messages. Ukrainian needs `one`, `few` and `many`: 1 коробка, 2 коробки, 5 коробок.
+- Numbers, dates and money go through `Intl` with the current locale. Money is always `$`.
+- Labels in the scenes resize to their text. Ukrainian is often longer, so no fixed-width signs.
+
+### Fonts
+
+Checked against the full Ukrainian alphabet, including Ґ Є І Ї Й and the apostrophe.
+
+| Font | Use | Note |
+|---|---|---|
+| Tiny5 | labels in the scenes, HUD, buttons | complete, clear Й Ї Ґ, narrow enough for Ukrainian |
+| Press Start 2P | logo and large headings | complete, but capital Й Ї Ґ look like small letters: don't set Ukrainian in all caps |
+| Onest | box cards, dialogs, settings, any longer text | normal readable font, complete |
+
+- Do **not** use Pixelify Sans: the package we tested lacks the capital letters І, О, П.
+- All three come from Google Fonts. Load them with `next/font`, subsets `latin` and `cyrillic`.
+- Pixel fonts are used only at whole multiples of their pixel grid, so the pixels stay square.
+- Pixi must wait until the fonts are loaded before drawing text.
+
+## 5. Events
+
+### 5.1 Sources in v1
+
+**Wikipedia** — `https://stream.wikimedia.org/v2/stream/recentchange` (Server-Sent Events, public)
+
+- The server closes connections after 15 minutes. Reconnect with `Last-Event-ID` to continue from the same place.
+- Send a descriptive `User-Agent` with a contact address.
+- Drop events where `meta.domain === 'canary'`, bot edits, and anything outside the article namespace (`namespace !== 0`).
+- Use only `type: edit` and `type: new`. Start with `enwiki`, `ukwiki`, `cswiki`, `dewiki`; the list lives in config.
+
+**AI news** — RSS, polled every 5 minutes
+
+- `https://openai.com/news/rss.xml`
+- `https://deepmind.google/blog/rss.xml`
+- `https://huggingface.co/blog/feed.xml`
+- One or two newsroom AI sections and Hacker News items matching AI keywords, for volume
+- Anthropic has no official RSS feed. Catch Claude releases through news and Hacker News items that link to `anthropic.com`.
+- Check every feed URL and its terms before wiring it in. Deduplicate by canonical URL.
+
+### 5.2 Types
+
+| Code | Rule | Base price | Target on belt |
+|---|---|---|---|
+| `edit` | Wikipedia edit, small | $2 | 18 / min |
+| `big_edit` | Wikipedia edit that adds a lot of text (start: 2,000+ bytes) | $5 | 6 / min |
+| `new_article` | `type: new` | $8 | 4–5 / min |
+| `hot_topic` | same article edited by 5+ different people within 60 min; at most once per article per 6 h | $25 | 1–2 / min |
+| `ai_news` | item from an AI source | $40 | 1 per 4 min |
+| `ai_release` | new AI model: official source or link to it, plus release keywords | $500 | rare |
+
+`ai_release` is the only **rare** type in v1. Prices, thresholds and rates are starting guesses. Measure the real rates in the first week and tune the thresholds.
+
+Keyword rules make mistakes, so there is a small admin action "not a release" that reclassifies an event to `ai_news`.
+
+Later: `earthquake` (USGS) at a **fixed** $15 whatever the magnitude, with no jackpot effects, because people may be hurt. Rocket launches as a rare type.
+
+### 5.3 The belt
+
+The world has one belt, the same for everyone. It has a slot every 2 seconds, 30 per minute. For each slot the worker picks:
+
+1. a waiting `ai_release`, then `ai_news`, then `hot_topic`;
+2. otherwise a random recent Wikipedia event: 63% `edit`, 21% `big_edit`, 16% `new_article`.
+
+If there is nothing, the slot stays empty. Randomness exists only here, in the worker.
+
+### 5.4 Prices
+
+- The worker keeps one counter per type per day, counted **before** sampling.
+- Multiplier = `clamp(sqrt(expected / actual), 0.5, 2)`. Common types use the last 24 h, rare types the last 30 days.
+- Recomputed once a day, and moves at most 20% per day.
+- Until a type has 7 days of data (30 for rare), the multiplier is 1.
+- Prices are the same for all players. A stack is valued at the moment of sale.
+- No AI is used for pricing.
+
+### 5.5 Content safety
+
+- Store and show only the article title, wiki, type, time and link. Never store or show editor names or edit comments. Editor ids for `hot_topic` are hashed and kept in memory only.
+- Titles are rendered as plain text. A basic blocklist hides obscene titles.
+
+## 6. Lines, arms, filters
+
+- v1: up to 3 lines. Later: up to 8.
+- A box passes the **lowest line first**, then the next one up. If two filters match, the lower line gets it.
+- Arm cooldown = `60 / rate` seconds. When an arm takes a box at time `t`: `readyAt = max(readyAt, t - 2) + cooldown`. This keeps the average exact on a 2-second grid (checked for all five rates).
+- An arm takes a box only if there is a free warehouse slot for it, counting the packer buffer (§7).
+
+Filter levels:
+
+| Level | Can select |
+|---|---|
+| 1 | one source (Wikipedia or AI) |
+| 2 | one exact type |
+| 3 | several types and up to 5 keywords (case-insensitive, matched on the title) |
+
+**Rare boxes** are always taken by the lowest line whose source matches. They ignore cooldown, chosen type and keywords. They go to the safe; if the safe is full, to the warehouse; if both are full, they burn.
+
+Changing a filter within its level is free.
+
+## 7. Machines
+
+Three slots per line, processed left to right.
+
+| Machine | v1 | Effect |
+|---|---|---|
+| Packer | yes | 10 boxes of the same type become 1 pack: price ×1.3, takes 1 slot. Needs filter level 2+. Incomplete packs wait in a buffer on the line and take no warehouse space |
+| Notifier | yes, free | Sends a copy of matching events to Telegram. The box continues. Needs filter level 2+ |
+| Scanner | later | Price ×1.5, slow |
+
+- With a packer, a line needs a free warehouse slot only when a pack is completed. If there is none, the line stops at 9 boxes in the buffer.
+- Machines can be moved between slots and lines for free. No refunds.
+- Rare boxes skip the packer.
+- Maximum value of a $10 box with everything: `10 × 1.5 × 1.3 × 1.3 = $25.35`. Do not add more multipliers.
+
+### Notifier rules
+
+- Fires when a matching event appears on the belt, even if the arm is busy or the warehouse is full.
+- `edit`, `big_edit` and `new_article` send instant messages only with keywords. Without keywords they go to the digest.
+- At most 20 instant messages per user per day. The rest go into one digest at 20:00 in the user's time zone.
+- If the bot is blocked, turn notifications off and show it in the HUD.
+
+## 8. Warehouse and selling
+
+| Way | Price | Rule |
+|---|---|---|
+| Black market | 70% | any amount, instantly |
+| Truck | 100% | 20 slots at level 1. It waits until sent; the next one comes 5 minutes after departure |
+| Order truck (later) | 130% | asks for a specific set the player's lines already catch; new one about every 30 min, valid 8 h, at most 3 open |
+
+- Stock is stored as stacks: `(type, packed, scanned) → count`.
+- When the warehouse is full, lines stop and new boxes burn. The safe and the notifier keep working.
+- Money is stored as integer cents. Round down per stack.
+
+## 9. Upgrades
+
+| Upgrade | Levels | Cost of each step |
+|---|---|---|
+| Arm, per line | 5 → 6.5 → 8 → 10 → 12 boxes/min | $60, $500, $3,000, $12,000 |
+| Filter, per line | 1 → 2 → 3 | $150, $4,000 |
+| Warehouse | 100 → 160 → 250 → 400 → 600 slots | $120, $800, $4,000, $16,000 |
+| Truck | 20 → 30 → 45 → 60 slots | $200, $1,500, $8,000 |
+| New line | 2nd, 3rd | $400, $8,000 |
+| Packer | 1st, 2nd, 3rd | $1,000, $3,000, $9,000 |
+
+Total: $111,150. All of these numbers live in `packages/engine/src/balance.ts` and nowhere else.
+
+Pace from a simple simulation (greedy player, no rare boxes or orders):
+
+| | 1 hour a day | 4 × 15 min a day |
+|---|---|---|
+| First upgrades | first minutes | first minutes |
+| 2nd line | 30 min | 20 min |
+| 1st packer | 1 h 10 min | 45 min |
+| 3rd line | day 4 | day 2 |
+| Everything bought | day 7 | day 3 |
+
+## 10. How the factory works while you are away
+
+The server does **not** tick factories. It stores what was on the belt and calculates a factory only when someone looks at it.
+
+- `BeltMinute`: one row per minute with up to 30 entries `[slot, type, eventId]`. Kept for 7 days.
+- `Factory.settledAt`: the time up to which the factory is calculated.
+
+`settle(factory, minutes, matches, now)` is a pure function in `packages/engine`:
+
+1. Go through the belt slots from `settledAt` to `now`, oldest first.
+2. Offer each box to the lines, lowest first, using the rules in §6–7.
+3. Return the new state and a report: boxes caught, estimated value, rare boxes.
+
+Details:
+
+- If `settledAt` is older than 7 days, start from 7 days ago.
+- Read minutes in chunks of 6 hours. Once all lines are stopped, skip ordinary boxes and check only rare ones.
+- Keyword filters: the backend finds matching event ids with one query per window and passes them in as `matches`. The engine does no I/O.
+- The same function runs in the browser between server syncs, so the animation shows what the server will calculate.
+- `settle` runs at the start of every factory read and every mutation, inside the same transaction.
+
+**Required property:** settling once from A to C gives exactly the same state as settling A to B and then B to C.
+
+## 11. Accounts
+
+### Guest first
+
+- `/` shows a live starter factory without creating anything in the database.
+- On the first action (first sale, first upgrade) the client calls `POST /auth/guest`, and the action is applied to the new factory. Bots and drive-by visits create no rows.
+- Guest creation is rate-limited per IP.
+- Tell the guest plainly: clearing the browser loses the factory unless they sign in.
+- Guests inactive for 90 days are deleted.
+
+### Sign-in: Google, GitHub or Telegram
+
+All three are one-button OAuth/OIDC redirects through NextAuth. The user picks any of them and can connect more later in settings.
+
+| Provider | NextAuth sends | Backend verifies |
+|---|---|---|
+| Google | `id_token` | signature (JWKS), `iss`, `aud`, `exp` |
+| Telegram | `id_token` | signature (JWKS), `iss = https://oauth.telegram.org`, `aud` = bot id, `exp` |
+| GitHub | `access_token` | token belongs to **our** OAuth app (GitHub "check a token" endpoint), then `GET /user` |
+
+Telegram notes:
+
+- Standard OIDC with PKCE. Discovery: `https://oauth.telegram.org/.well-known/openid-configuration`. Client id, secret and redirect URLs are set in @BotFather.
+- There is no UserInfo endpoint; read claims from the `id_token`.
+- Scopes: `openid profile telegram:bot_access`. The last one lets our bot message the user, so no separate bot step is needed. Do not request the phone number.
+
+### Tokens
+
+`POST /auth/guest` and `POST /auth/oauth` both return our own `accessToken` + `refreshToken`. The guest is a NextAuth Credentials provider. From there the flow is ARCHITECTURE.md §5 unchanged: the refresh token stays in the server-side cookie. `User.tokenVersion` allows "sign out everywhere".
+
+### Guest → account
+
+1. Before the redirect, the client calls `POST /auth/upgrade-token` with the guest session. The one-time token (10 min) is kept in an HttpOnly cookie.
+2. The NextAuth callback sends it with the provider token to `POST /auth/oauth`.
+3. New identity → it is attached to the guest user, progress is kept.
+4. Identity already has a factory → that saved factory is opened. Warn **before** the redirect that this can happen. The guest factory is kept for 7 days, then deleted.
+
+### Rules
+
+- Never merge accounts by email. Connecting another provider works only while signed in.
+- An identity belongs to one user. If it is taken, show an error.
+- The last sign-in method cannot be disconnected.
+- A Google or GitHub user connects Telegram with the same OIDC flow when they place a notifier.
+- Settings has "Delete my account and factory".
+
+## 12. System
+
+```text
+Wikipedia SSE ─┐
+AI RSS ────────┴─> worker: classify → belt → Postgres
+                     │                         │
+                     └── Redis pub/sub ──> backend ── SSE ──> browser (PixiJS)
+                     └── notifier ──> Telegram bot
+```
+
+- **apps/worker** — holds the Wikipedia connection, polls feeds, classifies, builds the belt, writes `BeltMinute` and counters, recomputes prices, sends notifications, cleans up. Must run 24/7 on a host that does not sleep. Only one instance builds the belt (Redis lock).
+- **apps/backend** — REST API, auth, SSE broadcast of the belt.
+- **apps/frontend** — Next.js on Vercel. PixiJS draws both scenes; React draws HUD, dialogs and settings.
+- **packages/engine** — pure game rules and `balance.ts`.
+
+If the worker was down, the minutes are missing and nothing is caught for them. The Wikipedia stream resumes, but do not rebuild past belt minutes.
+
+### Data model
+
+```text
+User          id, isGuest, tokenVersion, locale, timezone, createdAt, lastSeenAt
+Identity      id, userId, provider, providerUserId, telegramId?, canMessage     unique(provider, providerUserId)
+Factory       id, userId (unique), moneyCents, warehouseLevel, truckLevel, truckReadyAt, settledAt, version
+Line          id, factoryId, position, armLevel, filterLevel, filter (json), armReadyAt, packBuffer (json)
+LineMachine   id, factoryId, kind, lineId?, slot?                                unique(lineId, slot)
+Stack         factoryId, type, packed, scanned, count                            unique(factoryId, type, packed, scanned)
+SafeItem      id, factoryId, eventId, title, url, caughtAt
+Event         id, type, source, title, url, occurredAt, meta (json)              kept 7 days
+BeltMinute    minute (pk), boxes (json)                                          kept 7 days
+TypeDayCount  type, day, count                                                   kept forever
+TypePrice     type, day, multiplier
+ActionLog     factoryId, idempotencyKey, response, createdAt                     unique(factoryId, idempotencyKey), kept 24 h
+Notification  id, userId, eventId, status, sentAt                                unique(userId, eventId)
+```
+
+`SafeItem` copies the title and link so it survives the 7-day cleanup.
+
+### API
+
+```text
+GET    /belt/stream                     SSE, public
+GET    /belt/recent                     last 2 minutes, public
+GET    /events/:id                      box card, public
+GET    /prices                          public
+
+POST   /auth/guest | /auth/oauth | /auth/refresh | /auth/upgrade-token
+GET    /me      DELETE /me
+POST   /me/identities      DELETE /me/identities/:id
+
+GET    /factory                         settles, returns state + away report
+POST   /factory/lines
+POST   /factory/upgrades                { kind, lineId? }
+PATCH  /factory/lines/:id/filter
+POST   /factory/machines                buy
+PATCH  /factory/machines/:id            move { lineId, slot }
+POST   /factory/sales                   { via: 'truck' | 'black_market', stacks | 'best', safeItemIds? }
+```
+
+Errors also carry a stable `code` (for example `NOT_ENOUGH_MONEY`). The frontend translates the code; the English `error` text is a fallback and is for logs.
+
+Every factory mutation:
+
+1. requires an `Idempotency-Key` header; a repeat returns the stored response;
+2. opens a transaction and locks the factory row (`SELECT … FOR UPDATE`);
+3. runs `settle`, checks money, stock and limits, applies the change;
+4. returns the full new factory state.
+
+## 13. Milestones
+
+Every milestone ends deployed and playable.
+
+### M0 — One evening: is it fun?
+
+A single throwaway page, no backend: the browser reads the Wikipedia stream, boxes ride the belt, one arm takes them, a counter grows. If it is not fun to watch and poke at, stop here.
+
+### M1 — World
+
+- [ ] Monorepo set up per ARCHITECTURE.md, plus `apps/worker` and `packages/engine`
+- [ ] Worker reads both sources, survives reconnects, writes `BeltMinute` and counters
+- [ ] All visitors see the same belt within about 2 seconds of each other
+- [ ] Clicking a box opens its card
+- [ ] Both languages, the switch and the fonts work, also inside the Pixi scene
+
+### M2 — Factory
+
+- [ ] Lines, arms, filters, packer, warehouse, safe, truck, black market, upgrades
+- [ ] Guest factory is created on the first action
+- [ ] First sale is possible within 10 seconds of opening the page
+- [ ] The client and the server agree on the state after every sync
+
+### M3 — Away
+
+- [ ] `settle` with the split property from §10 covered by tests
+- [ ] A 7-day absence settles in under 1 second
+- [ ] "While you were away" report
+- [ ] Two tabs cannot sell the same stock
+
+### M4 — Accounts and Telegram
+
+- [ ] Google, GitHub and Telegram sign-in, guest progress is kept
+- [ ] Connect and disconnect providers, delete account
+- [ ] Notifier with daily limit and digest
+
+### M5 — Launch
+
+- [ ] Final sprites and sound (muted by default), one consistent style
+- [ ] Balance checked with 3–5 real people
+- [ ] 60 fps on an ordinary laptop, `prefers-reduced-motion` respected
+- [ ] Every screen checked in both languages, no cut-off or missing text
+- [ ] README with a GIF and a short "how it works"
+
+Rough plan: the M0 evening, then about one day each. If time runs out, cut the third line first, then disconnecting providers. Do not cut M3.
+
+### Later
+
+Orders, scanner, museum of rare boxes with a public page, earthquakes, launches, lines 4–8, mobile, email notifications.
+
+## 14. Rows to add to the ADR table in ARCHITECTURE.md
+
+| Decision | Reason |
+|---|---|
+| `apps/worker` and `packages/engine` added to the monorepo | 24/7 ingest must not live in the API; game rules must be identical in the browser and on the server |
+| Sign-in through Google, GitHub or Telegram plus a guest Credentials provider; `POST /auth/oauth` and `POST /auth/guest` instead of `POST /auth/login` | Play without sign-up, no passwords. The rest of §5 is unchanged |
+| No workspaces and no `/dashboard`. `/` is the game (public, guest allowed), `/settings` needs a signed-in user | One factory per user; the game must open instantly |
+| Factories are settled on read from stored belt minutes, no per-factory jobs | Cost depends on active players, not on all factories |
+| The Wikipedia stream is a long-lived connection in the worker, not a BullMQ job | It is an endless stream; polling, cleanup and notifications stay in BullMQ |
+| `ErrorResponse` gets an extra `code` field | The UI is bilingual, so the frontend translates errors by code |
+| `next-intl`, English at `/`, Ukrainian at `/uk` | Two full languages and shareable links in both |
+| PixiJS for the scenes, React for UI around them | Dozens of moving sprites at 60 fps without React re-renders |
+
+## 15. Open questions
+
+- Real event rates and thresholds: measure in M1.
+- Final look of the warehouse screen.
+- Which newsroom feeds to use for AI news.

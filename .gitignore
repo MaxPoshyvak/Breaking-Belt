@@ -8,3 +8,7 @@ packages/database/.prisma/
 dist/
 *.tsbuildinfo
 .prisma/
+
+# Local docs, not published
+/ARCHITECTURE.md
+/docs/design.pdf

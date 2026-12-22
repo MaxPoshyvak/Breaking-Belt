@@ -12,7 +12,7 @@ If this file, the spec and ARCHITECTURE.md disagree — stop and ask me. Don't p
 
 # Stack & Monorepo
 
-- Turborepo + Bun (`bun@1.4.5`). Use `bun` for everything, never npm/yarn/pnpm.
+- Turborepo + Bun (`bun@1.5.0`). Use `bun` for everything, never npm/yarn/pnpm.
 - `apps/frontend` — Next.js (App Router), React, Tailwind CSS, React Hook Form, TanStack Query, PixiJS, next-intl
 - `apps/backend` — NestJS REST API + SSE, Prisma, PostgreSQL
 - `apps/worker` — event ingest, belt builder, BullMQ jobs, Telegram notifications. Redis.
