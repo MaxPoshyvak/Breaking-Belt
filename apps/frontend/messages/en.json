@@ -62,12 +62,21 @@
     "settings": {
         "title": "Settings",
         "language": "Language",
+        "sound": "Sound",
         "close": "Close",
         "accounts": "Ways to sign in"
     },
     "language": {
         "en": "English",
         "uk": "Українська"
+    },
+    "sound": {
+        "on": "On",
+        "off": "Off"
+    },
+    "firstVisit": {
+        "text": "The boxes on this belt are real events from the internet. The arm catches them, you sell them.",
+        "play": "Play"
     },
     "notFound": {
         "title": "There is no such page",
@@ -275,7 +284,7 @@
         },
         "cookies": {
             "title": "Cookies",
-            "text": "There are cookies only for signing in and for the language. The page also remembers in the browser which report it has already shown."
+            "text": "There are cookies only for signing in, for the language and for the sound. The page also remembers in the browser which report it has already shown."
         },
         "events": {
             "title": "Events on the belt",

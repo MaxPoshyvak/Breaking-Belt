@@ -9,13 +9,16 @@ import { MachineDialog } from '@/features/place-machine';
 import { SignInDialog, type SignInReason } from '@/features/sign-in';
 import { useDesktops, type Side } from '@/shared/hooks/useDesktops';
 import { useViewport } from '@/shared/lib/pixi/useViewport';
+import { useSoundSetting } from '@/shared/lib/sound';
 import { AwayReport } from '@/widgets/away-report';
 import { EventCard } from '@/widgets/event-card';
 import { FactoryScene } from '@/widgets/factory-scene';
+import { FirstVisit } from '@/widgets/first-visit';
 import { Hud } from '@/widgets/hud';
 import { LineDialog } from '@/widgets/line-dialog';
 import { WarehouseScene } from '@/widgets/warehouse-scene';
 import { tiny5 } from './fonts';
+import { useGameSounds } from './useGameSounds';
 
 type Open =
     | { kind: 'box'; eventId: number }
@@ -35,6 +38,8 @@ export const Game = () => {
     const [open, setOpen] = useState<Open | null>(null);
     const { track, side, isMoving, go, gestures } = useDesktops(!open || open.kind === 'box');
     const isWarehouse = side === 'right';
+    const isFirstVisit = !useSoundSetting().isChosen;
+    useGameSounds(isWarehouse ? 'warehouse' : 'factory');
     const close = useCallback(() => setOpen(null), []);
     const openSignIn = useCallback((reason: SignInReason) => setOpen({ kind: 'signIn', reason }), []);
     const openBox = useCallback((eventId: number) => setOpen({ kind: 'box', eventId }), []);
@@ -95,7 +100,8 @@ export const Game = () => {
                     onOpenBox={openBox}
                     onOpenSignIn={openSignIn}
                 />
-                <AwayReport />
+                <AwayReport isWaiting={isFirstVisit} />
+                {isFirstVisit && <FirstVisit />}
                 {open?.kind === 'box' && <EventCard key={open.eventId} id={open.eventId} onClose={close} />}
                 {open?.kind === 'line' && <LineDialog position={open.position} onClose={close} />}
                 {open?.kind === 'place' && (

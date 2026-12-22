@@ -6,13 +6,18 @@ import { createPixiApp, resizePixiApp } from '@/shared/lib/pixi/createPixiApp';
 import { drawRows, drawSign } from '@/shared/lib/pixi/pixel-art';
 import { Highlight } from '@/shared/lib/pixi/highlight';
 import { SpritePool } from '@/shared/lib/pixi/sprite-pool';
+import { createParticleTextures, Particles } from '@/shared/lib/pixi/particles';
 import { TextureCache, toTexture } from '@/shared/lib/pixi/texture';
 import type { Viewport } from '@/shared/lib/pixi/viewport';
-import { BELT, BURN_Y, CAT, FURNACE, MOUTH, newLineY, SIGN, SLOT_GAP, slotY, worldHeight } from './layout';
-import { LineView, type LineModel } from './line-view';
-import { drawArmBase, drawArmPoses, drawEmptySlot, drawNotifier, drawPacker, LAMP } from './machines';
-import { drawButterfly, drawCat } from './scenery';
-import { drawBackground, drawBeltTile, drawFlames, drawRareGlow, FLAME } from './textures';
+import { playSound } from '@/shared/lib/sound';
+import { drawClaw } from './arm';
+import { drawFireLight, drawFlames, FIRE_LIGHT, FLAME } from './furnace';
+import { BELT, BURN_Y, CAT, CHIMNEY, FURNACE, MOUTH, newLineY, SIGN, SLOT_GAP, slotY, worldHeight } from './layout';
+import { ArmTextureCache, LineView, type LineEvents, type LineModel } from './line-view';
+import { drawEmptySlot, drawHopper, drawNotifier, drawPacker, drawPress, drawWaves, LAMP } from './machines';
+import { Meadow } from './meadow';
+import { drawButterfly, drawCat, drawCloudShade } from './scenery';
+import { drawBackground, drawBeltTile, drawRareGlow, takenAreas } from './textures';
 
 /** Everything the scene shows besides the moving boxes. The texts are ready to draw. */
 export interface SceneModel {
@@ -72,24 +77,25 @@ export interface FactoryScene {
     destroy: () => void;
 }
 
-const FLAME_FRAMES = 6;
-const FLAME_MS = 110;
+const FLAME_FRAMES = 16;
+const FLAME_MS = 85;
 const CALM_FLAME_MS = 900;
-const SPARKS = 8;
+/** The fire stays high this long after it got a box. */
+const FLARE_MS = 700;
+const SMOKE_EVERY_MS = 420;
+/** Between two small stars around a rare box. */
+const TWINKLE_EVERY_MS = 260;
+const TWITCH = { every: 7_300, long: 160 };
+const CLOUDS = [
+    { start: 0.1, top: 40, speed: 5 },
+    { start: 0.75, top: 190, speed: 4 },
+];
 const CAT_BREATH_MS = 1400;
 /** Where the butterflies fly and how fast, as shares of the window. */
 const BUTTERFLIES = [
     { x: 0.62, y: 0.2, speed: 1 },
     { x: 0.36, y: 0.24, speed: 0.7 },
 ];
-
-interface Spark {
-    x: number;
-    y: number;
-    dx: number;
-    dy: number;
-    life: number;
-}
 
 /** A box that was drawn in the last frame, for the mouse and the keyboard. */
 interface Drawn {
@@ -111,20 +117,29 @@ export const createFactoryScene = async (options: Options): Promise<FactoryScene
         EVENT_TYPES.map((type) => [type, toTexture(drawRows(BOX_ART[type].rows, BOX_ART[type].palette))]),
     ) as Record<EventType, Texture>;
     const pack = toTexture(drawRows(PACK_ART.rows, PACK_ART.palette));
-    const flames = drawFlames(FLAME_FRAMES).map(toTexture);
+    const flames = drawFlames(FLAME_FRAMES, 0.72).map(toTexture);
+    const highFlames = drawFlames(FLAME_FRAMES, 1).map(toTexture);
+    const fireLights = [0, 3].map((grow) => toTexture(drawFireLight(grow)));
+    const particleTextures = createParticleTextures();
     const glow = toTexture(drawRareGlow());
     const beltTile = toTexture(drawBeltTile());
     const lineTextures = {
         belt: toTexture(drawLineBeltTile()),
-        base: toTexture(drawArmBase()),
-        arm: drawArmPoses().map(toTexture),
+        claw: toTexture(drawClaw(false)),
+        clawOpen: toTexture(drawClaw(true)),
         slot: toTexture(drawEmptySlot('#e0b04c')),
         slotActive: toTexture(drawEmptySlot('#fff0b8')),
         packer: toTexture(drawPacker(LAMP.working)),
+        packerWorks: toTexture(drawPacker(LAMP.busy)),
         packerStopped: toTexture(drawPacker(LAMP.stopped)),
+        hopper: toTexture(drawHopper()),
+        press: toTexture(drawPress()),
         notifier: toTexture(drawNotifier(LAMP.working)),
+        notifierWrites: toTexture(drawNotifier(LAMP.working, true)),
         notifierOff: toTexture(drawNotifier(LAMP.stopped)),
+        waves: drawWaves().map(toTexture),
     };
+    const arms = new ArmTextureCache();
     const texts = new TextureCache();
 
     const world = new Container();
@@ -137,14 +152,23 @@ export const createFactoryScene = async (options: Options): Promise<FactoryScene
     const lineFronts = new Container();
     const newLineSign = new Sprite();
     const fire = new Sprite(flames[0]);
-    fire.position.set(MOUTH.left + 3, FURNACE.bottom - 1 - FLAME.height);
+    fire.position.set(MOUTH.left + 2, FURNACE.bottom - 1 - FLAME.height);
+    const fireLight = new Sprite(fireLights[0]);
+    fireLight.position.set(FIRE_LIGHT.x, FIRE_LIGHT.y);
+    const meadow = new Meadow(calm);
     const sparkLayer = new Container();
-    const sparkPool = new SpritePool(sparkLayer);
+    const sparks = new Particles(sparkLayer);
+    const airLayer = new Container();
+    const air = new Particles(airLayer);
+    const cloudShade = toTexture(drawCloudShade());
+    const clouds = CLOUDS.map(() => new Sprite({ texture: cloudShade, alpha: 0.1 }));
     const sign = new Sprite();
-    world.addChild(background, belt, lineBacks, boxes, fire, sparkLayer, lineFronts, newLineSign);
+    world.addChild(background, meadow.container, belt, fireLight, lineBacks, boxes, fire, lineFronts, sparkLayer, ...clouds, airLayer, newLineSign);
     const highlight = new Highlight(world);
     world.addChild(sign);
-    const catFrames = drawCat().map(toTexture);
+    const catArt = drawCat();
+    const catFrames = catArt.sleep.map(toTexture);
+    const catTwitch = toTexture(catArt.twitch);
     const cat = new Sprite(catFrames[0]);
     cat.position.set(CAT.x, CAT.y);
     const butterflyFrames = drawButterfly().map(toTexture);
@@ -161,7 +185,52 @@ export const createFactoryScene = async (options: Options): Promise<FactoryScene
     let pickedSlot: number | null = null;
     let burntUntil = 0;
     let drawn: Drawn[] = [];
-    const sparks: Spark[] = [];
+    let smokeAt = 0;
+    let twinkleAt = 0;
+    let flareUntil = 0;
+
+    /** Left and right in the picture is left and right in the ears. */
+    const sound = (name: Parameters<typeof playSound>[0], x: number, y: number) => {
+        // What is scrolled away is not heard.
+        if (y > scroll - 20 && y < scroll + viewport.height + 20) playSound(name, { pan: (x / viewport.width) * 2 - 1 });
+    };
+    const burst = (x: number, y: number, count: number, frames: readonly Texture[], tint: number, speed: number) => {
+        if (calm) return;
+        for (let i = 0; i < count; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const push = speed * (0.4 + Math.random() * 0.6);
+            sparks.emit({
+                frames, tint, x, y,
+                dx: Math.cos(angle) * push,
+                dy: Math.sin(angle) * push * 0.7,
+                life: 0.35 + Math.random() * 0.5,
+            });
+        }
+    };
+    const lineEvents: LineEvents = {
+        onGrab: ({ type }, x, y) => {
+            sound(type === 'ai_release' ? 'rare' : 'grab', x, y);
+            if (type === 'ai_release') burst(x, y, 14, particleTextures.twinkle, 0xffffff, 46);
+        },
+        onDrop: (_, x, y) => {
+            sound('drop', x, y);
+            burst(x, y + 8, 4, particleTextures.dust, 0xb8a58a, 14);
+        },
+        onPacker: (_, x, y) => sound('pull', x, y),
+        onPress: (x, y) => {
+            sound('press', x, y);
+            burst(x, y + 6, 8, particleTextures.dust, 0xd9cdb8, 34);
+            if (calm) return;
+            // Steam goes out of the hopper.
+            for (let i = 0; i < 4; i++) {
+                air.emit({
+                    frames: particleTextures.smoke, alpha: 0.75, delay: i * 0.09,
+                    x: x - 8 + i * 5, y: y - 42, dx: 4 + i * 2, dy: -13, life: 0.9,
+                });
+            }
+        },
+        onNotify: (x, y) => sound('notify', x, y),
+    };
 
     /** Lays the ground again when the window or the number of lines has changed. */
     const layout = () => {
@@ -172,6 +241,7 @@ export const createFactoryScene = async (options: Options): Promise<FactoryScene
         const old = background.texture;
         const positions = model.lines.map(({ position }) => position);
         background.texture = toTexture(drawBackground(viewport.width, height, positions));
+        meadow.plant(viewport.width, height, takenAreas(viewport.width, height, positions));
         if (old !== Texture.EMPTY) old.destroy(true);
         belt.height = height - BELT.top;
         for (const line of lines) line.resize(viewport.width);
@@ -183,7 +253,7 @@ export const createFactoryScene = async (options: Options): Promise<FactoryScene
         model.lines.forEach((line, index) => {
             const view = lines[index];
             if (view) return view.setModel(line);
-            const created = new LineView(line, lineTextures, texts, labelFont);
+            const created = new LineView(line, lineTextures, arms, texts, labelFont, lineEvents, calm);
             created.resize(viewport.width);
             lines = [...lines, created];
             lineBacks.addChild(created.back);
@@ -220,35 +290,54 @@ export const createFactoryScene = async (options: Options): Promise<FactoryScene
         if (box.slotAt <= burntUntil) return;
         burntUntil = box.slotAt;
         // After a pause many boxes are long gone. Only one that burns right now makes sparks.
-        if (calm || y < BURN_Y - 10) return;
-        for (let i = 0; i < SPARKS; i++) {
-            sparks.push({
-                x: BELT.center - 8 + Math.random() * 16,
-                y: FURNACE.bottom - 12,
-                dx: (Math.random() - 0.5) * 16,
-                dy: -18 - Math.random() * 30,
-                life: 0.5 + Math.random() * 0.6,
+        if (y < BURN_Y - 10) return;
+        flareUntil = Date.now() + FLARE_MS;
+        sound('burn', BELT.center, FURNACE.bottom);
+        if (calm) return;
+        for (let i = 0; i < 9; i++) {
+            sparks.emit({
+                frames: particleTextures.spark,
+                tint: i % 3 ? 0xffb347 : 0xffe08a,
+                x: BELT.center - 11 + Math.random() * 22,
+                y: FURNACE.bottom - 10 - Math.random() * 8,
+                dx: (Math.random() - 0.5) * 22,
+                dy: -22 - Math.random() * 34,
+                gravity: -8,
+                life: 0.5 + Math.random() * 0.7,
             });
         }
     };
 
-    const drawSparks = (seconds: number) => {
-        sparkPool.begin();
-        for (let i = sparks.length - 1; i >= 0; i--) {
-            const spark = sparks[i]!;
-            spark.x += spark.dx * seconds;
-            spark.y += spark.dy * seconds;
-            spark.life -= seconds;
-            if (spark.life <= 0) {
-                sparks.splice(i, 1);
-                continue;
-            }
-            const sprite = sparkPool.next(Texture.WHITE);
-            sprite.setSize(1, 1);
-            sprite.position.set(Math.round(spark.x), Math.round(spark.y));
-            sprite.tint = spark.life > 0.35 ? 0xffd272 : 0xf2912c;
-        }
-        sparkPool.end();
+    const drawFire = (clock: number) => {
+        const isHigh = clock < flareUntil;
+        const frame = Math.floor(clock / (calm ? CALM_FLAME_MS : FLAME_MS));
+        fire.texture = (isHigh ? highFlames : flames)[frame % FLAME_FRAMES]!;
+        fireLight.texture = fireLights[isHigh || (!calm && frame % 5 === 0) ? 1 : 0]!;
+        if (calm || clock < smokeAt) return;
+        smokeAt = clock + SMOKE_EVERY_MS * (isHigh ? 0.4 : 1);
+        air.emit({
+            frames: particleTextures.smoke,
+            tint: isHigh ? 0x9a948a : 0xc8c4ba,
+            alpha: 0.62,
+            x: CHIMNEY.x + CHIMNEY.width / 2 + Math.random() * 3,
+            y: CHIMNEY.y - 1,
+            // The wind takes it to the right, like the clouds and the trees.
+            dx: 13 + Math.random() * 6,
+            dy: -0.6 - Math.random() * 1.2,
+            life: 2.8 + Math.random(),
+        });
+    };
+
+    /** Small stars around a rare box, so it is seen from far away. */
+    const twinkle = (x: number, y: number, clock: number) => {
+        if (calm || clock < twinkleAt) return;
+        twinkleAt = clock + TWINKLE_EVERY_MS;
+        sparks.emit({
+            frames: particleTextures.twinkle,
+            x: x + (Math.random() - 0.5) * 24,
+            y: y + (Math.random() - 0.5) * 22,
+            life: 0.55,
+        });
     };
 
     const drawBox = (type: EventType, texture: Texture, x: number, y: number) => {
@@ -258,7 +347,8 @@ export const createFactoryScene = async (options: Options): Promise<FactoryScene
             const light = pool.next(glow);
             light.position.set(x - 14, y - 14);
             light.tint = 0xffffff;
-            light.alpha = 1;
+            light.alpha = calm ? 1 : 0.75 + Math.round(Math.sin(Date.now() / 260) * 2) / 8;
+            twinkle(x, y, Date.now());
         }
         const shadow = pool.next(texture);
         shadow.position.set(left + 2, top + 2);
@@ -327,7 +417,17 @@ export const createFactoryScene = async (options: Options): Promise<FactoryScene
     };
 
     const drawAnimals = (clock: number) => {
-        cat.texture = catFrames[Math.floor(clock / (calm ? CAT_BREATH_MS * 2 : CAT_BREATH_MS)) % catFrames.length]!;
+        const isTwitching = !calm && clock % TWITCH.every < TWITCH.long;
+        cat.texture = isTwitching
+            ? catTwitch
+            : catFrames[Math.floor(clock / (calm ? CAT_BREATH_MS * 2 : CAT_BREATH_MS)) % catFrames.length]!;
+        meadow.draw(clock);
+        clouds.forEach((sprite, index) => {
+            const { start, top, speed } = CLOUDS[index]!;
+            const way = viewport.width + sprite.width;
+            const passed = calm ? 0 : (clock / 1000) * speed;
+            sprite.position.set(Math.round(((start * way + passed) % way) - sprite.width), top);
+        });
         butterflies.forEach((sprite, index) => {
             const { x, y, speed } = BUTTERFLIES[index]!;
             const time = (clock / 1000) * speed + index * 40;
@@ -341,8 +441,10 @@ export const createFactoryScene = async (options: Options): Promise<FactoryScene
 
     app.ticker.add(({ deltaMS }) => {
         const clock = Date.now();
-        fire.texture = flames[Math.floor(clock / (calm ? CALM_FLAME_MS : FLAME_MS)) % FLAME_FRAMES]!;
+        const seconds = Math.min(deltaMS, 100) / 1000;
+        drawFire(clock);
         drawAnimals(clock);
+        air.draw(seconds);
         const now = timeline.now(clock);
         if (now === null) return;
         // The belt itself moves together with the boxes on it.
@@ -353,7 +455,7 @@ export const createFactoryScene = async (options: Options): Promise<FactoryScene
         drawLines(now);
         pool.end();
         drawMark();
-        drawSparks(Math.min(deltaMS, 100) / 1000);
+        sparks.draw(seconds);
     });
 
     setModel(model);
@@ -395,9 +497,14 @@ export const createFactoryScene = async (options: Options): Promise<FactoryScene
         destroy: () => {
             texts.clear();
             highlight.clear();
-            const { arm, ...single } = lineTextures;
-            const textures = [...Object.values(boxTextures), ...flames, ...arm, ...Object.values(single), ...catFrames, ...butterflyFrames];
-            for (const texture of [...textures, pack, glow, beltTile, background.texture]) texture.destroy(true);
+            arms.clear();
+            meadow.clear();
+            const { waves, ...single } = lineTextures;
+            const textures = [
+                ...[boxTextures, single, ...Object.values(particleTextures)].flatMap((group) => Object.values<Texture>(group)),
+                ...[waves, flames, highFlames, fireLights, catFrames, butterflyFrames].flat(),
+            ];
+            for (const texture of [...textures, catTwitch, cloudShade, pack, glow, beltTile, background.texture]) texture.destroy(true);
             app.destroy({ removeView: true }, { children: true });
         },
     };

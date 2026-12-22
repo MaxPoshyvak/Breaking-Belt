@@ -14,6 +14,8 @@ export const env = createEnv({
         GITHUB_CLIENT_SECRET: z.string().optional(),
         TELEGRAM_CLIENT_ID: z.string().optional(),
         TELEGRAM_CLIENT_SECRET: z.string().optional(),
+        /** The main address of the site without `https://`. Vercel sets it by itself. */
+        VERCEL_PROJECT_PRODUCTION_URL: z.string().optional(),
     },
     client: {
         NEXT_PUBLIC_API_URL: z.url({ protocol: /^https?$/ }),

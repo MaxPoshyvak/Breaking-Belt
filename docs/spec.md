@@ -450,12 +450,12 @@ A single throwaway page, no backend: the browser reads the Wikipedia stream, box
 
 ### M5 — Launch
 
-- [ ] Final sprites and sound (muted by default), one consistent style
-- [ ] First-visit dialog with language and sound
+- [x] Final sprites and sound (muted by default), one consistent style
+- [x] First-visit dialog with language and sound
 - [ ] Balance checked with 3–5 real people
-- [ ] 60 fps on an ordinary laptop, `prefers-reduced-motion` respected
-- [ ] Every screen checked in both languages, no cut-off or missing text
-- [ ] README with a GIF and a short "how it works"
+- [x] 60 fps on an ordinary laptop, `prefers-reduced-motion` respected
+- [x] Every screen checked in both languages, no cut-off or missing text
+- [x] README with a GIF and a short "how it works"
 
 Rough plan: the M0 evening, then about one day each. If time runs out, cut the third line first, then disconnecting providers. Do not cut M3.
 

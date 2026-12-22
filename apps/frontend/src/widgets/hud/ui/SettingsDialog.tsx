@@ -4,16 +4,18 @@ import type { Me } from '@my-app/types';
 import { useTranslations } from 'next-intl';
 import { useId } from 'react';
 import { LanguageSwitch } from '@/features/change-language';
+import { SoundSwitch } from '@/features/change-sound';
 import { LeaveButtons, TimezoneSelect, useUpdateMe } from '@/features/manage-account';
 import { ConnectedAccounts, PrivacyLink } from '@/features/sign-in';
 import { Button } from '@/shared/ui/Button';
 import { Dialog } from '@/shared/ui/Dialog';
 
-/** A guest sees only the language. A saved player also manages the account here. */
+/** A guest sees only the language and the sound. A saved player also manages the account here. */
 export const SettingsDialog = ({ me, onClose }: { me: Me | undefined; onClose: () => void }) => {
     const t = useTranslations('settings');
     const titleId = useId();
     const languageId = useId();
+    const soundId = useId();
     const accountsId = useId();
     const { update } = useUpdateMe();
     const account = me && !me.isGuest ? me : null;
@@ -24,6 +26,10 @@ export const SettingsDialog = ({ me, onClose }: { me: Me | undefined; onClose: (
             </h2>
             <p id={languageId}>{t('language')}</p>
             <LanguageSwitch labelId={languageId} onSwitch={(locale) => account && update({ locale })} />
+            <p id={soundId} className="mt-1">
+                {t('sound')}
+            </p>
+            <SoundSwitch labelId={soundId} />
             {account && (
                 <>
                     <h3 id={accountsId} className="mt-3 font-semibold">

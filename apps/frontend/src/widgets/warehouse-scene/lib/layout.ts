@@ -20,6 +20,10 @@ export const WORKBENCH = { x: 100, y: 240, width: 72, height: 38 };
 /** Boxes from the factory arrive here. */
 export const INTAKE = { y: 306, width: 330, height: 23 };
 
+/** Takes boxes from the end of the belt and sends them up. */
+export const SORTER = { x: 326, y: 286, width: 42, height: 46 };
+export const PIPE = { x: 375, width: 8, top: 40, bottom: 308 };
+
 export const SALES_X = 414;
 export const TRUCK = { x: SALES_X, y: 58, width: 188, height: 84 };
 /** The inside of the trailer: places for boxes from the bottom left. */

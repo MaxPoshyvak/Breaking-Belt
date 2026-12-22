@@ -2,7 +2,7 @@
 
 import { isTruckHere, truckSlots } from '@my-app/engine';
 import { useTranslations } from 'next-intl';
-import { useEffect, useEffectEvent, useRef, useState, type CSSProperties, type FocusEvent, type PointerEvent } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties, type FocusEvent, type PointerEvent } from 'react';
 import type { BeltTimeline } from '@/entities/belt-event';
 import { useFactory, useFactoryStore, type FactorySnapshot } from '@/entities/factory';
 import { useMe } from '@/entities/user';
@@ -248,7 +248,10 @@ const Content = ({ timeline, viewport, labelFont, isPaused, onOpenBox, snapshot 
                         <SellButton
                             via="black_market"
                             {...sideOf('market')}
-                            onSold={() => setChosen({ ...loads, market: EMPTY_LOAD })}
+                            onSold={() => {
+                                scene.current?.showPayment();
+                                setChosen({ ...loads, market: EMPTY_LOAD });
+                            }}
                         />
                     </div>
                     <Button className="self-start py-2" aria-haspopup="dialog" onClick={() => setPanel('market')}>
@@ -287,9 +290,14 @@ const Content = ({ timeline, viewport, labelFont, isPaused, onOpenBox, snapshot 
 };
 
 /** The warehouse to the right of the factory. */
+/** The top of the picture is under the bar. Where the bar is thinner than that, the picture moves up and has to be longer. */
+const UNDER_BAR = 24;
+
 export const WarehouseScene = (props: Props) => {
     const t = useTranslations('warehouse');
     const snapshot = useFactory();
+    const { viewport } = props;
+    const longer = useMemo(() => ({ ...viewport, height: viewport.height + UNDER_BAR }), [viewport]);
     const [isBuilt, setIsBuilt] = useState(false);
     useEffect(() => {
         const timer = setTimeout(() => setIsBuilt(true), BUILD_AFTER_MS);
@@ -300,9 +308,9 @@ export const WarehouseScene = (props: Props) => {
         <section
             inert={props.isAway}
             aria-label={t('region')}
-            className="absolute inset-x-0 top-[calc(var(--spacing-hud)-var(--u)*24)] bottom-0 overflow-hidden"
+            className="absolute inset-x-0 top-[calc(var(--spacing-hud)-var(--u)*24)] bottom-0 overflow-hidden bg-hud"
         >
-            {isBuilt && snapshot && <Content {...props} snapshot={snapshot} />}
+            {isBuilt && snapshot && <Content {...props} viewport={longer} snapshot={snapshot} />}
         </section>
     );
 };

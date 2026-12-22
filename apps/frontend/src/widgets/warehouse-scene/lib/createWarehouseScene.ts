@@ -5,10 +5,13 @@ import { BOX_ART, drawLineBeltTile, LINE_ARROW_GAP, LINE_BELT_HEIGHT, LINE_SPEED
 import { createPixiApp, resizePixiApp } from '@/shared/lib/pixi/createPixiApp';
 import { Highlight } from '@/shared/lib/pixi/highlight';
 import { drawRows, drawSign } from '@/shared/lib/pixi/pixel-art';
+import { createParticleTextures, Particles } from '@/shared/lib/pixi/particles';
 import { SpritePool } from '@/shared/lib/pixi/sprite-pool';
 import { TextureCache, toTexture } from '@/shared/lib/pixi/texture';
 import type { Viewport } from '@/shared/lib/pixi/viewport';
-import { drawBay, drawMarket, drawSafe, drawTruck, drawWorkbench, drawYard } from './furniture';
+import { playSound, type SoundName } from '@/shared/lib/sound';
+import { findFlights, flightAt, type Flight, type Placed } from './flights';
+import { drawBay, drawEyes, drawMarket, drawMouse, drawPipeLight, drawSafe, drawSorter, drawWorkbench, drawYard, EYES } from './furniture';
 import {
     BAY,
     bayAt,
@@ -17,12 +20,16 @@ import {
     INTAKE,
     MARKET,
     marketY,
+    PIPE,
+    RACK,
     SAFE,
+    SORTER,
     TRAILER,
     TRUCK,
     TRUCK_SIGN,
     WORKBENCH,
 } from './layout';
+import { TruckView } from './truck-view';
 
 /** One box that can be pressed or dragged. `eventId` is set for a box from the safe. */
 export interface BoxRef {
@@ -58,6 +65,8 @@ export interface WarehouseScene {
     /** Shows which thing is under the mouse or in focus. */
     setActive: (thing: Thing | null) => void;
     setPointer: (point: { x: number; y: number } | null) => void;
+    /** The black market has paid. */
+    showPayment: () => void;
     setPaused: (isPaused: boolean) => void;
     destroy: () => void;
 }
@@ -81,12 +90,17 @@ interface Options {
     calm: boolean;
 }
 
-const TRUCK_SPEED = 260;
 /** A box needs this long to leave the factory on its line. */
 const LINE_RIDE_MS = 30_000;
 export const BAY_BOXES = BAY.perRow * BAY.rows;
 export const TRUCK_BOXES = TRAILER.perRow * TRAILER.rows;
 export const MARKET_BOXES = MARKET.places;
+const PIPE_LIGHT_MS = 900;
+/** A box that comes out of the pipe falls on its shelf. */
+const FALL = { height: 9, long: 260 };
+const BLINK = { every: 4_100, long: 130 };
+/** The mouse comes out, stops, listens and runs back. */
+const MOUSE = { every: 31_000, run: 1_900, wait: 1_600, way: 74, y: 222 };
 /** Space between a thing on the floor and its sign. */
 const SIGN_GAP = 3;
 
@@ -106,7 +120,11 @@ export const createWarehouseScene = async (options: Options): Promise<WarehouseS
         EVENT_TYPES.map((type) => [type, toTexture(drawRows(BOX_ART[type].rows, BOX_ART[type].palette))]),
     ) as Record<EventType, Texture>;
     const pack = toTexture(drawRows(PACK_ART.rows, PACK_ART.palette));
-    const truckTexture = toTexture(drawTruck());
+    const sorterTextures = [false, true].map((isBusy) => toTexture(drawSorter(isBusy)));
+    const pipeLight = toTexture(drawPipeLight());
+    const eyesTexture = toTexture(drawEyes());
+    const mouseFrames = drawMouse().map(toTexture);
+    const particleTextures = createParticleTextures();
     const texts = new TextureCache();
 
     const yard = new Sprite();
@@ -129,33 +147,114 @@ export const createWarehouseScene = async (options: Options): Promise<WarehouseS
     const benchSign = new Sprite();
     const market = new Sprite();
     market.x = MARKET.x;
-    const truck = new Sprite(truckTexture);
-    truck.y = TRUCK.y;
+    const eyes = new Sprite(eyesTexture);
+    const mouse = new Sprite({ texture: mouseFrames[0], visible: false });
+    const sorter = new Sprite(sorterTextures[0]);
+    sorter.position.set(SORTER.x, SORTER.y);
+    const lights = new Container();
+    const lightPool = new SpritePool(lights);
+    const smokeLayer = new Container();
+    const smoke = new Particles(smokeLayer);
+    const coinLayer = new Container();
+    const coins = new Particles(coinLayer);
+    const sound = (name: SoundName, x: number) => playSound(name, { pan: (x / viewport.width) * 2 - 1 });
+    const pay = (x: number, y: number, floor: number) => {
+        if (calm) return;
+        for (let i = 0; i < 16; i++) {
+            coins.emit({
+                frames: particleTextures.coin,
+                x: x + (Math.random() - 0.5) * 60,
+                y,
+                dx: (Math.random() - 0.5) * 90,
+                dy: -70 - Math.random() * 70,
+                gravity: 260,
+                floor: floor + Math.random() * 6,
+                delay: i * 0.025,
+                life: 1.1 + Math.random() * 0.5,
+            });
+        }
+    };
+    const truck = new TruckView(model.truck.isHere, calm, {
+        onLeave: () => {
+            sound('truckLeaves', TRUCK.x + 90);
+            if (sent.length > 0) pay(TRUCK.x + 70, TRUCK.y + 20, TRUCK.y + 78);
+        },
+        onArrive: () => sound('truckArrives', TRUCK.x + 90),
+        onSmoke: (x, y) =>
+            smoke.emit({ frames: particleTextures.smoke, tint: 0x9d9a94, alpha: 0.7, x, y, dx: -16 - Math.random() * 12, dy: -9 - Math.random() * 7, life: 1.1 }),
+    });
     const truckSign = new Sprite();
     truckSign.position.set(TRUCK_SIGN.x, TRUCK_SIGN.y);
     const boxes = new Container();
     const pool = new SpritePool(boxes);
-    app.stage.addChild(yard, intake, ...bays, safe, safeSign, bench, benchSign, market, truck, truckSign, boxes);
+    app.stage.addChild(yard, mouse, intake, ...bays, safe, safeSign, bench, benchSign, market, eyes, truck.back, truckSign, boxes, truck.front, sorter, lights, smokeLayer);
     const highlight = new Highlight(app.stage);
     const dragged = new Sprite();
     const draggedCount = new Sprite();
     const drag = new Container({ children: [dragged, draggedCount], visible: false });
-    app.stage.addChild(drag);
+    app.stage.addChild(coinLayer, drag);
 
-    /** How far the truck has driven away. */
-    let away = model.truck.isHere ? 0 : Infinity;
     /** What the truck took with it. */
     let sent: readonly BoxRef[] = [];
     let drawn: Drawn[] = [];
     let active: Thing | null = null;
     let pointer: { x: number; y: number } | null = null;
+    let flights: Flight[] = [];
+    /** Where the player let a box go. It flies from there and not from its shelf. */
+    let droppedAt: { x: number; y: number; at: number } | null = null;
+    /** Boxes in the pipe: when each one started and what it is. */
+    let inPipe: { type: EventType; start: number }[] = [];
+    let arrivedUntil: number | null = null;
+    const falls = new Map<EventType, number>();
 
     const textureOf = (box: BoxRef) => (box.packed ? pack : boxTextures[box.type]);
 
+    const kindOf = ({ type, packed, eventId }: BoxRef) => (eventId === undefined ? `${type}-${packed}` : `event-${eventId}`);
+
+    /** Every box that is seen in the shelves, in the truck and on the counter, with the middle of its place. */
+    const placesOf = ({ shelves, truck: load, market: counter }: WarehouseModel): (Placed & { box: BoxRef })[] => [
+        ...shelves.flatMap((shelf, bay) =>
+            shelf.boxes.map((box, at) => {
+                const place = bayAt(bay);
+                const { x, y } = boxInBay(at);
+                return { box, zone: 'shelf', kind: kindOf(box), index: bay * BAY_BOXES + at, x: place.x + x, y: place.y + y };
+            }),
+        ),
+        ...counter.boxes.map((box, index) => {
+            const { x, y } = boxOnCounter(index);
+            return { box, zone: 'market', kind: kindOf(box), index, x: MARKET.x + x, y: market.y + y };
+        }),
+        ...load.boxes.map((box, index) => ({ box, zone: 'truck', kind: kindOf(box), index, ...inTrailer(index) })),
+    ];
+    const inTrailer = (index: number) => ({
+        x: TRAILER.x + (index % TRAILER.perRow) * TRAILER.stepX + 6,
+        y: TRAILER.y - Math.floor(index / TRAILER.perRow) * TRAILER.stepY - 18,
+    });
+
+    /** Boxes do not jump from place to place, they fly. */
+    const startFlights = (next: WarehouseModel) => {
+        const clock = performance.now();
+        const before = placesOf(model);
+        const isDropped = droppedAt !== null && clock - droppedAt.at < 200;
+        flights = flights.filter(({ start }) => clock - start < 1_000);
+        // The truck drives away with its boxes: they do not go back.
+        if (calm || model.truck.isHere !== next.truck.isHere) return;
+        const found = findFlights(before, placesOf(next), clock, (kind, to) => {
+            // A new box on a shelf comes out of the pipe.
+            if (to === 'shelf') return null;
+            if (kind.startsWith('event')) return { x: SAFE.x + SAFE.width / 2, y: SAFE.y + SAFE.height / 2 };
+            return before.findLast((one) => one.zone === 'shelf' && one.kind === kind) ?? null;
+        });
+        flights.push(...(isDropped ? found.map((one) => ({ ...one, from: { x: droppedAt!.x, y: droppedAt!.y } })) : found));
+        if (found.length > 0 && isDropped) droppedAt = null;
+    };
+
     const setModel = (next: WarehouseModel) => {
+        startFlights(next);
         if (model.truck.isHere && !next.truck.isHere) sent = model.truck.boxes;
         if (next.truck.isHere) sent = [];
         model = next;
+        truck.setHere(next.truck.isHere);
         next.shelves.forEach(({ label, count }, index) => {
             const sprite = bays[index];
             if (sprite) sprite.texture = texts.get(`bay ${label} ${count}`, () => drawBay(label, count, labelFont));
@@ -200,18 +299,100 @@ export const createWarehouseScene = async (options: Options): Promise<WarehouseS
         drawn.push({ box, x, y, texture });
     };
 
-    const drawIntake = () => {
+    const drawIntake = (clock: number) => {
         const now = options.now();
         if (now === null) return;
         const way = (from: number) => Math.round(((now - from) / 1000) * LINE_SPEED);
         intake.tilePosition.x = way(0) % LINE_ARROW_GAP;
+        /** Boxes that were taken before this moment have come to the end of the belt. */
+        const inside = now - LINE_RIDE_MS - ((SORTER.x + 8) / LINE_SPEED) * 1000;
         for (const { type, packed, at } of options.arrivals()) {
+            // The first frame after a pause: these boxes came while nobody was looking.
+            if (at <= inside && arrivedUntil !== null && at > arrivedUntil && inside - arrivedUntil < 1_000) {
+                inPipe.push({ type, start: clock });
+                sound('pull', SORTER.x);
+            }
             const x = way(at + LINE_RIDE_MS);
-            // At the end somebody carries it to the shelf. That is not shown.
-            if (x < -10 || x > INTAKE.width - 10) continue;
+            if (x < -10 || at <= inside) continue;
             const texture = packed ? pack : boxTextures[type];
             pool.next(texture).position.set(x - Math.floor(texture.width / 2), INTAKE.y + 11 - Math.floor(texture.height / 2));
         }
+        arrivedUntil = inside;
+    };
+
+    /** The light goes up the pipe, and the box falls on its shelf. */
+    const drawPipe = (clock: number) => {
+        lightPool.begin();
+        for (const { type, start } of inPipe) {
+            const share = (clock - start) / PIPE_LIGHT_MS;
+            if (share < 1) {
+                const y = PIPE.bottom - 20 - share * (PIPE.bottom - PIPE.top - 30);
+                lightPool.next(pipeLight).position.set(PIPE.x + 1, Math.round(y));
+            } else {
+                falls.set(type, clock);
+                sound('load', RACK.x + 180);
+            }
+        }
+        lightPool.end();
+        sorter.texture = sorterTextures[inPipe.some(({ start }) => clock - start < 450) ? 1 : 0]!;
+        inPipe = inPipe.filter(({ start }) => clock - start < PIPE_LIGHT_MS);
+    };
+
+    const drawBoxes = (clock: number) => {
+        const flying: (() => void)[] = [];
+        for (const { box, zone, index, x, y } of placesOf(model)) {
+            // Boxes ride with the truck, see below.
+            if (zone === 'truck' && !truck.isParked) continue;
+            const flight = flights.find((one) => one.zone === zone && one.index === index);
+            const position = flight && flightAt(flight, { x, y }, clock);
+            if (position) {
+                // Over everything that stands still.
+                if (position.hasStarted) flying.push(() => draw(box, position.x, position.y));
+                continue;
+            }
+            if (flight) {
+                flights.splice(flights.indexOf(flight), 1);
+                sound('load', x);
+            }
+            const shelf = zone === 'shelf' ? model.shelves[Math.floor(index / BAY_BOXES)]! : null;
+            const fallen = shelf && shelf.boxes.length - 1 === index % BAY_BOXES ? clock - (falls.get(box.type) ?? -Infinity) : Infinity;
+            draw(box, x, y - (fallen < FALL.long && !calm ? Math.round((1 - (fallen / FALL.long) ** 2) * FALL.height) : 0));
+        }
+        for (const show of flying) show();
+        // Boxes on the road can not be pressed.
+        const pressable = drawn;
+        drawn = [];
+        if (!model.truck.isHere && truck.isVisible) {
+            sent.forEach((box, index) => {
+                const { x, y } = inTrailer(index);
+                draw(box, x + truck.shift, y - truck.shake);
+            });
+        }
+        drawn = pressable;
+    };
+
+    /** The dealer follows the mouse with the eyes, and sometimes blinks. */
+    const drawDealer = (clock: number) => {
+        const x = MARKET.x + EYES.x;
+        const y = market.y + EYES.y;
+        const look = (to: number, from: number) => Math.max(-1, Math.min(1, Math.round((to - from) / 60)));
+        const side = pointer ? look(toArt(pointer.x), x) : 0;
+        const down = pointer ? Math.max(0, look(toArt(pointer.y), y)) : 0;
+        eyes.position.set(x + side, y + down);
+        eyes.visible = calm || clock % BLINK.every > BLINK.long;
+    };
+
+    const drawMouseRun = (clock: number) => {
+        const { every, run, wait, way, y } = MOUSE;
+        const time = clock % every;
+        mouse.visible = !calm && time < run * 2 + wait;
+        if (!mouse.visible) return;
+        const isBack = time > run + wait;
+        const share = isBack ? 1 - (time - run - wait) / run : Math.min(1, time / run);
+        const isRunning = share < 1;
+        mouse.texture = mouseFrames[isRunning ? Math.floor(clock / 90) % 2 : 0]!;
+        mouse.scale.x = isBack ? -1 : 1;
+        mouse.position.set(Math.round(share * (way + 20)) - 20 + (isBack ? mouseFrames[0]!.width : 0), y);
     };
 
     const zoneUnder = (x: number, y: number): Zone | null => {
@@ -227,7 +408,7 @@ export const createWarehouseScene = async (options: Options): Promise<WarehouseS
         if (drag.visible) {
             const zone = pointer && zoneUnder(pointer.x, pointer.y);
             if (zone === 'market') highlight.show(`market ${market.texture.uid}`, [market]);
-            else if (zone === 'truck' && away === 0) highlight.show('truck', [truck]);
+            else if (zone === 'truck' && truck.isParked) highlight.show('truck', truck.parts);
             return;
         }
         const marked = pointer && boxUnder(pointer.x, pointer.y);
@@ -240,36 +421,19 @@ export const createWarehouseScene = async (options: Options): Promise<WarehouseS
     };
 
     app.ticker.add(({ deltaMS }) => {
-        const farthest = viewport.width - TRUCK.x + 10;
-        const step = calm ? Infinity : (deltaMS / 1000) * TRUCK_SPEED;
-        away = model.truck.isHere ? Math.max(0, Math.min(away, farthest) - step) : Math.min(farthest, away + step);
-        truck.x = TRUCK.x + Math.round(away);
-        truck.visible = away < farthest;
-
+        const seconds = Math.min(deltaMS, 100) / 1000;
+        const clock = performance.now();
+        truck.draw(seconds, clock, viewport.width);
         drawn = [];
         pool.begin();
-        drawIntake();
-        model.shelves.forEach((shelf, index) => {
-            const place = bayAt(index);
-            shelf.boxes.forEach((box, at) => {
-                const { x, y } = boxInBay(at);
-                draw(box, place.x + x, place.y + y);
-            });
-        });
-        model.market.boxes.forEach((box, index) => {
-            const { x, y } = boxOnCounter(index);
-            draw(box, MARKET.x + x, market.y + y);
-        });
-        const inTrailer = model.truck.isHere ? (away === 0 ? model.truck.boxes : []) : truck.visible ? sent : [];
-        inTrailer.forEach((box, index) => {
-            const row = Math.floor(index / TRAILER.perRow);
-            const x = TRAILER.x + (index % TRAILER.perRow) * TRAILER.stepX + 6 + truck.x - TRUCK.x;
-            draw(box, x, TRAILER.y - row * TRAILER.stepY - 18);
-        });
-        // Boxes on the road can not be pressed.
-        if (!model.truck.isHere) drawn = drawn.slice(0, drawn.length - inTrailer.length);
+        drawIntake(clock);
+        drawBoxes(clock);
         pool.end();
-
+        drawPipe(clock);
+        drawDealer(clock);
+        drawMouseRun(clock);
+        smoke.draw(seconds);
+        coins.draw(seconds);
         showHighlight();
     });
 
@@ -282,6 +446,8 @@ export const createWarehouseScene = async (options: Options): Promise<WarehouseS
         boxAt: (x, y) => boxUnder(x, y)?.box ?? null,
         zoneAt: zoneUnder,
         setDrag: (next) => {
+            // Released here: if the box finds a new place, it flies from this point.
+            if (!next && drag.visible && pointer) droppedAt = { x: toArt(pointer.x), y: toArt(pointer.y), at: performance.now() };
             drag.visible = next !== null;
             if (!next) return;
             pointer = { x: next.x, y: next.y };
@@ -301,6 +467,10 @@ export const createWarehouseScene = async (options: Options): Promise<WarehouseS
         setPointer: (point) => {
             pointer = point;
         },
+        showPayment: () => {
+            sound('coins', MARKET.x + MARKET.width / 2);
+            pay(MARKET.x + MARKET.width / 2, market.y + 46, market.y + MARKET.height - 2);
+        },
         setPaused: (isPaused) => {
             if (isPaused) app.ticker.stop();
             else app.ticker.start();
@@ -308,7 +478,12 @@ export const createWarehouseScene = async (options: Options): Promise<WarehouseS
         destroy: () => {
             texts.clear();
             highlight.clear();
-            for (const texture of [...Object.values(boxTextures), ...safeTextures, benchTexture, pack, truckTexture, beltTile, yard.texture]) texture.destroy(true);
+            truck.destroy();
+            const textures = [
+                ...[boxTextures, ...Object.values(particleTextures)].flatMap((group) => Object.values<Texture>(group)),
+                ...[safeTextures, sorterTextures, mouseFrames].flat(),
+            ];
+            for (const texture of [...textures, benchTexture, pack, pipeLight, eyesTexture, beltTile, yard.texture]) texture.destroy(true);
             app.destroy({ removeView: true }, { children: true });
         },
     };

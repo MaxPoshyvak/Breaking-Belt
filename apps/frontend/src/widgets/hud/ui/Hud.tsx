@@ -8,9 +8,9 @@ import { useMe, useSignInProviders } from '@/entities/user';
 import { useFillMe } from '@/features/manage-account';
 import { SaleProblem, SellBestButton } from '@/features/sell-boxes';
 import { SignInProblem, type SignInReason } from '@/features/sign-in';
-import { useMoney } from '@/shared/hooks/useMoney';
 import { Button } from '@/shared/ui/Button';
 import { Plate } from '@/shared/ui/Plate';
+import { Balance } from './Balance';
 import { SettingsDialog } from './SettingsDialog';
 
 interface Props {
@@ -31,7 +31,6 @@ export const Hud = ({ isLost, isWarehouseOpen, onToggleWarehouse, onOpenBox, onO
     const tMeta = useTranslations('meta');
     const t = useTranslations('hud');
     const tType = useTranslations('eventType');
-    const money = useMoney();
     const snapshot = useFactory();
     const factory = snapshot?.factory;
     const me = useMe(snapshot?.isSaved ?? false);
@@ -51,18 +50,14 @@ export const Hud = ({ isLost, isWarehouseOpen, onToggleWarehouse, onOpenBox, onO
                 an opaque bar, and then leaves a black strip of the same height at the bottom. */}
             <header className="fixed inset-x-0 top-0 z-20 h-hud opacity-[0.999]">
                 <Plate className="grid h-full grid-cols-[1fr_auto_1fr] items-center gap-4 bg-hud px-4">
-                    <p className="text-xl font-semibold text-money tabular-nums">
+                    <p className="text-xl font-semibold whitespace-nowrap text-money tabular-nums">
                         <span className="sr-only">{t('money')} </span>
-                        {factory && (
-                            <span key={factory.moneyCents} className="inline-block origin-left animate-pay">
-                                {money(factory.moneyCents)}
-                            </span>
-                        )}
+                        {factory && <Balance cents={factory.moneyCents} />}
                     </p>
-                    <h1 className="font-logo text-base max-md:sr-only">{tMeta('title')}</h1>
-                    <div className="flex items-center justify-end gap-2">
+                    <h1 className="font-logo text-base max-lg:sr-only">{tMeta('title')}</h1>
+                    <div className="col-start-3 flex items-center justify-end gap-2">
                         {factory && (
-                            <Button className="tabular-nums" onClick={onToggleWarehouse}>
+                            <Button className="whitespace-nowrap tabular-nums" onClick={onToggleWarehouse}>
                                 {isWarehouseOpen
                                     ? `‹ ${t('factory')}`
                                     : `${t('warehouse', { used: countSlots(factory.stacks), total: warehouseSlots(factory) })} ›`}

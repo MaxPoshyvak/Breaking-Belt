@@ -11,10 +11,11 @@ export const createPixiApp = async (host: HTMLElement, { width, height }: Viewpo
         resolution: 1,
         antialias: false,
         roundPixels: true,
-        backgroundColor: '#574c3a',
+        backgroundColor: '#557d37',
         preference: 'webgl',
     });
     app.canvas.setAttribute('aria-hidden', 'true');
+    app.canvas.style.display = 'block';
     app.canvas.style.imageRendering = 'pixelated';
     host.append(app.canvas);
     return app;
