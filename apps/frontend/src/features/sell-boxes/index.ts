@@ -11,4 +11,5 @@ export {
     type Load,
 } from './model/load';
 export { LoadPicker } from './ui/LoadPicker';
+export { SaleProblem } from './ui/SaleProblem';
 export { SellBestButton } from './ui/SellBestButton';

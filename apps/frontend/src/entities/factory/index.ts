@@ -1,3 +1,4 @@
+export { useActionProblem } from './hooks/useActionProblem';
 export { useFactoryAction } from './hooks/useFactoryAction';
 export { useFilterName } from './hooks/useFilterName';
 export { useSyncFactory } from './hooks/useSyncFactory';

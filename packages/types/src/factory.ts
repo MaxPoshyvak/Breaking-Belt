@@ -93,12 +93,25 @@ export type PriceMultipliers = z.infer<typeof priceMultipliersSchema>;
 export const pricesSchema = z.object({ multipliers: priceMultipliersSchema });
 export type Prices = z.infer<typeof pricesSchema>;
 
+/** What the factory did while the player was away. */
+export const awayReportSchema = z.object({
+    /** When the player came back. A later return has a later moment, so the page shows every report once. */
+    until: timeSchema,
+    caught: z.number().int().positive(),
+    /** What the new boxes would bring by truck. */
+    valueCents: countSchema,
+    rare: z.array(z.object({ eventId: z.number().int().positive(), type: eventTypeSchema, title: z.string() })),
+});
+export type AwayReport = z.infer<typeof awayReportSchema>;
+
 /** The answer to `GET /factory` and to every change. */
 export const factoryViewSchema = z.object({
     factory: factoryStateSchema,
     multipliers: priceMultipliersSchema,
     /** Title and link of every box in the safe. They outlive the event itself. */
     safeDetails: z.array(z.object({ eventId: z.number().int().positive(), title: z.string(), url: sourceUrlSchema })),
+    /** Stays in the answers for a few minutes after a return, so a lost answer does not lose the report. */
+    away: awayReportSchema.nullable().default(null),
 });
 export type FactoryView = z.infer<typeof factoryViewSchema>;
 

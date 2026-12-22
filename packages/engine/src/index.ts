@@ -1,3 +1,4 @@
+export * from './away';
 export * from './balance';
 export * from './belt';
 export * from './build';

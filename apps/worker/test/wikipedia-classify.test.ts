@@ -61,6 +61,14 @@ test('an article becomes hot after enough different editors, once in six hours',
     expect(topics.add('a', 'last', later)).toBe(HOT_TOPIC.editors);
 });
 
+test('an article that was hot before a restart does not become hot again too early', () => {
+    const topics = new HotTopics();
+    topics.remember('a', START);
+    for (let i = 1; i <= HOT_TOPIC.editors; i++) expect(topics.add('a', `editor ${i}`, START + MINUTE)).toBeNull();
+    for (let i = 1; i < HOT_TOPIC.editors; i++) expect(topics.add('b', `editor ${i}`, START + MINUTE)).toBeNull();
+    expect(topics.add('b', 'last', START + MINUTE)).toBe(HOT_TOPIC.editors);
+});
+
 test('editors from more than an hour ago do not count', () => {
     const topics = new HotTopics();
     for (let i = 0; i < 12; i++) expect(topics.add('a', `editor ${i}`, START + i * 20 * MINUTE)).toBeNull();

@@ -4,7 +4,7 @@ import { countSlots, freeSlots, isTruckHere, warehouseSlots } from '@my-app/engi
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { useFactory } from '@/entities/factory';
-import { SellBestButton } from '@/features/sell-boxes';
+import { SaleProblem, SellBestButton } from '@/features/sell-boxes';
 import { useMoney } from '@/shared/hooks/useMoney';
 import { Button } from '@/shared/ui/Button';
 import { Plate } from '@/shared/ui/Plate';
@@ -68,6 +68,7 @@ export const Hud = ({ isLost, isWarehouseOpen, onToggleWarehouse, onOpenBox }: P
                 className="fixed top-[calc(var(--spacing-hud)+0.75rem)] right-4 z-10 flex flex-col items-end gap-2"
             >
                 {isLost && <Plate className={NOTICE}>{t('reconnecting')}</Plate>}
+                <SaleProblem className={`${NOTICE} max-w-120`} />
                 {/* In the warehouse the safe itself shows it. */}
                 {!isWarehouseOpen && rare && (
                     <Plate className={NOTICE}>

@@ -29,6 +29,12 @@ export const HISTORY_DAYS = 7;
 /** A new guest keeps the boxes caught since the page was opened, but no older than this. */
 export const GUEST_KEEP_MINUTES = 30;
 
+/** Guests who have not come back for this long are deleted. */
+export const GUEST_KEEP_DAYS = 90;
+
+/** After a break this long, the player gets a report about what the factory has caught. */
+export const AWAY_MINUTES = 10;
+
 /** Every box is announced this long before it reaches the lowest arm, so it can ride up the screen first. */
 export const BELT_LEAD_SECONDS = 30;
 

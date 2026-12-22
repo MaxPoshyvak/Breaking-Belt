@@ -14,6 +14,11 @@ export class HotTopics {
     private readonly hotAt = new Map<string, number>();
     private cleanedAt = 0;
 
+    /** After a restart: this article was hot at that time, so the stream that is read again does not make it hot twice. */
+    remember(article: string, at: number) {
+        this.hotAt.set(article, Math.max(at, this.hotAt.get(article) ?? 0));
+    }
+
     /** Returns the number of editors when the article has just become hot, otherwise null. */
     add(article: string, editor: string, at: number): number | null {
         this.clean(at);

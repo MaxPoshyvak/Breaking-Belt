@@ -155,6 +155,43 @@ describe('warehouse and packer', () => {
     });
 });
 
+describe('a long absence', () => {
+    const week = Array.from({ length: 20_000 }, (_, i): EventType => (i % 4000 === 3999 ? 'ai_release' : i % 3 ? 'edit' : 'ai_news'));
+    const lines = [makeLine(1, AI, { armLevel: 5 }), makeLine(2, EDITS), makeLine(3, WIKI)];
+    const machines = [{ kind: 'packer', line: 2, slot: 1 }] satisfies FactoryState['machines'];
+
+    test('once all lines stop, ordinary boxes change nothing and rare ones are still taken', () => {
+        const start = makeFactory({ lines, machines });
+        const end = after(week.length);
+        const { state, catches } = settle(start, makeBelt(week), NONE, end);
+        expect(state.lines.every((line) => isLineStopped(state, line))).toBe(true);
+        expect(state.lines[1]!.packBuffer).toEqual({ edit: PACKER.boxes - 1 });
+        expect(countSlots(state.stacks)).toBe(WAREHOUSE.slots[0]);
+        expect(state.safe.map(({ eventId }) => eventId)).toEqual([4000, 8000, 12_000]);
+
+        const lastOrdinary = catches.filter(({ type }) => type !== 'ai_release').at(-1)!;
+        expect(lastOrdinary.eventId).toBeLessThan(4000);
+        const rareAfterThat = week.map((type, i) => (i < 3999 || type === 'ai_release' ? type : null));
+        expect(settle(start, makeBelt(rareAfterThat), NONE, end)).toEqual({ state, catches });
+    });
+
+    test('a line with a packer goes on in a full warehouse until its buffer is full', () => {
+        const start = makeFactory({ ...full, lines, machines });
+        const { catches } = settle(start, makeBelt(week), NONE, after(week.length));
+        expect(catches.filter(({ to }) => to === 'buffer')).toHaveLength(PACKER.boxes - 1);
+    });
+
+    test('the lowest line with the right source gets a rare box after the stop too', () => {
+        const start = makeFactory({ ...full, lines: [makeLine(1, AI), makeLine(2, AI), makeLine(3, WIKI)] });
+        const { catches } = settle(start, makeBelt(week), NONE, after(week.length));
+        expect(catches.map(({ line, to, eventId }) => [line, to, eventId])).toEqual([
+            [2, 'safe', 4000],
+            [2, 'safe', 8000],
+            [2, 'safe', 12_000],
+        ]);
+    });
+});
+
 describe('time', () => {
     test('nothing older than 7 days is looked at', () => {
         const day = 24 * HOUR;

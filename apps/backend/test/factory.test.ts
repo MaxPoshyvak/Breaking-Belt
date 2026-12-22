@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { SLOT_MS, slotStart, TRUCK } from '@my-app/engine';
+import { BASE_MULTIPLIERS, HISTORY_DAYS, settle, SLOT_MS, slotStart, stackValue, TRUCK, type SettleBox } from '@my-app/engine';
 import {
     CLIENT_IP_HEADER,
     SERVER_SECRET_HEADER,
@@ -127,6 +127,25 @@ describe.skipIf(!databaseUrl || !redisUrl)('factory', () => {
         expect(Number(factory.moneyCents)).toBe(8 * 140);
     });
 
+    test('two tabs can not send the same truck twice', async () => {
+        const { act, sell } = await signIn();
+        const answers = await Promise.all([1, 2, 3].map(() => sell({ via: 'truck', stacks: 'best' })));
+        expect(answers.map(({ status }) => status).sort()).toEqual([200, 409, 409]);
+        // The slower tabs learn why, and then read the same state as the first one.
+        expect(answers.filter(({ code }) => code === 'TRUCK_AWAY' || code === 'NOTHING_TO_SELL')).toHaveLength(2);
+        const first = answers.find(({ status }) => status === 200)!.data.factory;
+        const { factory } = (await act('GET', '')).data;
+        expect(factory).toMatchObject({ moneyCents: 4200, stacks: [], truckReadyAt: first.truckReadyAt });
+    });
+
+    test('a sale by truck and one on the black market can not share boxes', async () => {
+        const { sell } = await signIn();
+        const stacks = [{ type: 'edit' as const, packed: false, count: 5 }];
+        const answers = await Promise.all([sell({ via: 'truck', stacks }), sell({ via: 'black_market', stacks })]);
+        expect(answers.map(({ status }) => status).sort()).toEqual([200, 409]);
+        expect(answers.find(({ status }) => status === 409)!.code).toBe('NOT_ENOUGH_STOCK');
+    });
+
     test('a repeated key gives the first answer and changes nothing', async () => {
         const { sell } = await signIn();
         const sale: SaleRequest = { via: 'black_market', stacks: [{ type: 'edit', packed: false, count: 1 }] };
@@ -216,6 +235,101 @@ describe.skipIf(!databaseUrl || !redisUrl)('factory', () => {
         const sold = await sell({ via: 'truck', stacks: [], safeEventIds: [1] });
         expect(sold.data).toMatchObject({ factory: { moneyCents: 50_000, safe: [] }, safeDetails: [] });
         expect(await prisma.safeItem.count()).toBe(0);
+    });
+
+    const leaveFor = async (ms: number) => {
+        const at = new Date(Date.now() - ms);
+        await prisma.factory.updateMany({ data: { settledAt: at } });
+        await prisma.line.updateMany({ data: { armReadyAt: at } });
+        await prisma.user.updateMany({ data: { lastSeenAt: at } });
+    };
+
+    test('a long absence gives the same as one plain calculation, and missing minutes give nothing', async () => {
+        const { act } = await signIn();
+        await setMoney(10_000_000);
+        for (const path of ['/lines', '/lines']) await act('POST', path);
+        await prisma.factory.updateMany({ data: { warehouseLevel: 4 } });
+        await prisma.line.updateMany({ data: { filterLevel: 3 } });
+        await act('PATCH', '/lines/1/filter', { filter: { kind: 'type', type: 'edit' } });
+        await act('PATCH', '/lines/2/filter', { filter: { kind: 'source', source: 'ai' } });
+        const filter = { kind: 'custom', types: ['big_edit', 'edit'], keywords: ['7', 'ЇЖАК'] };
+        await act('PATCH', '/lines/3/filter', { filter });
+        await act('POST', '/machines', { kind: 'packer', line: 1, slot: 1 });
+        await leaveFor((HISTORY_DAYS + 1) * 24 * 60 * MINUTE_MS);
+
+        // Every third hour the worker was down.
+        await prisma.$executeRaw`
+            INSERT INTO "Event" ("type", "source", "title", "url", "occurredAt", "meta")
+            SELECT CASE WHEN n % 50000 = 0 THEN 'ai_release' WHEN n % 40 = 0 THEN 'ai_news' WHEN n % 4 = 1 THEN 'big_edit' ELSE 'edit' END,
+                   'ukwiki', CASE WHEN n % 1000 = 1 THEN 'Їжак' ELSE 'x' || n % 500 END, 'https://uk.wikipedia.org/wiki/x',
+                   date_trunc('minute', now()) - n * interval '2 seconds', '{}'
+            FROM generate_series(1, 302400) AS n`;
+        await prisma.$executeRaw`
+            INSERT INTO "BeltMinute" ("minute", "boxes")
+            SELECT date_trunc('minute', "occurredAt"),
+                   jsonb_agg(jsonb_build_array(extract(second FROM "occurredAt")::int / 2, "type", "id") ORDER BY "id")
+            FROM "Event" WHERE extract(hour FROM "occurredAt")::int % 3 <> 0 GROUP BY 1`;
+
+        const before = (await prisma.factory.findFirstOrThrow({ include: { lines: true } }));
+        const { data } = await act('GET', '');
+        const boxes = new Map<number, SettleBox>();
+        for (const { minute, boxes: stored } of await prisma.beltMinute.findMany()) {
+            for (const [slot, type, eventId] of stored as BeltMinuteBox[]) {
+                boxes.set(minute.getTime() + slot * SLOT_MS, { type, eventId });
+            }
+        }
+        const titles = await prisma.event.findMany({ select: { id: true, title: true } });
+        const matches = new Set(titles.filter(({ title }) => title.includes('7') || title === 'Їжак').map(({ id }) => id));
+        const armReadyAt = before.settledAt.getTime();
+        const start = {
+            ...data.factory,
+            settledAt: armReadyAt,
+            takenSlots: [],
+            safe: [],
+            stacks: [
+                { type: 'edit' as const, packed: false, count: 8 },
+                { type: 'big_edit' as const, packed: false, count: 2 },
+                { type: 'new_article' as const, packed: false, count: 2 },
+            ],
+            lines: data.factory.lines.map((line) => ({ ...line, armReadyAt, packBuffer: {} })),
+        };
+        const plain = settle(start, boxes, new Map([[3, matches]]), data.factory.settledAt);
+        expect(plain.catches.some(({ line, to }) => line === 1 && to === 'pack')).toBe(true);
+        expect(plain.catches.some(({ line }) => line === 3)).toBe(true);
+        expect(plain.catches.every(({ slotAt }) => new Date(slotAt).getUTCHours() % 3 !== 0)).toBe(true);
+        expect(data.factory).toEqual(plain.state);
+        expect(data.away!.caught).toBe(plain.catches.length);
+    }, 60_000);
+
+    test('after a return there is a report, for a few minutes', async () => {
+        const { act, sell } = await signIn();
+        await prisma.line.updateMany({ data: { filter: { kind: 'source', source: 'ai' } } });
+        await fillBelt([...Array.from({ length: 300 }, () => 'ai_news' as const), 'ai_release', ...Array(20).fill('edit')], () => 'Claude');
+        expect((await act('GET', '')).data.away).toBeNull();
+
+        await leaveFor(12 * MINUTE_MS);
+        const { away, factory } = (await act('GET', '')).data;
+        const news = factory.stacks.find(({ type }) => type === 'ai_news')!;
+        expect(news.count).toBeGreaterThan(40);
+        expect(away).toEqual({
+            until: factory.settledAt,
+            caught: news.count + 1,
+            valueCents: stackValue(news, BASE_MULTIPLIERS, 'truck') + 50_000,
+            rare: [{ eventId: 301, type: 'ai_release', title: 'Claude' }],
+        });
+        // The same one again, in case the first answer was lost.
+        expect((await act('GET', '')).data.away).toEqual(away);
+        expect((await sell({ via: 'truck', stacks: 'best' })).data.away).toEqual(away);
+        await prisma.factory.updateMany({ data: { away: { ...away!, until: away!.until - 6 * MINUTE_MS } } });
+        expect((await act('GET', '')).data.away).toBeNull();
+    });
+
+    test('a new guest who has watched for a while was not away', async () => {
+        await fillBelt(Array.from({ length: 900 }, () => 'edit'));
+        const { sell } = await signIn(Date.now() - 20 * MINUTE_MS);
+        const { data } = await sell({ via: 'truck', stacks: 'best' });
+        expect(data.factory.stacks.length).toBeGreaterThan(0);
+        expect(data.away).toBeNull();
     });
 
     test('only valid tokens and keys get in', async () => {

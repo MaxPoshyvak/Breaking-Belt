@@ -1,6 +1,6 @@
 'use client';
 
-import type { FactoryView } from '@my-app/types';
+import type { ErrorCode, FactoryView } from '@my-app/types';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '@/shared/api/apiClient';
 import { hasSession, startGuestSession } from '@/shared/api/session';
@@ -14,14 +14,17 @@ interface Variables {
     key: string;
 }
 
+export const errorCodeOf = (error: Error): ErrorCode => (error instanceof ApiError ? error.code : 'INTERNAL_ERROR');
+
 /**
  * The common path of every change. Features build their own hooks on it.
  * The first action of a visitor creates the guest, together with everything the arms have caught so far.
  */
-export const useFactoryAction = () => {
+export const useFactoryAction = (kind?: FactoryAction['kind']) => {
     const store = useFactoryStore();
     const client = useQueryClient();
     const { mutate, isPending, error, reset } = useMutation<FactoryView, Error, Variables>({
+        mutationKey: kind && factoryKeys.action(kind),
         // One after another: two quick first clicks must not make two guests.
         scope: { id: 'factory' },
         mutationFn: async ({ action, key }) => {
@@ -46,7 +49,7 @@ export const useFactoryAction = () => {
         run: (action: FactoryAction, onDone?: (view: FactoryView) => void) =>
             mutate({ action, key: crypto.randomUUID() }, { onSuccess: onDone }),
         isPending,
-        errorCode: error ? (error instanceof ApiError ? error.code : ('INTERNAL_ERROR' as const)) : null,
+        errorCode: error && errorCodeOf(error),
         reset,
     };
 };

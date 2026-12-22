@@ -67,6 +67,7 @@ export class FactoryStore {
             factory: createStarterFactory(this.openedAt),
             multipliers: this.snapshot?.multipliers ?? BASE_MULTIPLIERS,
             safeDetails: [],
+            away: null,
             isSaved: false,
         });
         this.advance(clock);

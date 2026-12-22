@@ -28,6 +28,13 @@ model BeltMinute {
   boxes  Json
 }
 
+/// Where the Wikipedia stream was when the counters were saved. Both are saved together, so nothing is counted twice.
+model StreamPosition {
+  source   String   @id
+  position String
+  savedAt  DateTime @db.Timestamptz(3)
+}
+
 /// How many events of a type happened on a UTC day, counted before sampling. Kept forever.
 model TypeDayCount {
   type  String
@@ -68,6 +75,8 @@ model Factory {
   /// Belt slots emptied by lower lines while the box is still on its way up. At most a few numbers.
   takenSlots     Json
   version        Int           @default(0)
+  /// The report about the last absence, for the first minutes after the return.
+  away           Json?
   user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   lines          Line[]
   machines       LineMachine[]

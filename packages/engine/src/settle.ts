@@ -2,7 +2,7 @@ import type { EventType, FactoryLine, FactoryState } from '@my-app/types';
 import { ARM, HISTORY_DAYS, LINE_GAP_SLOTS, LINES, PACKER } from './balance';
 import { SLOT_MS, slotStart } from './belt';
 import { filterLets, isRare, type KeywordMatches } from './filter';
-import { changeStack, freeSlots, hasPacker, hasRoom, hasSafePlace } from './warehouse';
+import { changeStack, freeSlots, hasPacker, hasRoom, hasSafePlace, isLineStopped } from './warehouse';
 
 const DAY_MS = 86_400_000;
 
@@ -43,6 +43,9 @@ export const firstNeededSlot = (state: FactoryState, now: number): number =>
 
 const settleStart = (state: FactoryState, now: number) => Math.max(state.settledAt, now - HISTORY_DAYS * DAY_MS);
 
+/** True when no line can take an ordinary box any more. Only a sale or a change by the player can start them again. */
+export const areLinesStopped = (state: FactoryState): boolean => state.lines.every((line) => isLineStopped(state, line));
+
 /**
  * Calculates the factory up to `now` from what was on the belt. Pure: the server and the browser get the same answer,
  * and settling in one go or in many small steps gives the same state.
@@ -51,24 +54,41 @@ export const settle = (start: FactoryState, boxes: SettleBoxes, matches: Keyword
     if (now <= start.settledAt) return { state: start, catches: [] };
     const state: FactoryState = { ...start, settledAt: now };
     const catches: Catch[] = [];
-    const lowestFirst = start.lines.map(({ position }) => position).sort((a, b) => b - a);
-    let taken = new Set(start.takenSlots);
+    const lowestFirst = start.lines
+        .map(({ position }) => ({ position, delay: lineDelayMs(position) }))
+        .sort((a, b) => b.position - a.position);
+    const taken = new Set(start.takenSlots);
+    let isStopped = areLinesStopped(state);
 
-    for (let at = slotStart(settleStart(start, now)) + SLOT_MS; at <= now; at += SLOT_MS) {
-        for (const position of lowestFirst) {
-            const slotAt = at - lineDelayMs(position);
-            const box = boxes.get(slotAt);
-            if (!box || taken.has(slotAt)) continue;
-            const to = offer(state, position, box, matches, at);
-            if (!to) continue;
-            taken.add(slotAt);
-            catches.push({ ...box, slotAt, at, line: position, to });
+    const pass = (position: number, slotAt: number, box: SettleBox, at: number) => {
+        if (taken.has(slotAt)) return;
+        const to = offer(state, position, box, matches, at);
+        if (!to) return;
+        taken.add(slotAt);
+        catches.push({ ...box, slotAt, at, line: position, to });
+        isStopped = areLinesStopped(state);
+    };
+
+    let at = slotStart(settleStart(start, now)) + SLOT_MS;
+    for (; at <= now && !isStopped; at += SLOT_MS) {
+        for (const { position, delay } of lowestFirst) {
+            const box = boxes.get(at - delay);
+            if (box) pass(position, at - delay, box, at);
         }
     }
 
+    // The rest of a long absence: ordinary boxes burn, so only the rare ones are worth a look.
+    if (at <= now) {
+        const rares = [...boxes].filter(([, { type }]) => isRare(type));
+        rares
+            .flatMap(([slotAt, box]) => lowestFirst.map(({ position, delay }) => ({ position, slotAt, box, at: slotAt + delay })))
+            .filter((one) => one.at >= at && one.at <= now)
+            .sort((a, b) => a.at - b.at || b.position - a.position)
+            .forEach((one) => pass(one.position, one.slotAt, one.box, one.at));
+    }
+
     // A box above the first line is gone, nobody can ask for it any more.
-    taken = new Set([...taken].filter((slotAt) => slotAt + LONGEST_DELAY_MS > now));
-    state.takenSlots = [...taken].sort((a, b) => a - b);
+    state.takenSlots = [...taken].filter((slotAt) => slotAt + LONGEST_DELAY_MS > now).sort((a, b) => a - b);
     return { state, catches };
 };
 
@@ -81,9 +101,12 @@ const offer = (
     at: number,
 ): Catch['to'] | null => {
     const line = state.lines.find((one) => one.position === position)!;
+    const isRareBox = isRare(type);
+    // The cheapest question first: a long absence asks it a million times.
+    if (!isRareBox && line.armReadyAt > at) return null;
     if (!filterLets(line, type, eventId, matches)) return null;
 
-    if (isRare(type)) {
+    if (isRareBox) {
         if (hasSafePlace(state)) {
             state.safe = [...state.safe, { eventId, type, caughtAt: at }];
             return 'safe';
@@ -93,7 +116,7 @@ const offer = (
         return 'warehouse';
     }
 
-    if (line.armReadyAt > at || !hasRoom(state, line, type)) return null;
+    if (!hasRoom(state, line, type)) return null;
     // Counting from one slot back keeps the average rate exact on the 2-second grid.
     const armReadyAt = Math.max(line.armReadyAt, at - SLOT_MS) + armCooldownMs(line.armLevel);
 

@@ -1,4 +1,4 @@
-import { comparedDays, HISTORY_DAYS, nextMultiplier, PRICE_CHANGE } from '@my-app/engine';
+import { comparedDays, GUEST_KEEP_DAYS, HISTORY_DAYS, HOT_TOPIC, nextMultiplier, PRICE_CHANGE } from '@my-app/engine';
 import { Prisma, PrismaClient } from '@my-app/database';
 import { beltMinuteBoxesSchema, EVENT_TYPES, eventTypeSchema, type NewEvent } from '@my-app/types';
 import { PrismaPg } from '@prisma/adapter-pg';
@@ -10,6 +10,15 @@ const DAY_MS = 86_400_000;
 
 export const createPrisma = (connectionString: string) =>
     new PrismaClient({ adapter: new PrismaPg({ connectionString, max: 5 }) });
+
+/** Where the counters have been counted up to. */
+export interface PositionMove {
+    /** The place this worker has read or saved last. Null when there was none. */
+    from: string | null;
+    to: string;
+}
+
+const STREAM = 'wikipedia';
 
 export class WorldStore implements BeltStore {
     constructor(private readonly prisma: PrismaClient) {}
@@ -54,16 +63,44 @@ export class WorldStore implements BeltStore {
         return row?.id ?? null;
     }
 
-    async saveCounts(counts: DayCount[]): Promise<void> {
-        if (counts.length === 0) return;
-        const rows = counts.map(({ type, day, count }) => Prisma.sql`(${type}, ${day}::date, ${count}::int)`);
-        await this.prisma.$executeRaw`
-            INSERT INTO "TypeDayCount" AS total ("type", "day", "count") VALUES ${Prisma.join(rows)}
-            ON CONFLICT ("type", "day") DO UPDATE SET "count" = total."count" + EXCLUDED."count"`;
+    /**
+     * Adds the counters and moves the place in the stream, both or none. Returns false and saves nothing
+     * when the place is not where this worker left it: another worker has counted these events.
+     */
+    async saveCounts(counts: DayCount[], move?: PositionMove): Promise<boolean> {
+        return this.prisma.$transaction(async (tx) => {
+            if (move) {
+                const moved = await tx.$executeRaw`
+                    INSERT INTO "StreamPosition" AS old ("source", "position", "savedAt")
+                    VALUES (${STREAM}, ${move.to}, ${new Date()})
+                    ON CONFLICT ("source") DO UPDATE SET "position" = EXCLUDED."position", "savedAt" = EXCLUDED."savedAt"
+                    WHERE old."position" = ${move.from}`;
+                if (moved === 0) return false;
+            }
+            if (counts.length === 0) return true;
+            const rows = counts.map(({ type, day, count }) => Prisma.sql`(${type}, ${day}::date, ${count}::int)`);
+            await tx.$executeRaw`
+                INSERT INTO "TypeDayCount" AS total ("type", "day", "count") VALUES ${Prisma.join(rows)}
+                ON CONFLICT ("type", "day") DO UPDATE SET "count" = total."count" + EXCLUDED."count"`;
+            return true;
+        });
+    }
+
+    async getPosition(): Promise<{ position: string; savedAt: Date } | null> {
+        return this.prisma.streamPosition.findUnique({ where: { source: STREAM } });
+    }
+
+    /** Articles that must not become hot again yet. */
+    async getHotTopics(now: Date): Promise<{ source: string; title: string; occurredAt: Date }[]> {
+        const since = new Date(now.getTime() - HOT_TOPIC.repeatHours * 3_600_000);
+        return this.prisma.event.findMany({
+            where: { type: eventTypeSchema.enum.hot_topic, createdAt: { gte: since } },
+            select: { source: true, title: true, occurredAt: true },
+        });
     }
 
     /** Deletes the history nobody can need any more. Safe to run at any time and any number of times. */
-    async deleteOld(now: Date): Promise<{ events: number; minutes: number; actions: number }> {
+    async deleteOld(now: Date): Promise<{ events: number; minutes: number; actions: number; guests: number }> {
         const minutes = await this.prisma.beltMinute.deleteMany({
             where: { minute: { lt: new Date(now.getTime() - HISTORY_DAYS * DAY_MS) } },
         });
@@ -74,7 +111,11 @@ export class WorldStore implements BeltStore {
         const actions = await this.prisma.actionLog.deleteMany({
             where: { createdAt: { lt: new Date(now.getTime() - DAY_MS) } },
         });
-        return { events: events.count, minutes: minutes.count, actions: actions.count };
+        // The factory and everything in it go together with the guest.
+        const guests = await this.prisma.user.deleteMany({
+            where: { isGuest: true, lastSeenAt: { lt: new Date(now.getTime() - GUEST_KEEP_DAYS * DAY_MS) } },
+        });
+        return { events: events.count, minutes: minutes.count, actions: actions.count, guests: guests.count };
     }
 
     /** Sets the prices of the current UTC day from the counters of the days before. Running it again changes nothing. */

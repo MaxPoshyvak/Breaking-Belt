@@ -7,6 +7,7 @@
         "dev": "nest start --watch",
         "build": "nest build",
         "start": "node dist/main",
+        "measure:settle": "nest build && node dist/commands/measure-settle",
         "typecheck": "tsc -p tsconfig.json --noEmit",
         "test": "bun test"
     },
