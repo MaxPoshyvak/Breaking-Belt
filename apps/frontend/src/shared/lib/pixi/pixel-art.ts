@@ -72,6 +72,24 @@ export const noise = (
     }
 };
 
+/** A soft spot of another shade. Its edge is broken into single pixels instead of a blur. */
+export const drawPatch = (
+    context: Context,
+    color: string,
+    x: number,
+    y: number,
+    half: number,
+    random: () => number,
+) => {
+    const tall = half * 0.55;
+    for (let row = -Math.ceil(tall); row <= tall; row++) {
+        for (let column = -half; column <= half; column++) {
+            const far = (column / half) ** 2 + (row / tall) ** 2;
+            if (far < 1 && random() > far * far) fill(context, color, x + column, y + row, 1, 1);
+        }
+    }
+};
+
 /** A line of one pixel around everything that is drawn. The picture grows by one pixel on each side. */
 export const withOutline = (source: HTMLCanvasElement, color: string = INK): HTMLCanvasElement => {
     const { canvas, context } = createCanvas(source.width + 2, source.height + 2);

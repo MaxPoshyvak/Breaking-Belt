@@ -1,15 +1,18 @@
 import { createCanvas, fill, noise, INK, plate, SHADOW, type Context } from '@/shared/lib/pixi/pixel-art';
+import type { Season } from '@/shared/lib/season';
+import { SNOW_SHADE } from '@/shared/lib/season/winter-art';
 import { BELT, FURNACE, LINE_BELT, lineY, SIGN, SLOT_GAP, STRIP } from './layout';
 import { drawFurnace } from './furnace';
 import type { Area } from './plants';
 import { drawEdgeGrass, drawGrass, drawPlanks, drawWorn } from './scenery';
+import { drawSnowEdges, drawSnowGround } from './winter-ground';
 
 const SHADE = 'rgb(20 34 18 / 0.35)';
 
-const drawBelt = (context: Context, height: number) => {
+const drawBelt = (context: Context, height: number, shade: string) => {
     const { left, width, top } = BELT;
     const length = height - top;
-    fill(context, SHADE, left + width + 13, top, 3, length);
+    fill(context, shade, left + width + 13, top, 3, length);
     drawPlanks(context, left - 13, top, width + 26, length, 9);
     fill(context, SHADOW, left + width + 4, top, 5, length);
     fill(context, INK, left - 4, top, width + 8, length);
@@ -23,9 +26,9 @@ const drawBelt = (context: Context, height: number) => {
 };
 
 /** Concrete, rails and shadows of one line. The belt itself moves, so it is drawn in the scene. */
-const drawLine = (context: Context, y: number, width: number) => {
+const drawLine = (context: Context, y: number, width: number, shade: string) => {
     const { left, top, height } = STRIP;
-    fill(context, SHADE, left, y + top + height, width - left, 4);
+    fill(context, shade, left, y + top + height, width - left, 4);
     drawPlanks(context, left, y + top, width - left + 1, height, 10);
 
     const belt = { x: LINE_BELT.left, y: y + LINE_BELT.top, width: width - LINE_BELT.left };
@@ -53,13 +56,26 @@ export const takenAreas = (width: number, height: number, lines: readonly number
 ];
 
 /** Everything that never moves, in one picture. */
-export const drawBackground = (width: number, height: number, lines: readonly number[]): HTMLCanvasElement => {
+export const drawBackground = (
+    width: number,
+    height: number,
+    lines: readonly number[],
+    season: Season | null,
+): HTMLCanvasElement => {
     const { canvas, context } = createCanvas(width, height);
+    if (season === 'newYear') {
+        drawSnowGround(context, width, height);
+        drawBelt(context, height, SNOW_SHADE);
+        for (const position of lines) drawLine(context, lineY(position), width, SNOW_SHADE);
+        drawFurnace(context);
+        drawSnowEdges(context, width, height, lines);
+        return canvas;
+    }
     drawGrass(context, width, height);
     drawWorn(context, FURNACE.left - 30, FURNACE.bottom - 12, FURNACE.width + 70, 34);
     for (const position of lines) drawWorn(context, STRIP.left, lineY(position) + STRIP.top + STRIP.height + 2, 90, 10);
-    drawBelt(context, height);
-    for (const position of lines) drawLine(context, lineY(position), width);
+    drawBelt(context, height, SHADE);
+    for (const position of lines) drawLine(context, lineY(position), width, SHADE);
     for (const position of lines) {
         const { left, top, height: tall } = STRIP;
         drawEdgeGrass(context, left + 4, lineY(position) + top + tall + 5, width - left, position * 37 + 1);

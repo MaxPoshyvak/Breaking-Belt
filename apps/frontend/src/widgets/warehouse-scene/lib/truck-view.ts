@@ -61,6 +61,13 @@ export class TruckView {
         this.closed = isHere ? 0 : SHUTTER.height;
     }
 
+    /** Puts something on the truck. It rides and shakes together with it. */
+    putOn(texture: Texture, x: number, y: number) {
+        const sprite = new Sprite(texture);
+        sprite.position.set(x, y);
+        this.body.addChild(sprite);
+    }
+
     /** Stands at its place, so it can be loaded. */
     get isParked() {
         return this.isHere && this.away === 0;
