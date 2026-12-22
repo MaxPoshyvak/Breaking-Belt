@@ -10,5 +10,4 @@ dist/
 .prisma/
 
 # Local docs, not published
-/ARCHITECTURE.md
 /docs/design.pdf
