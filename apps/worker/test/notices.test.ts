@@ -7,8 +7,9 @@ import uk from '../messages/uk.json';
 import { localTime } from '../src/notices/local-time';
 import { NoticeStore } from '../src/notices/notice-store';
 import { Notifier } from '../src/notices/notifier';
+import { StartReplies } from '../src/notices/start-replies';
 import { TelegramBot } from '../src/notices/telegram-bot';
-import { digestText, noticeText } from '../src/notices/texts';
+import { digestText, noticeText, strangerText, welcomeText } from '../src/notices/texts';
 import { createPrisma, WorldStore } from '../src/store/world-store';
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
@@ -43,6 +44,14 @@ describe('texts', () => {
         expect(empty).toContain('Warehouse: 3/100.');
     });
 
+    test('the greeting takes its numbers from the rules of the game', () => {
+        const text = welcomeText('uk', 'https://game.example');
+        expect(text).toContain('до 20 повідомлень на день');
+        expect(text).toContain('о 20:00');
+        expect(text).toContain('фільтром 2 рівня');
+        expect(strangerText('en', 'https://game.example')).toContain('<a href="https://game.example">Open the game</a>');
+    });
+
     test('both languages have the same keys', () => {
         const keys = (tree: object, prefix = ''): string[] =>
             Object.entries(tree).flatMap(([key, value]) =>
@@ -66,11 +75,19 @@ describe.skipIf(!databaseUrl)('notices', () => {
     let answer: (chatId: string) => Response;
     let server: ReturnType<typeof Bun.serve>;
     let notifier: Notifier;
+    let updates: object[] = [];
+    let offsets: number[] = [];
 
     beforeAll(() => {
         server = Bun.serve({
             port: 0,
             fetch: async (request) => {
+                if (new URL(request.url).pathname === `/bot${TOKEN}/getUpdates`) {
+                    const { offset } = (await request.json()) as { offset: number };
+                    offsets.push(offset);
+                    await Bun.sleep(5);
+                    return Response.json({ ok: true, result: offset === 0 ? updates : [] });
+                }
                 if (new URL(request.url).pathname !== `/bot${TOKEN}/sendMessage`) return new Response(null, { status: 404 });
                 const body = (await request.json()) as { chat_id: string; text: string };
                 const response = answer(body.chat_id);
@@ -82,6 +99,8 @@ describe.skipIf(!databaseUrl)('notices', () => {
     beforeEach(async () => {
         await prisma.$executeRaw`TRUNCATE "Event", "BeltMinute", "User" RESTART IDENTITY CASCADE`;
         sent = [];
+        updates = [];
+        offsets = [];
         answer = () => Response.json({ ok: true });
         notifier = new Notifier(store, new TelegramBot(TOKEN, server.url.href.slice(0, -1)), 'https://game.example');
     });
@@ -223,6 +242,58 @@ describe.skipIf(!databaseUrl)('notices', () => {
         expect([calls, sent.length]).toEqual([2, 1]);
         await notifier.sendNotices(later(0.5));
         expect(sent).toHaveLength(2);
+    });
+
+    test('the bot says hello once, and again after it was blocked and connected anew', async () => {
+        const id = await addPlayer('1', HOT, { hasNotifier: false });
+        const wait = Response.json({ ok: false, error_code: 429, parameters: { retry_after: 20 } }, { status: 429 });
+        answer = () => wait;
+        await notifier.sendWelcomes(NOON);
+        answer = () => Response.json({ ok: true });
+        await notifier.sendWelcomes(later(0.2));
+        expect(sent).toEqual([]);
+        await Promise.all([notifier.sendWelcomes(later(0.5)), notifier.sendWelcomes(later(0.5))]);
+        await notifier.sendWelcomes(later(1));
+        expect(titles()).toEqual(['1 <b>Hi! Telegram is connected to your factory.</b>']);
+
+        await store.turnOff(id);
+        await notifier.sendWelcomes(later(2));
+        expect(sent).toHaveLength(1);
+        await prisma.identity.updateMany({ where: { userId: id }, data: { canMessage: true } });
+        await notifier.sendWelcomes(later(3));
+        expect(sent).toHaveLength(2);
+    });
+
+    test('/start is answered once per chat, in the language of the player', async () => {
+        const id = await addPlayer('1', HOT);
+        await prisma.user.update({ where: { id }, data: { locale: 'uk' } });
+        const message = (chat: number, text: string, language_code = 'en', type = 'private') => ({
+            chat: { id: chat, type },
+            text,
+            from: { id: chat, language_code },
+        });
+        updates = [
+            { update_id: 7, message: message(1, '/start') },
+            { update_id: 8, message: message(1, '/start again') },
+            { update_id: 9, message: message(2, '/start', 'uk') },
+            { update_id: 10, message: message(3, '/start', 'de') },
+            { update_id: 11, message: message(4, 'hello') },
+            { update_id: 12, message: message(5, '/start', 'en', 'group') },
+            { update_id: 13, message: { chat: { id: 6, type: 'private' }, photo: [] } },
+        ];
+        const replies = new StartReplies(store, new TelegramBot(TOKEN, server.url.href.slice(0, -1)), 'https://game.example', {
+            waitSeconds: 0,
+            retryMs: 1,
+        });
+        replies.start();
+        while (offsets.length < 3) await Bun.sleep(5);
+        await replies.stop();
+        expect(titles()).toEqual([
+            '1 <b>Привіт! Telegram підключено до твого заводу.</b>',
+            '2 <b>Привіт! Це бот гри Breaking Belt.</b>',
+            '3 <b>Hi! I am the bot of the game Breaking Belt.</b>',
+        ]);
+        expect(offsets.slice(0, 3)).toEqual([0, 14, 14]);
     });
 
     test('a guest who opened another factory is deleted after the promised time', async () => {

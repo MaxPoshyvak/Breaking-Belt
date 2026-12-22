@@ -163,7 +163,7 @@
         "close": "Close",
         "notifier": "Notifier",
         "notifierText": "Tells you in Telegram about boxes that fit the filter of this line. The boxes go on as usual.",
-        "notifierLimits": "At most {max, number} messages a day, the rest come in one list at {time}. Ordinary edits and new articles come right away only if the filter has words.",
+        "notifierLimits": "At most {max, number} messages a day, the rest come in one list at {time}. Edits, small and big, and new articles come right away only if the filter has words. Without words the list only counts them.",
         "notifierOnLine": "This line already has a notifier.",
         "putFree": "Put here for free",
         "putAndConnect": "Put here and connect Telegram",

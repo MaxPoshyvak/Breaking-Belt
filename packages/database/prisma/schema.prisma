@@ -85,6 +85,8 @@ model Identity {
   telegramId     String?
   /// False after the user has blocked the bot.
   canMessage     Boolean  @default(false)
+  /// The bot has already said hello. Only for Telegram.
+  isWelcomed     Boolean  @default(false)
   createdAt      DateTime @default(now()) @db.Timestamptz(3)
   user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 

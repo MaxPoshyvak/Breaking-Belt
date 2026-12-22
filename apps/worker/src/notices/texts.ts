@@ -1,3 +1,4 @@
+import { NOTIFIER } from '@my-app/engine';
 import { aiSourceSchema, type EventType } from '@my-app/types';
 import { IntlMessageFormat } from 'intl-messageformat';
 import en from '../../messages/en.json';
@@ -45,6 +46,25 @@ const sourceName = (source: string, locale: Locale): string => {
 /** One event. It never says where the box went: the factory is not calculated at this moment. */
 export const noticeText = ({ type, source, title, url }: NoticeEvent, locale: Locale): string =>
     [bold(MESSAGES[locale].eventType[type]), link(title, url), escapeHtml(sourceName(source, locale))].join('\n');
+
+/** The first message after Telegram is connected, and the answer to `/start`. */
+export const welcomeText = (locale: Locale, publicUrl: string): string => {
+    const texts = MESSAGES[locale].welcome;
+    const t = formatter(locale);
+    const rules = [t(texts.rare, { max: NOTIFIER.instantPerDay }), texts.frequent, t(texts.digest, { hour: NOTIFIER.digestHour })];
+    return [
+        bold(texts.title),
+        [escapeHtml(texts.rules), ...rules.map((rule) => `• ${escapeHtml(rule)}`)].join('\n'),
+        escapeHtml(t(texts.machine, { level: NOTIFIER.filterLevel })),
+        link(MESSAGES[locale].digest.open, publicUrl),
+    ].join('\n\n');
+};
+
+/** The answer to `/start` in a chat that no factory is connected to. */
+export const strangerText = (locale: Locale, publicUrl: string): string => {
+    const texts = MESSAGES[locale].stranger;
+    return [bold(texts.title), escapeHtml(texts.text), link(texts.open, publicUrl)].join('\n\n');
+};
 
 /** The one message of the evening. */
 export const digestText = ({ events, counts, warehouse }: Digest, locale: Locale, publicUrl: string): string => {

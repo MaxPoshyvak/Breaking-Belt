@@ -391,6 +391,7 @@ A running log of what changed and why — so future-you never has to ask "wait, 
 | 2026-12-22 | The access guard compares `tokenVersion` with the database on every request | "Sign out everywhere" and deletion work at once, not after the access token expires |
 | 2026-12-22 | `BeltHistory` and the mapping of factory rows live in `packages/database` | The evening list of the worker settles a factory in memory exactly like the API does |
 | 2026-12-22 | Telegram messages have their own BullMQ queue | A slow Telegram must not hold up prices, feeds and cleanup |
+| 2026-12-22 | The leading worker asks Telegram for `/start` messages with one long request, not a webhook and not a job | No public address or extra secret is needed. Only in production: Telegram gives each message to one reader |
 
 > ✍️ Add a new row every time you make an architectural decision that deviates from the current standard — this table, kept honest, is what makes the file an actual "Single Source of Truth" instead of a snapshot of good intentions.
 

@@ -3,7 +3,7 @@ import { errorText, log } from '../lib/log';
 import { localTime } from './local-time';
 import type { NoticeStore, Watcher } from './notice-store';
 import type { TelegramBot } from './telegram-bot';
-import { digestText, noticeText } from './texts';
+import { digestText, noticeText, welcomeText } from './texts';
 
 const MINUTE_MS = 60_000;
 /** Boxes that passed longer ago are not news. A short restart of the worker still loses nothing. */
@@ -34,6 +34,22 @@ export class Notifier {
         }
         await this.store.postponeOld(new Date(now.getTime() - TOO_LATE_MS));
         await this.sendPending(now);
+    }
+
+    /** Says hello to everybody who has just connected Telegram, so they see that it works. */
+    async sendWelcomes(now: Date): Promise<void> {
+        if (now.getTime() < this.quietUntil) return;
+        for (const { id, userId, chatId, locale } of await this.store.getUnwelcomed()) {
+            if (!(await this.store.claimWelcome(id))) continue;
+            const result = await this.bot.send(chatId, welcomeText(locale, this.publicUrl));
+            if (result.status === 'later') {
+                await this.store.returnWelcome(id);
+                this.pause(now, result.seconds);
+                return;
+            }
+            if (result.status === 'rejected') log.warn('Telegram refused a welcome', { reason: result.reason });
+            if (result.status === 'blocked') await this.store.turnOff(userId);
+        }
     }
 
     private async sendPending(now: Date) {
