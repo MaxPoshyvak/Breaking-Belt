@@ -3,41 +3,43 @@
 | Part | Where |
 |---|---|
 | frontend | Vercel, root directory `apps/frontend` |
-| backend, worker, Redis | one machine, `docker-compose.prod.yml` |
-| PostgreSQL | Supabase, free plan |
+| backend, worker, Redis, PostgreSQL | Max's Oracle machine in Paris, `/opt/breaking-belt`, `docker-compose.prod.yml` |
 
-## Database
+The machine is shared with other projects, so the game has hard limits: 2 GB of memory and 1 core for everything. Each lives in `/opt/<name>`, and one Caddy in `/opt/proxy` gives all of them HTTPS.
+Back up a file on the machine before changing it, and ask Max before any change there.
 
-Turn off the Data API in the Supabase project settings. The game talks to PostgreSQL directly, and the API would open the tables to the internet.
-Use the session pooler address as `DATABASE_URL`. From your computer:
+## First time on the machine
 
-```sh
-DATABASE_URL='…' bun run db:deploy
-```
-
-## Machine
-
-`.env.production` next to `docker-compose.prod.yml`, never committed:
+1. `/opt/breaking-belt/deploy.sh` is a copy of `deploy/deploy.sh`.
+2. `/opt/breaking-belt/env/app.env`, mode 600, never committed. No quotes around values:
 
 ```sh
-DATABASE_URL=…
+POSTGRES_USER=game
+POSTGRES_PASSWORD=<openssl rand -hex 24>
+POSTGRES_DB=breaking_belt
+DATABASE_URL=postgresql://game:<the same password>@db:5432/breaking_belt
 CORS_ORIGINS=https://<game>.vercel.app
 PUBLIC_URL=https://<game>.vercel.app
-# API_PORT=4000   if this port is taken on the machine
 ```
+
+3. `/opt/breaking-belt/backup.sh` is a copy of `deploy/backup.sh`, started daily by the crontab of the user `deploy`.
+4. `/opt/proxy/caddy/sites/breaking-belt.caddy` is a copy of `deploy/breaking-belt.caddy`. Validate the config, then reload Caddy without a restart.
+
+## Every deploy
 
 ```sh
-docker compose -f docker-compose.prod.yml up -d --build
+git archive --format=tar.gz HEAD | ssh <machine> 'sudo -u deploy /opt/breaking-belt/deploy.sh'
 ```
 
-The API listens on `127.0.0.1` only. The web server that is already on the machine sends the free subdomain to it over HTTPS.
-For `/api/belt/stream` it must not buffer answers, and its read timeout must be longer than 30 seconds.
+The script builds the images, copies the database to `backups/` (7 last copies stay), runs the migrations and starts the new version.
+If it does not become healthy in 3 minutes, the previous version comes back. Migrations are not undone.
+The daily copy also goes outside the machine once `env/backup.env` has `BACKUP_UPLOAD_URL`. Needed before players have accounts (M4).
 
 ## Vercel
 
-One variable: `NEXT_PUBLIC_API_URL=https://<api subdomain>/api`.
+One variable: `NEXT_PUBLIC_API_URL=https://breaking-belt.88-96-34-23.sslip.io/api`. A push to `main` deploys by itself.
 
 ## Alerts
 
-Point a free uptime monitor at `https://<api subdomain>/api/health`. It answers 503 when the worker has been silent for a minute,
+Point a free uptime monitor at `https://breaking-belt.88-96-34-23.sslip.io/api/health`. It answers 503 when the worker has been silent for a minute,
 and does not answer at all when the machine is gone.

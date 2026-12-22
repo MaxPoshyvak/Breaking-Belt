@@ -1,0 +1,6 @@
+breaking-belt.88-96-34-23.sslip.io {
+	encode zstd gzip
+	reverse_proxy breaking-belt-api:4000 {
+		lb_try_duration 20s
+	}
+}

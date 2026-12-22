@@ -324,11 +324,11 @@ Everything runs on free plans.
 | Part | Where |
 |---|---|
 | frontend | Vercel, free `*.vercel.app` address |
-| backend, worker, Redis | Max's Oracle Cloud virtual machine, Docker Compose, free subdomain with HTTPS |
-| PostgreSQL | remote, free plan |
+| backend, worker, Redis, PostgreSQL | Max's Oracle Cloud virtual machine in Paris, Docker Compose, free subdomain with HTTPS |
 
 - Redis stays on the machine: BullMQ polls it all the time, which eats the request limits of free hosted Redis.
-- The worker writes every minute, so the database never idles. A plan that counts compute hours (Neon free: 100 CU-hours a month) runs out. Supabase free (500 MB) fits; check the real size in M1.
+- PostgreSQL is on the machine too. The worker writes every minute, so the database never idles, and a plan that counts compute hours (Neon free: 100 CU-hours a month) runs out. Supabase free allows 2 active projects, and both are taken by other projects.
+- The machine is shared with other projects, so the game gets at most 2 GB of memory and 1 core. The database is copied every day, also to a place outside the machine.
 - Oracle may reclaim an Always Free machine that stays idle for 7 days. Watch the machine and get an alert when the worker stops.
 
 ### Data model
@@ -448,7 +448,7 @@ Orders, scanner, museum of rare boxes with a public page, earthquakes, launches,
 | The Wikipedia stream is a long-lived connection in the worker, not a BullMQ job | It is an endless stream; polling, cleanup and notifications stay in BullMQ |
 | `ErrorResponse` gets an extra `code` field | The UI is bilingual, so the frontend translates errors by code |
 | `next-intl`, English at `/`, Ukrainian at `/uk` | Two full languages and shareable links in both |
-| Frontend on Vercel; backend, worker and Redis on one Oracle Cloud machine; remote PostgreSQL | Free, and the worker never sleeps |
+| Frontend on Vercel; backend, worker, Redis and PostgreSQL on one Oracle Cloud machine | Free, and the worker never sleeps |
 | PixiJS for the scenes, React for UI around them | Dozens of moving sprites at 60 fps without React re-renders |
 
 ## 15. Open questions

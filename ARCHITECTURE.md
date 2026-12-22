@@ -377,7 +377,7 @@ A running log of what changed and why — so future-you never has to ask "wait, 
 | 2026-12-22 | The Wikipedia stream is a long-lived connection in the worker, not a BullMQ job | It is an endless stream; polling, cleanup and notifications stay in BullMQ |
 | 2026-12-22 | `ErrorResponse` gets an extra `code` field | The UI is bilingual, so the frontend translates errors by code |
 | 2026-12-22 | `next-intl`, English at `/`, Ukrainian at `/uk` | Two full languages and shareable links in both |
-| 2026-12-22 | Frontend on Vercel; backend, worker and Redis on one Oracle Cloud machine; remote PostgreSQL | Free, and the worker never sleeps |
+| 2026-12-22 | Frontend on Vercel; backend, worker, Redis and PostgreSQL on one Oracle Cloud machine | Free, the worker never sleeps, and free remote databases run out of projects (Supabase) or hours (Neon) |
 | 2026-12-22 | PixiJS for the scenes, React for UI around them | Dozens of moving sprites at 60 fps without React re-renders |
 | 2026-12-22 | `bun test` is the test runner everywhere | Already in the stack, runs TypeScript and Nest decorators without any setup |
 | 2026-12-22 | The worker runs its TypeScript directly with Bun, without a build step | One long-lived process, nothing to bundle |
