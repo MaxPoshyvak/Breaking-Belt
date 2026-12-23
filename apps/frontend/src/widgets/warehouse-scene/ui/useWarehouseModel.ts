@@ -7,7 +7,7 @@ import { lineSpeed } from '@/entities/belt-event';
 import { useGoodsName } from '@/entities/factory';
 import { countIn, loadSlots, takeOut, type Load } from '@/features/sell-boxes';
 import { MARKET_BOXES, TRUCK_BOXES, type BoxRef, type WarehouseModel } from '../lib/createWarehouseScene';
-import { bayBoxes, LOW_BAYS, STAND, WIDE_BAYS } from '../lib/layout';
+import { bayBoxes, STAND, WIDE_BAYS } from '../lib/layout';
 import { shareShelf } from '../lib/shelf';
 
 const repeat = (count: number, box: BoxRef): BoxRef[] => Array.from({ length: count }, () => box);
@@ -34,22 +34,22 @@ const hasProducts = ({ machines, stacks }: FactoryState) =>
     machines.some(({ kind }) => kind === 'combiner') || stacks.some(({ type }) => isProduct(type));
 
 /** What stands in the bays, from the top left. A bay with null is empty. */
-const typesOnRack = (factory: FactoryState): (GoodsType | null)[] => {
+const typesOnRack = (factory: FactoryState, lowBays: number): (GoodsType | null)[] => {
     // Rare boxes live in the safe. They need a bay only when the safe was full.
     const rare = EVENT_TYPES.filter((type) => isRare(type) && factory.stacks.some((stack) => stack.type === type));
     const usual = [...EVENT_TYPES.filter((type) => !isRare(type)), ...(hasProducts(factory) ? PRODUCT_TYPES : []), ...rare];
     if (usual.length <= WIDE_BAYS) return usual;
-    return Array.from({ length: LOW_BAYS }, (_, index) => usual[index] ?? null);
+    return Array.from({ length: lowBays }, (_, index) => usual[index] ?? null);
 };
 
 /** Splits the stock between the shelves, the truck and the counter, and writes the signs. */
-export const useWarehouseModel = (factory: FactoryState, truck: Load, market: Load, delivered: number, onWall: EventType[]): WarehouseModel => {
+export const useWarehouseModel = (factory: FactoryState, truck: Load, market: Load, delivered: number, onWall: EventType[], lowBays: number): WarehouseModel => {
     const t = useTranslations('warehouse');
     const nameOf = useGoodsName();
     const left = takeOut(takeOut(factory, truck), market);
     const onCounter = loadSlots(market);
     const { open } = factory.orders;
-    const types = typesOnRack(factory);
+    const types = typesOnRack(factory, lowBays);
 
     const shelf = (type: GoodsType | null): WarehouseModel['shelves'][number] => {
         if (!type) return { label: '', count: '', boxes: [] };

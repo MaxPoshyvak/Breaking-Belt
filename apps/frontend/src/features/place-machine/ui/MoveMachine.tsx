@@ -13,7 +13,7 @@ export const MoveMachine = ({ machine, factory, onMove }: MachineProps & { machi
     return (
         <div className="flex flex-wrap items-center gap-3">
             <Button onClick={() => onMove({ line: machine.line, slot: machine.slot })}>{t('move')}</Button>
-            <p className="flex-1">{t(machine.kind === 'packer' ? 'movePackerText' : 'moveText')}</p>
+            <p className="flex-1 max-sm:flex-auto">{t(machine.kind === 'packer' ? 'movePackerText' : 'moveText')}</p>
         </div>
     );
 };

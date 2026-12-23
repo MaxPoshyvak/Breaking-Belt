@@ -13,7 +13,7 @@ A pixel-art factory game in the browser. The items on the belt are real events f
 2. The factory keeps working while the player is away, without the server simulating every factory.
 3. Portfolio piece: the hard parts (live ingest, deterministic offline settlement, safe concurrent sales) are real and tested.
 
-Not goals for v1: making money, mobile layout, trading between players, chat, leaderboards.
+Not goals for v1: making money, trading between players, chat, leaderboards.
 
 ## 2. Rules that never change
 
@@ -57,6 +57,19 @@ Line 1 with a level 1 arm and filter set to Wikipedia, three empty machine slots
 - The truck can be loaded only while it is here.
 - "Load best" fills the truck with the most valuable stacks. Loading is client-side until the player presses "Send".
 - **The look of this screen may change later.** Keep the warehouse scene replaceable: no game logic or price math in it.
+
+### Phones
+
+The same game in the browser, with the same rules. A window narrower than 640 or lower than 480 CSS pixels gets this layout; everything bigger looks as described above. It is made for phones from 360 pixels wide.
+
+- **Upright:** the whole width of the factory fits the screen, with all three machine slots, and it scrolls down. Two screens and the orders are buttons at the bottom, the settings are a gear at the top. Notices stand above the buttons. A ready order has no notice, because its button is yellow and always in sight.
+- **Upright, warehouse:** from top to bottom: the rack, how many boxes to take, the truck, the black market, the second truck. The truck and its buttons are in reach without scrolling on most phones.
+- **On its side:** the same picture as on a computer, a little closer, and both screens scroll down. Notices stand at the bottom right.
+- A finger does everything the mouse does:
+  - a tap on a box or near it opens its card, and the sign with the price stays at the box until the card is closed. The card takes the half of the screen where the box is not;
+  - a tap on "Arm is waiting" opens the window of the line, which says why in full;
+  - a machine that is being moved stays lifted, and a tap on a lit place puts it there. The factory still scrolls meanwhile;
+  - in the warehouse a finger that starts on a box drags it, and the screen scrolls by itself near an edge. A finger anywhere else scrolls. A tap sends boxes to the truck, as a click does.
 
 ### First visit and settings
 
@@ -573,7 +586,7 @@ Agreed with Max on 2026-12-22. It is made in parts, one after another: each part
 - **M6.1 Orders and the second truck.** See §8, Orders.
 - **M6.2 Faster belt and lines 4–8.** See §5.1–5.3, §6 and §9.
 - **M6.3 New goods and the museum.** See §5.2, §7 and §8, Museum.
-- **M6.4 Phones.**
+- **M6.4 Phones.** See §4, Phones.
 
 Email notifications are dropped: the game keeps no emails, and Telegram does the same job.
 

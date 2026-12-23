@@ -4,6 +4,7 @@
         "description": "A pixel factory where the boxes on the belt are real events from the internet."
     },
     "hud": {
+        "screens": "Screens",
         "settings": "Settings",
         "reconnecting": "Lost contact with the factory. Reconnecting",
         "money": "Money",
@@ -208,8 +209,8 @@
         "needsTwoLines": "A combiner needs two lines. Buy one more first.",
         "neighbourTaken": "This place is taken on the line next to it.",
         "move": "Move",
-        "movePackerText": "Free. Take the machine with the mouse and press a new place. If the packer leaves its line, the boxes inside go to the warehouse.",
-        "moveText": "Free. Take the machine with the mouse and press a new place.",
+        "movePackerText": "Free. You pick the new place right in the factory. If the packer leaves its line, the boxes inside go to the warehouse.",
+        "moveText": "Free. You pick the new place right in the factory.",
         "nowhere": "There is nowhere to move it: the other places are taken or don't fit.",
         "planLine": "{position, number}. {filter}",
         "back": "Back",

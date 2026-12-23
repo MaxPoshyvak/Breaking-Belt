@@ -18,7 +18,7 @@ import { drawClaw } from './arm';
 import { Carried, type Move } from './carried';
 import { HAT_RISE, withHat } from './cat-hat';
 import { drawFireLight, drawFlames, FIRE_LIGHT, FLAME } from './furnace';
-import { BELT, BURN_Y, CAT, CHIMNEY, FURNACE, LINE_GAP, lineY, MACHINE, MOUTH, newLineY, SIGN, SLOT_GAP, slotY, STRIP, worldHeight } from './layout';
+import { BELT, BURN_Y, CHIMNEY, factoryLayout, FURNACE, LINE_GAP, lineY, MACHINE, MOUTH, newLineY, SIGN, SLOT_GAP, slotY, STRIP, worldHeight } from './layout';
 import { ArmTextureCache, LineView, type LineEvents, type LineModel } from './line-view';
 import {
     drawBeam,
@@ -94,7 +94,10 @@ export interface FactoryScene {
     setScroll: (top: number) => void;
     /** Mouse position in the window, in CSS pixels. Null when the mouse has left. */
     setPointer: (point: Point | null) => void;
-    boxAt: (point: Point) => SceneBox | null;
+    /** A finger is less exact than the mouse: with `isTouch` the nearest box counts. */
+    boxAt: (point: Point, isTouch: boolean) => SceneBox | null;
+    /** The sign with the price stays over this box while its card is open. For a finger, which can not point at it. */
+    setTouched: (eventId: number | null) => void;
     /** Moves the keyboard mark along the belt. Returns the marked box. */
     pick: (step: 1 | -1) => TimelineBox | null;
     picked: () => TimelineBox | null;
@@ -104,6 +107,8 @@ export interface FactoryScene {
     destroy: () => void;
 }
 
+/** A box this close to the finger is meant, in art pixels. */
+const FINGER = 22;
 const FLAME_FRAMES = 16;
 const FLAME_MS = 85;
 const CALM_FLAME_MS = 900;
@@ -141,6 +146,9 @@ export const createFactoryScene = async (options: Options): Promise<FactoryScene
     const { host, timeline, source, labelFont, calm, season } = options;
     const isWinter = season === 'newYear';
     let { viewport, model } = options;
+    const place = factoryLayout(viewport);
+    /** The right edge of the screen in the yard. */
+    const rightEdge = () => place.left + viewport.width;
     const app = await createPixiApp(host, viewport);
 
     const goodsTextures = new GoodsTextures();
@@ -181,6 +189,7 @@ export const createFactoryScene = async (options: Options): Promise<FactoryScene
     const texts = new TextureCache();
 
     const world = new Container();
+    world.position.set(-place.left, place.top);
     const background = new Sprite();
     const belt = new TilingSprite({ texture: beltTile, width: BELT.width, height: 1 });
     belt.position.set(BELT.left, BELT.top);
@@ -212,7 +221,7 @@ export const createFactoryScene = async (options: Options): Promise<FactoryScene
     const catFrames = catArt.sleep.map(dressCat);
     const catTwitch = dressCat(catArt.twitch);
     const cat = new Sprite(catFrames[0]);
-    cat.position.set(CAT.x, CAT.y - (isWinter ? HAT_RISE : 0));
+    cat.position.set(place.cat.x, place.cat.y - (isWinter ? HAT_RISE : 0));
     const butterflyFrames = drawButterfly().map(toTexture);
     const butterflies = calm || isWinter ? [] : BUTTERFLIES.map(() => new Sprite());
     world.addChildAt(cat, 1);
@@ -224,6 +233,7 @@ export const createFactoryScene = async (options: Options): Promise<FactoryScene
     let backgroundKey = '';
     let scroll = 0;
     let pointer: Point | null = null;
+    let touched: number | null = null;
     let active: SceneTarget | null = null;
     let carried: Carried | null = null;
     let moveOver: MachinePlace | null = null;
@@ -237,7 +247,8 @@ export const createFactoryScene = async (options: Options): Promise<FactoryScene
     /** Left and right in the picture is left and right in the ears. */
     const sound = (name: Parameters<typeof playSound>[0], x: number, y: number) => {
         // What is scrolled away is not heard.
-        if (y > scroll - 20 && y < scroll + viewport.height + 20) playSound(name, { pan: (x / viewport.width) * 2 - 1 });
+        const top = y + place.top - scroll;
+        if (top > -20 && top < viewport.height + 20) playSound(name, { pan: ((x - place.left) / viewport.width) * 2 - 1 });
     };
     const burst = (x: number, y: number, count: number, frames: readonly Texture[], tint: number, speed: number) => {
         if (calm) return;
@@ -295,26 +306,26 @@ export const createFactoryScene = async (options: Options): Promise<FactoryScene
             air.emit({ frames: [frame], x: x + MACHINE.width / 2 + frame.width / 2 + 3, y: y - 16, dy: -11, life: GAIN_SECONDS });
         },
     };
-    const riders = new Riders(workEvents, calm);
+    const riders = new Riders(workEvents, calm, place.machineX);
 
     /** Lays the ground again when the window or the number of lines has changed. */
     const layout = () => {
-        const height = worldHeight(model.lines.length + (model.newLineLabel === null ? 0 : 1), viewport.height);
-        const key = `${viewport.width} ${height} ${model.lines.length}`;
+        const height = worldHeight(model.lines.length + (model.newLineLabel === null ? 0 : 1), viewport.height, place);
+        const key = `${rightEdge()} ${height} ${model.lines.length}`;
         if (key === backgroundKey) return;
         backgroundKey = key;
         const old = background.texture;
         const positions = model.lines.map(({ position }) => position);
-        background.texture = toTexture(drawBackground(viewport.width, height, positions, season));
+        background.texture = toTexture(drawBackground(rightEdge(), height, positions, season));
         garlands?.hang([
             { x: FURNACE.left, y: FURNACE.top + 1, width: FURNACE.width },
             // Along the lines, behind the machines.
-            ...positions.map((line) => ({ x: STRIP.left + 4, y: lineY(line) + STRIP.top + 3, width: viewport.width - STRIP.left })),
+            ...positions.map((line) => ({ x: STRIP.left + 4, y: lineY(line) + STRIP.top + 3, width: rightEdge() - STRIP.left })),
         ]);
-        meadow.plant(viewport.width, height, takenAreas(viewport.width, height, positions));
+        meadow.plant(rightEdge(), height, takenAreas(rightEdge(), height, positions, place.cat));
         if (old !== Texture.EMPTY) old.destroy(true);
         belt.height = height - BELT.top;
-        for (const line of lines) line.resize(viewport.width);
+        for (const line of lines) line.resize(rightEdge());
     };
 
     const setModel = (next: SceneModel) => {
@@ -323,8 +334,8 @@ export const createFactoryScene = async (options: Options): Promise<FactoryScene
         model.lines.forEach((line, index) => {
             const view = lines[index];
             if (view) return view.setModel(line);
-            const created = new LineView(line, lineTextures, arms, texts, labelFont, iconOf, lineEvents, calm);
-            created.resize(viewport.width);
+            const created = new LineView(line, lineTextures, arms, texts, labelFont, iconOf, lineEvents, calm, place);
+            created.resize(rightEdge());
             lines = [...lines, created];
             lineBacks.addChild(created.back);
             lineFronts.addChild(created.front);
@@ -347,11 +358,19 @@ export const createFactoryScene = async (options: Options): Promise<FactoryScene
         layout();
     };
 
-    const boxUnder = ({ x, y }: Point): Drawn | null => {
-        const left = x / viewport.unit;
-        const top = y / viewport.unit + scroll;
+    /** From the window to the yard. */
+    const toYard = ({ x, y }: Point): Point => ({ x: x / viewport.unit + place.left, y: y / viewport.unit + scroll - place.top });
+
+    const boxUnder = (point: Point): Drawn | null => {
+        const { x: left, y: top } = toYard(point);
         // The last one is drawn on top.
         return drawn.findLast((one) => Math.abs(one.x - left) <= 12 && Math.abs(one.y - top) <= 11) ?? null;
+    };
+
+    const boxNear = (point: Point): Drawn | null => {
+        const { x, y } = toYard(point);
+        const distance = (one: Drawn) => Math.hypot(one.x - x, one.y - y);
+        return drawn.filter((one) => distance(one) <= FINGER).sort((a, b) => distance(a) - distance(b))[0] ?? null;
     };
 
     const onBelt = () => drawn.flatMap(({ box }) => box ?? []).sort((a, b) => a.slotAt - b.slotAt);
@@ -450,7 +469,7 @@ export const createFactoryScene = async (options: Options): Promise<FactoryScene
         const seconds = linesDrawnAt === null ? 0 : Math.max(0, now - linesDrawnAt) / 1000;
         linesDrawnAt = now;
         // The boxes go first: they tell the machines what to show.
-        riders.draw(catches, lines, now, seconds, viewport.width, drawGoods);
+        riders.draw(catches, lines, now, seconds, rightEdge(), drawGoods);
         for (const line of lines) {
             const { position } = line;
             line.draw(
@@ -475,11 +494,12 @@ export const createFactoryScene = async (options: Options): Promise<FactoryScene
         highlight.hide();
         if (carried) {
             sign.visible = false;
-            const hand = pointer && { x: pointer.x / viewport.unit, y: pointer.y / viewport.unit + scroll };
+            const hand = pointer && toYard(pointer);
             carried.draw(moveOver, hand, calm ? 0 : Date.now(), highlight);
             return;
         }
-        const marked = pointer ? boxUnder(pointer) : drawn.find(({ box }) => box && box.slotAt === pickedSlot);
+        const byFinger = touched === null ? null : drawn.findLast(({ eventId }) => eventId === touched);
+        const marked = pointer ? boxUnder(pointer) : (byFinger ?? drawn.find(({ box }) => box && box.slotAt === pickedSlot));
         sign.visible = Boolean(marked);
         if (!marked) {
             if (active) showActive(active);
@@ -492,8 +512,11 @@ export const createFactoryScene = async (options: Options): Promise<FactoryScene
         if (!tag) return;
         sign.texture = texts.get(`tag ${JSON.stringify(tag)}`, () => drawPriceTag(tag, labelFont));
         const { width, height } = sign.texture;
-        const isRoom = x + 14 + width <= viewport.width;
-        sign.position.set(isRoom ? x + 14 : Math.max(0, x - 14 - width), Math.min(y - 8, scroll + viewport.height - height - 1));
+        const isRoom = x + 14 + width <= rightEdge();
+        const beside = isRoom ? x + 14 : x - 14 - width;
+        // On a phone there may be no room on either side. Then it stands above the box.
+        const top = beside < place.left ? y - height - 14 : y - 8;
+        sign.position.set(Math.max(place.left, beside), Math.min(top, scroll - place.top + viewport.height - height - 1));
     };
 
     const drawAnimals = (clock: number) => {
@@ -506,7 +529,7 @@ export const createFactoryScene = async (options: Options): Promise<FactoryScene
         snowfall?.draw(clock, scroll);
         clouds.forEach((sprite, index) => {
             const { start, top, speed } = CLOUDS[index]!;
-            const way = viewport.width + sprite.width;
+            const way = rightEdge() + sprite.width;
             const passed = calm ? 0 : (clock / 1000) * speed;
             sprite.position.set(Math.round(((start * way + passed) % way) - sprite.width), top);
         });
@@ -515,7 +538,7 @@ export const createFactoryScene = async (options: Options): Promise<FactoryScene
             const time = (clock / 1000) * speed + index * 40;
             sprite.texture = butterflyFrames[Math.floor(clock / 140) % butterflyFrames.length]!;
             sprite.position.set(
-                Math.round(viewport.width * x + Math.sin(time * 0.23) * 90 + Math.sin(time * 0.9) * 12),
+                Math.round(rightEdge() * x + Math.sin(time * 0.23) * 90 + Math.sin(time * 0.9) * 12),
                 Math.round(viewport.height * y + Math.sin(time * 0.37) * 18 + Math.sin(time * 1.7) * 6),
             );
         });
@@ -560,7 +583,7 @@ export const createFactoryScene = async (options: Options): Promise<FactoryScene
             const line = move && lines[move.from.line - 1];
             const machine = line?.machine(move!.from.slot);
             if (!move || !line || !machine) return;
-            carried = new Carried(app, machine.group, move, targetSlot);
+            carried = new Carried(app, machine.group, move, targetSlot, place.machineX);
             line.setLiftedSlot(move.from.slot);
             world.addChildAt(carried.container, world.getChildIndex(sparkLayer));
         },
@@ -569,12 +592,15 @@ export const createFactoryScene = async (options: Options): Promise<FactoryScene
         },
         setScroll: (top) => {
             scroll = Math.round(top);
-            world.y = -scroll;
+            world.y = place.top - scroll;
         },
         setPointer: (point) => {
             pointer = point;
         },
-        boxAt: boxUnder,
+        boxAt: (point, isTouch) => (isTouch ? boxNear : boxUnder)(point),
+        setTouched: (eventId) => {
+            touched = eventId;
+        },
         pick: (step) => {
             const items = onBelt();
             if (items.length === 0) return null;

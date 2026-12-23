@@ -1,5 +1,8 @@
 @import 'tailwindcss';
 
+/* A phone, held upright or on its side. The same sizes as in `shared/lib/pixi/viewport.ts`. */
+@custom-variant phone (@media (width < 40rem) or (height < 30rem));
+
 /* Colors and sizes come from docs/style.md. */
 @theme {
     --color-ink: #1a1918;
@@ -43,6 +46,8 @@
     /* One art pixel. The game page sets the real size. */
     --spacing-u: var(--u, 2px);
     --spacing-hud: max(calc(var(--u, 2px) * 24), 3rem);
+    /* The bar at the bottom of a phone. */
+    --spacing-tabs: 3.5rem;
 }
 
 @layer base {

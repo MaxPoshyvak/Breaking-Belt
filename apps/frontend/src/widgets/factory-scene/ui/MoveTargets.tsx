@@ -35,11 +35,17 @@ export const MoveTargets = ({ targets, from, isCombiner, isPending, onPut, onCan
                 aria-disabled={isPending}
                 className="absolute cursor-grabbing outline-none"
                 style={sceneArea(left, top, width, height)}
-                onPointerEnter={() => onOver(place)}
-                onPointerLeave={() => onOver(null)}
+                // A finger has no way to point: the machine moves only after a tap.
+                onPointerEnter={({ pointerType }) => pointerType === 'mouse' && onOver(place)}
+                onPointerLeave={({ pointerType }) => pointerType === 'mouse' && onOver(null)}
                 onFocus={(event: FocusEvent) => event.currentTarget.matches(':focus-visible') && onOver(place)}
                 onBlur={() => onOver(null)}
-                onClick={() => !isPending && (isOwn ? onCancel() : onPut(place))}
+                onClick={() => {
+                    if (isPending) return;
+                    if (isOwn) return onCancel();
+                    onOver(place);
+                    onPut(place);
+                }}
             />
         );
     });

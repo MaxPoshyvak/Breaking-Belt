@@ -53,7 +53,7 @@ export const Dialog = ({ titleId, title, titleClass = 'text-2xl font-semibold', 
                 event.preventDefault();
                 onClose();
             }}
-            className={`max-h-[calc(100dvh-1rem)] overflow-hidden bg-transparent open:flex text-cream backdrop:bg-ink/50 ${className}`}
+            className={`max-h-[calc(100dvh-1rem)] overflow-hidden bg-transparent open:flex text-cream backdrop:bg-ink/50 max-sm:max-w-[calc(100vw-1rem)] ${className}`}
         >
             <div className={`flex min-h-0 w-full flex-col ${framed ? 'frame' : ''}`}>
                 <Plate className="flex min-h-0 flex-col">
@@ -61,11 +61,11 @@ export const Dialog = ({ titleId, title, titleClass = 'text-2xl font-semibold', 
                         <CloseButton label={t('close')} onClick={onClose} />
                     </div>
                     {title && (
-                        <h2 id={titleId} className={`shrink-0 pt-5 pr-16 pb-3 pl-6 ${titleClass}`}>
+                        <h2 id={titleId} className={`shrink-0 pt-5 pr-16 pb-3 pl-6 max-sm:pl-4 ${titleClass}`}>
                             {title}
                         </h2>
                     )}
-                    <div className={`flex min-h-0 flex-col gap-3 overflow-y-auto px-6 pb-6 ${title ? 'pt-1' : 'pt-6'}`}>{children}</div>
+                    <div className={`flex min-h-0 flex-col gap-3 overflow-y-auto overscroll-contain px-6 pb-6 max-sm:px-4 max-sm:pb-4 ${title ? 'pt-1' : 'pt-6'}`}>{children}</div>
                 </Plate>
             </div>
         </dialog>

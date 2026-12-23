@@ -8,7 +8,7 @@ import type { Part } from '@/shared/lib/pixi/highlight';
 import { type TextureCache, toTexture } from '@/shared/lib/pixi/texture';
 import { ARM_OFFSET, CLAW, clawAt, drawArmBase, drawArmPoses, heldBox, paintOf } from './arm';
 import { armTarget, stepArm, SWING_MS } from './arm-motion';
-import { ARM_BASE, DROP_X, LINE_BELT, lineY, MACHINE, machineX, SIGN } from './layout';
+import { ARM_BASE, DROP_X, LINE_BELT, lineY, MACHINE, SIGN, type FactoryLayout } from './layout';
 import { seenInPacker, seenInTrays, type Pending, type Tray } from './work-motion';
 
 export type MachineModel =
@@ -159,6 +159,7 @@ export class LineView {
         private readonly iconOf: (type: GoodsType) => Texture,
         private readonly events: LineEvents,
         private readonly calm: boolean,
+        private readonly layout: FactoryLayout,
     ) {
         this.y = lineY(model.position);
         this.armTextures = arms.get(model.armLevel);
@@ -171,7 +172,7 @@ export class LineView {
         // Their borders share one row of pixels.
         this.stopSign.position.set(SIGN.left, this.y + SIGN.top + SIGN_HEIGHT - 1);
         this.machines = model.slots.map((_, index) => {
-            const x = machineX(index + 1);
+            const x = layout.machineX(index + 1);
             const machine: Machine = {
                 x,
                 group: new Container(),
@@ -206,11 +207,14 @@ export class LineView {
         this.model = model;
         this.armTextures = this.arms.get(model.armLevel);
         this.base.texture = this.armTextures.base;
-        const sign = (text: string, color?: string) =>
-            this.texts.get(`${color} ${text}`, () => drawSign(text, this.labelFont, { color, maxWidth: SIGN.maxWidth }));
-        this.sign.texture = sign(`${model.position} ${model.label}`);
+        const { signWidth, longSignWidth } = this.layout;
+        const [first] = model.slots;
+        const isTallNear = first?.kind === 'combiner' && !first.isLower;
+        const sign = (text: string, maxWidth: number, color?: string) =>
+            this.texts.get(`${color} ${maxWidth} ${text}`, () => drawSign(text, this.labelFont, { color, maxWidth }));
+        this.sign.texture = sign(`${model.position} ${model.label}`, isTallNear ? signWidth : longSignWidth);
         this.stopSign.visible = model.stopLabel !== null;
-        if (model.stopLabel !== null) this.stopSign.texture = sign(model.stopLabel, model.isStopped ? '#814730' : '#4a422c');
+        if (model.stopLabel !== null) this.stopSign.texture = sign(model.stopLabel, signWidth, model.isStopped ? '#814730' : '#4a422c');
 
         model.slots.forEach((slot, index) => {
             const machine = this.machines[index]!;

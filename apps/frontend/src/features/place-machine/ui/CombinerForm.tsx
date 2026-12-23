@@ -140,7 +140,7 @@ export const CombinerForm = ({ combiner, factory: whole, multipliers, place: pre
                 <h3 id={`${id}-recipe`} className="font-semibold">
                     {t('recipe')}
                 </h3>
-                <div className="grid gap-2 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                     {order.map((product) => {
                         const missing = problemsOf(factory, place, product).length;
                         return (

@@ -50,15 +50,15 @@ export const LoadPicker = ({ snapshot: { factory, safeDetails }, load, places, o
     if (rows.length === 0) return <p>{t('empty')}</p>;
 
     return (
-        <ul className="flex max-h-[50vh] flex-col gap-3 overflow-y-auto pr-2">
+        <ul className="flex max-h-[50vh] flex-col gap-3 overflow-y-auto pr-2 phone:max-h-none phone:shrink-0 phone:pr-0">
             {rows.map(({ key, goods, name, has, chosen, set }) => (
-                <li key={key} className="flex items-center justify-between gap-4">
+                <li key={key} className="flex items-center justify-between gap-4 max-sm:flex-wrap max-sm:gap-x-3 max-sm:gap-y-1.5">
                     <GoodsIcon {...goods} />
-                    <p className="min-w-0 grow">
+                    <p className="min-w-0 grow max-sm:w-[calc(100%-4rem)]">
                         <span className="block truncate">{name}</span>
                         <span className="text-sm text-rivet">{t('has', { count: has })}</span>
                     </p>
-                    <div className="flex shrink-0 items-center gap-1">
+                    <div className="flex shrink-0 items-center gap-1 max-sm:ml-auto">
                         <Button aria-label={t('less', { name })} disabled={chosen === 0} onClick={() => onChange(set(chosen - 1))}>
                             −
                         </Button>

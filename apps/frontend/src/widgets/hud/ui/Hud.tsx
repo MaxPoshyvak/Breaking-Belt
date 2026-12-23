@@ -10,8 +10,10 @@ import { useFillMe } from '@/features/manage-account';
 import { SaleProblem, SellBestButton } from '@/features/sell-boxes';
 import { SignInProblem, type SignInReason } from '@/features/sign-in';
 import { Button } from '@/shared/ui/Button';
+import { GearIcon } from '@/shared/ui/GearIcon';
 import { Plate } from '@/shared/ui/Plate';
 import { Balance } from './Balance';
+import { PhoneTabs } from './PhoneTabs';
 import { SettingsDialog } from './SettingsDialog';
 
 interface Props {
@@ -26,7 +28,7 @@ interface Props {
 
 /** News about a rare box or a new order stay this long. */
 const NEWS_MS = 60_000;
-const NOTICE = 'flex items-center gap-3 bg-notice px-4 py-2 font-semibold';
+const NOTICE = 'flex items-center gap-3 bg-notice px-4 py-2 font-semibold phone:px-3 phone:py-1.5 phone:text-sm max-sm:*:last:ml-auto';
 
 export const Hud = ({ isLost, isWarehouseOpen, onToggleWarehouse, onOpenBox, onOpenSignIn, onOpenOrders }: Props) => {
     const [isSettingsOpen, setIsSettingsOpen] = useState(false);
@@ -58,7 +60,7 @@ export const Hud = ({ isLost, isWarehouseOpen, onToggleWarehouse, onOpenBox, onO
             {/* Not fully opaque on purpose. Chrome skips the part of the WebGL canvas that is hidden behind
                 an opaque bar, and then leaves a black strip of the same height at the bottom. */}
             <header className="fixed inset-x-0 top-0 z-20 h-hud opacity-[0.999]">
-                <Plate className="grid h-full grid-cols-[1fr_auto_1fr] items-center gap-4 bg-hud px-4">
+                <Plate className="grid h-full grid-cols-[1fr_auto_1fr] items-center gap-4 bg-hud px-4 phone:px-2">
                     <p className="text-xl font-semibold whitespace-nowrap text-money tabular-nums">
                         <span className="sr-only">{t('money')} </span>
                         {factory && <Balance cents={factory.moneyCents} />}
@@ -68,33 +70,43 @@ export const Hud = ({ isLost, isWarehouseOpen, onToggleWarehouse, onOpenBox, onO
                         {factory && hasOrders(factory) && (
                             <Button
                                 aria-haspopup="dialog"
-                                className={`whitespace-nowrap tabular-nums ${readyOrder ? 'text-money' : ''}`}
+                                className={`whitespace-nowrap tabular-nums phone:px-3 phone:text-sm max-sm:hidden ${readyOrder ? 'text-money' : ''}`}
                                 onClick={onOpenOrders}
                             >
                                 {t('orders', { count: orders.length })}
                             </Button>
                         )}
                         {factory && (
-                            <Button className="whitespace-nowrap tabular-nums" onClick={onToggleWarehouse}>
+                            <Button className="whitespace-nowrap tabular-nums phone:px-3 phone:text-sm max-sm:hidden" onClick={onToggleWarehouse}>
                                 {isWarehouseOpen
                                     ? `‹ ${t('factory')}`
                                     : `${t('warehouse', { used: countSlots(factory.stacks), total: warehouseSlots(factory) })} ›`}
                             </Button>
                         )}
                         {isUnsaved && canSignIn && (
-                            <Button aria-haspopup="dialog" className="text-money" onClick={() => onOpenSignIn('save')}>
+                            <Button
+                                aria-haspopup="dialog"
+                                className="whitespace-nowrap text-money phone:px-3 phone:text-sm"
+                                onClick={() => onOpenSignIn('save')}
+                            >
                                 {t('save')}
                             </Button>
                         )}
-                        <Button aria-haspopup="dialog" onClick={() => setIsSettingsOpen(true)}>
-                            {t('settings')}
+                        <Button
+                            aria-haspopup="dialog"
+                            aria-label={t('settings')}
+                            className="phone:px-2.5"
+                            onClick={() => setIsSettingsOpen(true)}
+                        >
+                            <GearIcon className="hidden size-5.5 phone:block" />
+                            <span className="phone:hidden">{t('settings')}</span>
                         </Button>
                     </div>
                 </Plate>
             </header>
             <div
                 role="status"
-                className="fixed top-[calc(var(--spacing-hud)+0.75rem)] right-4 z-10 flex flex-col items-end gap-2"
+                className="fixed top-[calc(var(--spacing-hud)+0.75rem)] right-4 z-10 flex flex-col items-end gap-2 phone:top-auto phone:right-2 sm:phone:bottom-2 max-sm:left-2 max-sm:bottom-[calc(var(--spacing-tabs)+0.5rem)] max-sm:items-stretch"
             >
                 {isLost && <Plate className={NOTICE}>{t('reconnecting')}</Plate>}
                 <SignInProblem className={`${NOTICE} max-w-120`} />
@@ -117,7 +129,8 @@ export const Hud = ({ isLost, isWarehouseOpen, onToggleWarehouse, onOpenBox, onO
                 )}
                 {/* In the warehouse the second truck shows it. */}
                 {!isWarehouseOpen && orderNews && (
-                    <Plate className={NOTICE}>
+                    // The button of a phone is always near and yellow all the time while an order is ready.
+                    <Plate className={`${NOTICE} ${readyOrder ? 'phone:hidden' : ''}`}>
                         <span className="max-w-120 truncate">
                             {t(readyOrder ? 'orderReady' : 'orderNew', { goods: orderText(orderNews) })}
                         </span>
@@ -135,6 +148,7 @@ export const Hud = ({ isLost, isWarehouseOpen, onToggleWarehouse, onOpenBox, onO
                     </Plate>
                 )}
             </div>
+            <PhoneTabs isWarehouseOpen={isWarehouseOpen} onToggleWarehouse={onToggleWarehouse} onOpenOrders={onOpenOrders} />
             {isSettingsOpen && <SettingsDialog me={me} onClose={() => setIsSettingsOpen(false)} />}
         </>
     );
