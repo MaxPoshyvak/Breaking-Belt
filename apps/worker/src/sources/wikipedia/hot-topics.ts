@@ -1,15 +1,14 @@
-import { createHmac, randomBytes } from 'node:crypto';
 import { HOT_TOPIC } from '@my-app/engine';
+import { editorHash } from './editor-hash';
 
 const WINDOW_MS = HOT_TOPIC.windowMinutes * 60_000;
 const REPEAT_MS = HOT_TOPIC.repeatHours * 3_600_000;
 
 /**
  * Counts different editors per article within the last hour.
- * Names are hashed with a key that lives only as long as the process, and nothing here is stored.
+ * Nothing here is stored, and the names are hashed.
  */
 export class HotTopics {
-    private readonly key = randomBytes(32);
     private readonly editors = new Map<string, Map<string, number>>();
     private readonly hotAt = new Map<string, number>();
     private cleanedAt = 0;
@@ -24,7 +23,7 @@ export class HotTopics {
         this.clean(at);
         const seen = this.editors.get(article) ?? new Map<string, number>();
         this.editors.set(article, seen);
-        const id = createHmac('sha256', this.key).update(editor).digest('base64');
+        const id = editorHash(editor);
         seen.set(id, Math.max(at, seen.get(id) ?? 0));
 
         let count = 0;

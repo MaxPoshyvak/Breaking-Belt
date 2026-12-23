@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { BASE_MULTIPLIERS, COMBINER, HISTORY_DAYS, LINE_BELT, REFUND_PERCENT, SCANNER, settle, SLOT_MS, slotStart, stackValue, totalValue, TRUCK, type SettleBox } from '@my-app/engine';
+import { BASE_MULTIPLIERS, COMBINER, HISTORY_DAYS, LINE_BELT, REFUND_PERCENT, SCANNER, settle, SLOT_MS, SLOT_SECONDS, slotTime, slotStart, stackValue, totalValue, TRUCK, type SettleBox } from '@my-app/engine';
 import {
     CLIENT_IP_HEADER,
     SERVER_SECRET_HEADER,
@@ -84,7 +84,7 @@ describe.skipIf(!databaseUrl || !redisUrl)('factory', () => {
             minutes.set(minute, [...boxes, [(at - minute) / SLOT_MS, types[index]!, id]]);
         });
         await prisma.beltMinute.createMany({
-            data: [...minutes].map(([minute, boxes]) => ({ minute: new Date(minute), boxes })),
+            data: [...minutes].map(([minute, boxes]) => ({ minute: new Date(minute), slotSeconds: SLOT_SECONDS, boxes })),
         });
     };
 
@@ -353,7 +353,7 @@ describe.skipIf(!databaseUrl || !redisUrl)('factory', () => {
         const { act, sell } = await signIn();
         await prisma.line.updateMany({ data: { filter: { kind: 'source', source: 'ai' } } });
         await prisma.factory.updateMany({ data: { settledAt: new Date(Date.now() - 2 * MINUTE_MS) } });
-        await fillBelt(['ai_release', ...Array.from({ length: 20 }, () => 'edit' as const)], () => 'Claude');
+        await fillBelt(['ai_release', ...Array.from({ length: 40 }, () => 'edit' as const)], () => 'Claude');
         const { data } = await act('GET', '');
         expect(data.factory.safe).toMatchObject([{ eventId: 1, type: 'ai_release' }]);
         await prisma.event.deleteMany();
@@ -385,25 +385,26 @@ describe.skipIf(!databaseUrl || !redisUrl)('factory', () => {
         await act('POST', '/machines', { kind: 'packer', line: 1, slot: 1 });
         await leaveFor((HISTORY_DAYS + 1) * 24 * 60 * MINUTE_MS);
 
-        // Every third hour the worker was down.
+        // Every third hour the worker was down. The belt has got twice as fast 2 days ago.
         await prisma.$executeRaw`
             INSERT INTO "Event" ("type", "source", "title", "url", "occurredAt", "meta")
             SELECT CASE WHEN n % 50000 = 0 THEN 'ai_release' WHEN n % 40 = 0 THEN 'ai_news' WHEN n % 4 = 1 THEN 'big_edit' ELSE 'edit' END,
                    'ukwiki', CASE WHEN n % 1000 = 1 THEN 'Їжак' ELSE 'x' || n % 500 END, 'https://uk.wikipedia.org/wiki/x',
-                   date_trunc('minute', now()) - n * interval '2 seconds', '{}'
-            FROM generate_series(1, 302400) AS n`;
+                   date_trunc('minute', now()) - (n + GREATEST(0, n - 172800)) * interval '1 second', '{}'
+            FROM generate_series(1, 388800) AS n`;
         await prisma.$executeRaw`
-            INSERT INTO "BeltMinute" ("minute", "boxes")
-            SELECT date_trunc('minute', "occurredAt"),
-                   jsonb_agg(jsonb_build_array(extract(second FROM "occurredAt")::int / 2, "type", "id") ORDER BY "id")
-            FROM "Event" WHERE extract(hour FROM "occurredAt")::int % 3 <> 0 GROUP BY 1`;
+            INSERT INTO "BeltMinute" ("minute", "slotSeconds", "boxes")
+            SELECT date_trunc('minute', "occurredAt"), seconds,
+                   jsonb_agg(jsonb_build_array(extract(second FROM "occurredAt")::int / seconds, "type", "id") ORDER BY "id")
+            FROM "Event", LATERAL (SELECT CASE WHEN "id" > 172800 THEN 2 ELSE 1 END AS seconds) AS belt
+            WHERE extract(hour FROM "occurredAt")::int % 3 <> 0 GROUP BY 1, 2`;
 
         const before = (await prisma.factory.findFirstOrThrow({ include: { lines: true } }));
         const { data } = await act('GET', '');
         const boxes = new Map<number, SettleBox>();
-        for (const { minute, boxes: stored } of await prisma.beltMinute.findMany()) {
+        for (const { minute, slotSeconds, boxes: stored } of await prisma.beltMinute.findMany()) {
             for (const [slot, type, eventId] of stored as BeltMinuteBox[]) {
-                boxes.set(minute.getTime() + slot * SLOT_MS, { type, eventId });
+                boxes.set(slotTime({ minute: minute.getTime(), slot }, slotSeconds), { type, eventId });
             }
         }
         const titles = await prisma.event.findMany({ select: { id: true, title: true } });
@@ -432,7 +433,7 @@ describe.skipIf(!databaseUrl || !redisUrl)('factory', () => {
     test('after a return there is a report, for a few minutes', async () => {
         const { act, sell } = await signIn();
         await prisma.line.updateMany({ data: { filter: { kind: 'source', source: 'ai' } } });
-        await fillBelt([...Array.from({ length: 300 }, () => 'ai_news' as const), 'ai_release', ...Array(20).fill('edit')], () => 'Claude');
+        await fillBelt([...Array.from({ length: 600 }, () => 'ai_news' as const), 'ai_release', ...Array(40).fill('edit')], () => 'Claude');
         expect((await act('GET', '')).data.away).toBeNull();
 
         await leaveFor(12 * MINUTE_MS);
@@ -443,7 +444,7 @@ describe.skipIf(!databaseUrl || !redisUrl)('factory', () => {
             until: factory.settledAt,
             caught: news.count + 1,
             valueCents: stackValue(news, BASE_MULTIPLIERS, 'truck') + 50_000,
-            rare: [{ eventId: 301, type: 'ai_release', title: 'Claude' }],
+            rare: [{ eventId: 601, type: 'ai_release', title: 'Claude' }],
         });
         // The same one again, in case the first answer was lost.
         expect((await act('GET', '')).data.away).toEqual(away);

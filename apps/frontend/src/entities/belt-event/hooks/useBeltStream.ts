@@ -7,7 +7,7 @@ import { BeltTimeline } from '../model/belt-timeline';
 
 const FIRST_RETRY_MS = 1000;
 const MAX_RETRY_MS = 30_000;
-/** A slot comes every 2 seconds, also an empty one. */
+/** A slot comes every second, also an empty one. */
 const SILENCE_MS = 12_000;
 
 /**

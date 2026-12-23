@@ -8,7 +8,7 @@ import 'reflect-metadata';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BeltHistory, PrismaClient, toRows } from '@my-app/database';
-import { createStarterFactory, HISTORY_DAYS, SLOT_MS, SLOT_SECONDS, slotStart } from '@my-app/engine';
+import { createStarterFactory, HISTORY_DAYS, MAX_LINES, SLOT_MS, SLOT_SECONDS, slotStart } from '@my-app/engine';
 import type { FactoryLine, FactoryState, LineFilter } from '@my-app/types';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { readEnv } from '../config/env';
@@ -37,37 +37,37 @@ const lines = (count: number, filter: LineFilter): FactoryLine[] =>
         packBuffer: {},
     }));
 
+const EVERY_LINE = Array.from({ length: MAX_LINES }, (_, index) => index + 1);
+const ALL_TYPES: LineFilter = { kind: 'custom', types: ['edit', 'big_edit', 'new_article', 'hot_topic', 'ai_news'], keywords: [] };
+const KEYWORDS: LineFilter = { ...ALL_TYPES, keywords: ['київ', 'prague', 'opus', 'moon', 'nothing'] };
+const packers = EVERY_LINE.map((line) => ({ kind: 'packer' as const, line, slot: 3 }));
+
 const FACTORIES: Record<string, (start: FactoryState) => FactoryState> = {
     'new factory, full after 20 minutes': (start) => start,
-    'everything bought, 3 packers': (start) => ({
+    'everything bought: 8 lines, 4 combiners, 8 scanners, 8 packers': (start) => ({
         ...start,
         warehouseLevel: 5,
-        lines: lines(3, { kind: 'source', source: 'wikipedia' }),
-        machines: [1, 2, 3].map((line) => ({ kind: 'packer', line, slot: 1 })),
-    }),
-    // Everything goes through both combiners, a scanner and a packer.
-    '2 combiners in a row, a scanner and a packer': (start) => ({
-        ...start,
-        warehouseLevel: 5,
-        lines: (['edit', 'new_article', 'hot_topic'] as const).map((type, index) => ({
-            ...lines(3, { kind: 'type', type })[index]!,
+        lines: lines(MAX_LINES, ALL_TYPES).map((line) => ({
+            ...line,
+            filter: { kind: 'type', type: line.position % 2 === 1 ? 'edit' : 'big_edit' },
         })),
         machines: [
-            { kind: 'combiner', line: 1, slot: 1, recipe: 'checked_article', isFlipped: false, trays: [0, 0] },
-            { kind: 'combiner', line: 2, slot: 2, recipe: 'front_page', isFlipped: false, trays: [0, 0] },
-            { kind: 'scanner', line: 1, slot: 3, readyAt: 0 },
-            { kind: 'packer', line: 3, slot: 3 },
+            ...[1, 3, 5, 7].map((line) => ({
+                kind: 'combiner' as const, line, slot: 1, recipe: 'digest' as const, isFlipped: false, trays: [0, 0] as [number, number],
+            })),
+            ...EVERY_LINE.map((line) => ({ kind: 'scanner' as const, line, slot: 2, readyAt: 0 })),
+            ...packers,
         ],
     }),
-    // The hardest one: the arms never stop, and the title of every box has to be read.
-    '3 lines with keywords that never match': (start) => ({
+    // The warehouse is full, but one line still waits for its words, so the factory never stops completely.
+    '8 lines, one of them with keywords that never match': (start) => ({
         ...start,
-        lines: lines(3, {
-            kind: 'custom',
-            types: ['edit', 'big_edit', 'new_article', 'hot_topic', 'ai_news'],
-            keywords: ['київ', 'prague', 'opus', 'moon', 'nothing'],
-        }),
+        warehouseLevel: 5,
+        lines: lines(MAX_LINES, ALL_TYPES).map((line) => (line.position === MAX_LINES ? { ...line, filter: KEYWORDS } : line)),
+        machines: packers,
     }),
+    // The hardest one: the arms never stop, and the title of every box has to be read.
+    '8 lines with keywords that never match': (start) => ({ ...start, lines: lines(MAX_LINES, KEYWORDS) }),
 };
 
 const migrate = async (prisma: PrismaService) => {
@@ -90,10 +90,10 @@ const fillBelt = async (prisma: PrismaService, now: number) => {
                to_timestamp(${first / 1000}::float8 + n * ${SLOT_SECONDS}::int), '{"bytes":120}'
         FROM generate_series(1, ${slots}::int) AS n`;
     await prisma.$executeRaw`
-        INSERT INTO "BeltMinute" ("minute", "boxes")
-        SELECT date_trunc('minute', at),
+        INSERT INTO "BeltMinute" ("minute", "slotSeconds", "boxes")
+        SELECT date_trunc('minute', at), ${SLOT_SECONDS}::int,
                jsonb_agg(jsonb_build_array(extract(second FROM at)::int / ${SLOT_SECONDS}::int, "type", "id") ORDER BY at)
-        FROM (SELECT "id", "type", "occurredAt" - interval '2 seconds' AS at FROM "Event") AS box GROUP BY 1`;
+        FROM (SELECT "id", "type", "occurredAt" - ${SLOT_SECONDS}::int * interval '1 second' AS at FROM "Event") AS box GROUP BY 1`;
     await prisma.$executeRawUnsafe('ANALYZE');
     return slots;
 };

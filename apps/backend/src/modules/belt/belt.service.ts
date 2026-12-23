@@ -20,9 +20,9 @@ export class BeltService {
             orderBy: { minute: 'asc' },
         });
         const boxes = minutes
-            .flatMap(({ minute, boxes }) =>
+            .flatMap(({ minute, slotSeconds, boxes }) =>
                 beltMinuteBoxesSchema.parse(boxes).map(([slot, type, eventId]) => ({
-                    slotAt: slotTime({ minute: minute.getTime(), slot }),
+                    slotAt: slotTime({ minute: minute.getTime(), slot }, slotSeconds),
                     type,
                     eventId,
                 })),

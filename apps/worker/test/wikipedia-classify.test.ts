@@ -1,12 +1,12 @@
 import { expect, test } from 'bun:test';
-import { BIG_EDIT_MIN_BYTES, HOT_TOPIC } from '@my-app/engine';
-import { WIKIS } from '../src/config/sources';
+import { BIG_EDIT_MIN_BYTES, HOT_TOPIC, MASS_AUTHOR } from '@my-app/engine';
 import { classifyChange } from '../src/sources/wikipedia/classify';
 import { HotTopics } from '../src/sources/wikipedia/hot-topics';
+import { MassAuthors } from '../src/sources/wikipedia/mass-authors';
 import samples from './samples/wikimedia.json';
 
-const classify = (change: unknown, hotTopics = new HotTopics()) =>
-    classifyChange(JSON.stringify(change), WIKIS, hotTopics);
+const classify = (change: unknown, hotTopics = new HotTopics(), massAuthors = new MassAuthors()) =>
+    classifyChange(JSON.stringify(change), hotTopics, massAuthors);
 
 const typesOf = (change: unknown, hotTopics?: HotTopics) => {
     const result = classify(change, hotTopics);
@@ -26,6 +26,33 @@ test('bots, other namespaces, log entries and other wikis are ignored', () => {
     expect(typesOf({ ...samples.edit, meta: { ...samples.edit.meta, domain: 'canary' } })).toBe('ignored');
 });
 
+test('every language Wikipedia counts, and the link goes to its own address', () => {
+    const from = (wiki: string, domain: string) => {
+        const result = classify({ ...samples.edit, wiki, meta: { ...samples.edit.meta, domain } });
+        return result.status === 'ok' ? new URL(result.events[0]!.url).hostname : result.status;
+    };
+    expect(from('jawiki', 'ja.wikipedia.org')).toBe('ja.wikipedia.org');
+    expect(from('be_x_oldwiki', 'be-tarask.wikipedia.org')).toBe('be-tarask.wikipedia.org');
+    for (const [wiki, domain] of [['testwiki', 'test.wikipedia.org'], ['test2wiki', 'test2.wikipedia.org'], ['commonswiki', 'commons.wikimedia.org']] as const) {
+        expect(from(wiki, domain)).toBe('ignored');
+    }
+});
+
+test('someone who creates articles one after another is ignored like a bot', () => {
+    const authors = new MassAuthors();
+    const article = (user: string, minutes: number, wiki = 'enwiki') => {
+        const change = { ...samples.new, user, wiki, timestamp: samples.new.timestamp + minutes * 60 };
+        return classify(change, new HotTopics(), authors).status;
+    };
+    for (let i = 0; i < MASS_AUTHOR.articles; i++) expect(article('fast', i)).toBe('ok');
+    expect(article('fast', 4)).toBe('ignored');
+    expect(article('slow', 4)).toBe('ok');
+    expect(article('fast', 4, 'ukwiki')).toBe('ok');
+    // Edits of the same person still count, and later the articles do too.
+    expect(classify({ ...samples.edit, user: 'fast' }, new HotTopics(), authors).status).toBe('ok');
+    expect(article('fast', 4 + MASS_AUTHOR.windowMinutes)).toBe('ok');
+});
+
 test('a big edit starts exactly at the limit, and removing text is a small edit', () => {
     const grow = (bytes: number) => ({ ...samples.edit, length: { old: 5000, new: 5000 + bytes } });
     expect(typesOf(grow(BIG_EDIT_MIN_BYTES))).toEqual(['big_edit']);
@@ -34,7 +61,7 @@ test('a big edit starts exactly at the limit, and removing text is a small edit'
 });
 
 test('a broken event is reported, never thrown', () => {
-    expect(classifyChange('{"type":', WIKIS, new HotTopics()).status).toBe('bad');
+    expect(classifyChange('{"type":', new HotTopics(), new MassAuthors()).status).toBe('bad');
     expect(typesOf(null)).toBe('bad');
     expect(typesOf({ ...samples.edit, length: undefined })).toBe('bad');
 });
@@ -71,5 +98,7 @@ test('an article that was hot before a restart does not become hot again too ear
 
 test('editors from more than an hour ago do not count', () => {
     const topics = new HotTopics();
-    for (let i = 0; i < 12; i++) expect(topics.add('a', `editor ${i}`, START + i * 20 * MINUTE)).toBeNull();
+    // So far apart that one too few of them fits into the window.
+    const step = (HOT_TOPIC.windowMinutes / (HOT_TOPIC.editors - 1)) * MINUTE;
+    for (let i = 0; i < 12; i++) expect(topics.add('a', `editor ${i}`, START + i * step)).toBeNull();
 });

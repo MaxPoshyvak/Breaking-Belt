@@ -11,7 +11,7 @@ export const slotStart = (time: number): number => Math.floor(time / SLOT_MS) * 
 export interface SlotPosition {
     /** Start of the minute. */
     minute: number;
-    /** Place within the minute, 0 to 29. */
+    /** Place within the minute, 0 to 59. */
     slot: number;
 }
 
@@ -20,4 +20,6 @@ export const slotPosition = (time: number): SlotPosition => {
     return { minute, slot: Math.floor((time - minute) / SLOT_MS) };
 };
 
-export const slotTime = ({ minute, slot }: SlotPosition): number => minute + slot * SLOT_MS;
+/** A stored minute says how far apart its slots are: the belt was slower once. */
+export const slotTime = ({ minute, slot }: SlotPosition, slotSeconds: number = SLOT_SECONDS): number =>
+    minute + slot * slotSeconds * 1000;

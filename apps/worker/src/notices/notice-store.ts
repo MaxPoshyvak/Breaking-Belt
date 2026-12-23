@@ -76,10 +76,10 @@ export class NoticeStore {
         const minutes = await this.prisma.beltMinute.findMany({
             where: { minute: { gt: new Date(since.getTime() - MINUTE_MS) } },
         });
-        const ids = minutes.flatMap(({ minute, boxes }) =>
+        const ids = minutes.flatMap(({ minute, slotSeconds, boxes }) =>
             beltMinuteBoxesSchema
                 .parse(boxes)
-                .filter(([slot]) => slotTime({ minute: minute.getTime(), slot }) >= since.getTime())
+                .filter(([slot]) => slotTime({ minute: minute.getTime(), slot }, slotSeconds) >= since.getTime())
                 .map(([, , id]) => id),
         );
         const events = await this.prisma.event.findMany({

@@ -2,8 +2,8 @@ import type { EventType, GoodsType, OrderKind, ProductType, SaleVia, Stack } fro
 
 /** Every number that shapes the game lives here and nowhere else. */
 
-/** The belt has one place every 2 seconds. */
-export const SLOT_SECONDS = 2;
+/** The belt has one place every second. */
+export const SLOT_SECONDS = 1;
 
 /** Share of each Wikipedia type on the belt (docs/spec.md §5.3). */
 export const WIKIPEDIA_MIX = {
@@ -17,11 +17,17 @@ export const BIG_EDIT_MIN_BYTES = 1000;
 
 /** An article is a `hot_topic` when this many different people edit it within the window. */
 export const HOT_TOPIC = {
-    editors: 5,
+    editors: 3,
     windowMinutes: 60,
     /** The same article can be hot again only after this time. */
     repeatHours: 6,
 } as const;
+
+/**
+ * An editor who creates more new articles than this within the window works like a bot, even without the bot flag.
+ * The rest of their articles is ignored, so one person can't fill the belt with one kind of box.
+ */
+export const MASS_AUTHOR = { articles: 3, windowMinutes: 10 } as const;
 
 /** Belt minutes and events are kept this long, so a factory can catch up after an absence. */
 export const HISTORY_DAYS = 7;
@@ -67,17 +73,17 @@ export const TRUCK = { slots: [20, 30, 45, 60], costs: [20_000, 150_000, 800_000
  */
 export const LINE_BELT = { speedPercent: [100, 150, 200, 300], costs: [8_000, 40_000, 200_000] } as const;
 /** `costs[0]` is the second line, the first one is free. */
-export const LINES = { costs: [40_000, 800_000], machineSlots: 3 } as const;
-/** Each next packer costs more. */
-export const PACKER = { costs: [100_000, 300_000, 900_000], boxes: 10, pricePercent: 130, filterLevel: 2 } as const;
+export const LINES = { costs: [40_000, 800_000, 2_500_000, 5_000_000, 10_000_000, 20_000_000, 40_000_000], machineSlots: 3 } as const;
+/** Each of the first ones costs more than the one before. One for every line. */
+export const PACKER = { costs: [100_000, 300_000, 900_000, 2_000_000, 2_000_000, 2_000_000, 2_000_000, 2_000_000], boxes: 10, pricePercent: 130, filterLevel: 2 } as const;
 
 /** The arm is faster than the scanner. What comes while it is busy goes on as it is. */
-export const SCANNER = { costs: [300_000, 1_500_000, 4_000_000], perMinute: 3, pricePercent: 150 } as const;
+export const SCANNER = { costs: [300_000, 1_500_000, 4_000_000, 6_000_000, 6_000_000, 6_000_000, 6_000_000, 6_000_000], perMinute: 3, pricePercent: 150 } as const;
 /**
  * Every tray has room for this many of its part. What does not fit is surplus and rides on to the warehouse, but the last
  * places there are kept for products: an arm leaves surplus on the belt when no more than `keptPercent` is free. Why 20: docs/spec.md §7.
  */
-export const COMBINER = { costs: [70_000, 2_000_000], trayPlaces: 10, keptPercent: 20 } as const;
+export const COMBINER = { costs: [70_000, 2_000_000, 5_000_000, 10_000_000], trayPlaces: 10, keptPercent: 20 } as const;
 
 export interface RecipePart {
     type: GoodsType;
@@ -146,10 +152,10 @@ export const PRICE_CHANGE = {
 
 /** How many events of each type a normal day has, before the belt picks some of them. */
 export const EXPECTED_PER_DAY = {
-    edit: 150_000,
-    big_edit: 7_000,
-    new_article: 5_000,
-    hot_topic: 2_000,
+    edit: 230_000,
+    big_edit: 11_000,
+    new_article: 9_000,
+    hot_topic: 440,
     ai_news: 60,
     ai_release: 0.5,
 } as const satisfies Record<EventType, number>;

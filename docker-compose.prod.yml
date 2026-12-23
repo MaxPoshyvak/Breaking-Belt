@@ -24,7 +24,7 @@ services:
         volumes:
             - db-data:/var/lib/postgresql/data
         mem_limit: 768m
-        cpus: 0.25
+        cpus: 0.35
         healthcheck:
             # Over TCP: the first start runs a temporary server that listens only on the socket.
             test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
@@ -93,7 +93,7 @@ services:
             NODE_ENV: production
             REDIS_URL: redis://redis:6379
         mem_limit: 512m
-        cpus: 0.3
+        cpus: 0.2
         # Time to save the counters.
         stop_grace_period: 30s
 

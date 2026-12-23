@@ -5,7 +5,7 @@ import type { Health } from '@my-app/types';
 import { apiError } from '../../common/api-error';
 import { BeltFeed } from '../belt/belt-feed';
 
-/** The worker reports every 2 seconds, so a minute of silence means the belt has stopped. */
+/** The worker reports every second, so a minute of silence means the belt has stopped. */
 const MAX_SILENCE_MS = 60_000;
 
 /** An uptime monitor asks this and sends an alert when it gets an error. */

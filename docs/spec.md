@@ -107,7 +107,8 @@ Checked against the full Ukrainian alphabet, including Ґ Є І Ї Й and the ap
 - The server closes connections after 15 minutes. Reconnect with `Last-Event-ID` to continue from the same place.
 - Send a descriptive `User-Agent` with a contact: the public address of the game, not a personal email.
 - Drop events where `meta.domain === 'canary'`, bot edits, and anything outside the article namespace (`namespace !== 0`).
-- Use only `type: edit` and `type: new`. The belt takes 12 Wikipedias: English, Ukrainian, Czech, German, French, Spanish, Italian, Polish, Portuguese, Dutch, Swedish and Finnish. The list lives in `apps/worker/src/config/sources.ts`.
+- Use only `type: edit` and `type: new`. The belt takes every language Wikipedia, more than 300 of them, but not the ones for testing the software. The rule lives in `apps/worker/src/config/sources.ts`.
+- Somebody who creates more than 3 new articles in 10 minutes (`MASS_AUTHOR`) works like a bot, even without the bot flag. The rest of their articles is ignored: neither on the belt nor in the counters. Without this one person on a small Wikipedia can create 20 articles a minute for hours.
 
 **AI news** — RSS, polled every 5 minutes
 
@@ -125,16 +126,25 @@ Checked against the full Ukrainian alphabet, including Ґ Є І Ї Й and the ap
 
 | Code | Rule | Base price | Target on belt |
 |---|---|---|---|
-| `edit` | Wikipedia edit, small | $2 | 18 / min |
-| `big_edit` | Wikipedia edit that adds a lot of text (1,000+ bytes) | $5 | 6 / min |
-| `new_article` | `type: new` | $8 | 4–5 / min |
-| `hot_topic` | same article edited by 5+ different people within 60 min; at most once per article per 6 h | $25 | 1–2 / min |
+| `edit` | Wikipedia edit, small | $2 | 38 / min |
+| `big_edit` | Wikipedia edit that adds a lot of text (1,000+ bytes) | $5 | 12 / min |
+| `new_article` | `type: new` | $8 | up to 9 / min |
+| `hot_topic` | same article edited by 3+ different people within 60 min; at most once per article per 6 h | $25 | about 440 a day |
 | `ai_news` | item from an AI source | $40 | 1 per 4 min |
 | `ai_release` | new AI model: official source or link to it, plus release keywords | $500 | rare |
 
 `ai_release` is the only **rare** type in v1. Prices, thresholds and rates are starting guesses. Measure the real rates in the first week and tune the thresholds.
 
-First measurement on 2026-12-22, about 14 minutes with these 12 Wikipedias and 1,000 bytes: `big_edit` 4 times a minute, `new_article` 4 times a minute. A free place goes to the other types.
+Measured on 2026-12-22 in four windows of the day, events a minute on all Wikipedias:
+
+| | Quietest | Busiest |
+|---|---|---|
+| `edit` | 108 | 226 |
+| `big_edit` | 5.6 | 9.9 |
+| `new_article`, with the limit for one author | 3.7 | 8.4 |
+| `hot_topic`, with 5 people | 0 | 0.1 |
+
+So there are always enough small edits, and they take the places that the other types leave free. With 5 different people a hot topic came only about 60 times a day, so three recipes could hardly be made. Max chose 3 people on 2026-12-23: about 440 a day, one in 3–4 minutes.
 
 Keyword rules make mistakes, so there is a small admin action "not a release" that reclassifies an event to `ai_news`. In v1 it is a command in `apps/worker`, there is no admin screen. Boxes that are already caught do not change.
 
@@ -142,7 +152,7 @@ Later: `earthquake` (USGS) at a **fixed** $15 whatever the magnitude, with no ja
 
 ### 5.3 The belt
 
-The world has one belt, the same for everyone. It has a slot every 2 seconds, 30 per minute. For each slot the worker picks:
+The world has one belt, the same for everyone. It has a slot every second, 60 per minute (`SLOT_SECONDS`). For each slot the worker picks:
 
 1. a waiting `ai_release`, then `ai_news`, then `hot_topic`;
 2. otherwise a random recent Wikipedia event: 63% `edit`, 21% `big_edit`, 16% `new_article`.
@@ -151,28 +161,28 @@ If there is nothing, the slot stays empty. Randomness exists only here, in the w
 
 The worker fills every slot 30 seconds ahead (`BELT_LEAD_SECONDS`). Everybody knows the box while it is still riding from the edge of the screen, so the arms on the screen take exactly what the server counts, and a change applies at once.
 
-`slotAt` is the moment when the box reaches the third line. Lines stand 3 slots apart, so the box is at the second line 6 seconds later and at the first one 12 seconds later, no matter how many lines the player has.
+`slotAt` is the moment when the box reaches the eighth line. Lines stand 3 slots apart, so the box is at the seventh line 3 seconds later and at the first one 21 seconds later, no matter how many lines the player has.
 
 ### 5.4 Prices
 
 - The worker keeps one counter per type per day, counted **before** sampling.
 - Multiplier = `clamp(sqrt(expected / actual), 0.5, 2)`. Common types use the last 24 h, rare types the last 30 days.
 - Recomputed once a day, and moves at most 20% per day. The job runs every hour and does nothing when the prices of the day are ready, so a night without the worker is not a day without prices.
-- `expected` is `EXPECTED_PER_DAY` in `balance.ts`. The first numbers come from 20 minutes on 2026-12-22 and have to be checked after a week.
+- `expected` is `EXPECTED_PER_DAY` in `balance.ts`. The numbers come from the measurement in §5.2 and have to be checked after a week. They count events on all Wikipedias, so they change together with the list of sources.
 - Until a type has 7 days of data (30 for rare), the multiplier is 1.
 - Prices are the same for all players. A stack is valued at the moment of sale.
 - No AI is used for pricing.
 
 ### 5.5 Content safety
 
-- Store and show only the article title, wiki, type, time and link. Never store or show editor names or edit comments. Editor ids for `hot_topic` are hashed and kept in memory only.
+- Store and show only the article title, wiki, type, time and link. Never store or show editor names or edit comments. Editor ids for `hot_topic` and for the limit of new articles are hashed and kept in memory only.
 - Titles are rendered as plain text. A basic blocklist hides obscene titles.
 
 ## 6. Lines, arms, filters
 
-- v1: up to 3 lines. Later: up to 8.
+- Up to 8 lines. Three full arms take 36 boxes a minute and eight take 96, so with many lines the boxes of the dear types run out first, and a line for small edits is the one that always has work.
 - A box passes the **lowest line first**, then the next one up. If two filters match, the lower line gets it.
-- Arm cooldown = `60 / rate` seconds. When an arm takes a box at time `t`: `readyAt = max(readyAt, t - 2) + cooldown`. This keeps the average exact on a 2-second grid (checked for all five rates).
+- Arm cooldown = `60 / rate` seconds. When an arm takes a box at time `t`: `readyAt = max(readyAt, t - 1) + cooldown`. This keeps the average exact on a 1-second grid (checked for all five rates).
 - An arm takes a box only if there is a free warehouse slot for it, counting what the machines still hold (§7).
 
 Filter levels:
@@ -201,7 +211,7 @@ Three slots per line, processed left to right.
 - Machines can be moved between slots and lines for free. "Move" in the window of the machine closes it, the machine follows the mouse and the places that fit light up. A click on one of them puts it there, Esc or a click elsewhere leaves it where it was. With the keyboard the same places are buttons.
 - A machine can be removed for 70% (`REFUND_PERCENT`) of what the last one of its kind cost. Buying it again costs that full price, so buying and removing never earns. What waits inside goes to the warehouse, so there must be room for it. Lines and upgrades are not given back.
 - Clicking a machine opens its window: what it does, how it is doing now, what waits inside, its settings, where it can move and what comes back for it.
-- One packer, one scanner and one notifier per line. At most 2 combiners with 3 lines.
+- One packer, one scanner and one notifier per line. At most 4 combiners.
 - Rare boxes skip all machines.
 - A line needs a free warehouse slot only for what really comes out of its machines. A part that stays in a tray and a box that waits in a packer take no slot. If there is no room for a finished pack or product, the arm leaves the box that would finish it on the belt.
 - The notifier is offered in the game from M4, when there is somebody to send to.
@@ -224,7 +234,7 @@ Three slots per line, processed left to right.
 | Front page | `front_page` | 1 `checked_article` + 1 `hot_topic` | ×3 | $117 |
 | Sensation | `sensation` | 1 `report` + 2 `new_article` | ×2.5 | $127.50 |
 
-The last two need two combiners in a row: the first one on lines 1 and 2, the second one on lines 2 and 3, further right. The multiplier counts once, on today's prices of all the boxes inside: the multiplier of the first product is not added.
+The last two need two combiners in a row: the first one, for example, on lines 1 and 2, the second one on lines 2 and 3, further right. The multiplier counts once, on today's prices of all the boxes inside: the multiplier of the first product is not added.
 
 The game says what is missing: the window of the combiner lists first the recipes that the lines can already make, and shows which line has to catch what.
 
@@ -281,27 +291,34 @@ The game says what is missing: the window of the combiner lists first the recipe
 | Filter, per line | 1 → 2 → 3 | $150, $4,000 |
 | Warehouse | 100 → 160 → 250 → 400 → 600 slots | $120, $800, $4,000, $16,000 |
 | Truck | 20 → 30 → 45 → 60 slots | $200, $1,500, $8,000 |
-| New line | 2nd, 3rd | $400, $8,000 |
+| New line | 2nd to 8th | $400, $8,000, $25,000, $50,000, $100,000, $200,000, $400,000 |
 | Line belts, all lines at once | ×1 → ×1.5 → ×2 → ×3 speed | $80, $400, $2,000 |
-| Packer | 1st, 2nd, 3rd | $1,000, $3,000, $9,000 |
-| Combiner | 1st, 2nd | $700, $20,000 |
-| Scanner | 1st, 2nd, 3rd | $3,000, $15,000, $40,000 |
+| Packer | 1st, 2nd, 3rd, then each | $1,000, $3,000, $9,000, $20,000 |
+| Combiner | 1st to 4th | $700, $20,000, $50,000, $100,000 |
+| Scanner | 1st, 2nd, 3rd, then each | $3,000, $15,000, $40,000, $60,000 |
 
-The speed of the line belts is only for looks: what an arm takes is counted at once, so a faster belt brings no more money, and the game says so. The main belt is the same for all players and is never faster.
+The speed of the line belts is only for looks: what an arm takes is counted at once, so a faster belt brings no more money, and the game says so. The main belt is the same for all players, and nobody can buy a faster one.
 
-Total: $192,330. All of these numbers live in `packages/engine/src/balance.ts` and nowhere else.
+Total: $1,615,880. All of these numbers live in `packages/engine/src/balance.ts` and nowhere else.
 
-Pace from a simple simulation (greedy player, no rare boxes or orders), made before the combiner and the scanner:
+Pace from a simulation with the real rules, the measured rates of events and orders. The player always picks the best layout, so real players are slower:
 
 | | 1 hour a day | 4 × 15 min a day |
 |---|---|---|
-| First upgrades | first minutes | first minutes |
-| 2nd line | 30 min | 20 min |
-| 1st packer | 1 h 10 min | 45 min |
-| 3rd line | day 4 | day 2 |
-| Everything bought | day 7 | day 3 |
+| 2nd line | day 1 | day 1 |
+| 3rd line | day 3 | day 1 |
+| 4th line | day 4 | day 2 |
+| 6th line | day 7 | day 3 |
+| 8th line | day 12 | day 5 |
+| Everything bought | day 13 | day 5 |
 
-A later model with the new machines buys the first combiner after about 45 minutes of play. Everything is bought about as fast as before, because the products bring what the new machines cost.
+What the lines bring, everything else at the highest level, the player is here, with orders:
+
+| Lines | 3 on the old belt (30 a minute) | 3 | 4 | 5 | 6 | 8 |
+|---|---|---|---|---|---|---|
+| $ a minute | 214 | 262 | 411 | about 410 | 482 | 553 |
+
+The fifth line alone brings little, the sixth completes the third pair for a combiner.
 
 The same model says that no layout is the best one always. While the player is here the best last machine on a line is mostly the scanner; over a night, when the warehouse fills up, it is mostly the packer. The best recipe depends on how many hot topics there are.
 
@@ -309,7 +326,7 @@ The same model says that no layout is the best one always. While the player is h
 
 The server does **not** tick factories. It stores what was on the belt and calculates a factory only when someone looks at it.
 
-- `BeltMinute`: one row per minute with up to 30 entries `[slot, type, eventId]`. Kept for 7 days.
+- `BeltMinute`: one row per minute with up to 60 entries `[slot, type, eventId]`. Kept for 7 days. `slotSeconds` says how far apart the slots of this minute are: minutes from before 2026-12-23 have 2 seconds, and nobody rewrites them.
 - `Factory.takenSlots`: boxes that a lower line took while the settled moment is between two lines. At most a few numbers.
 - `Factory.settledAt`: the time up to which the factory is calculated.
 
@@ -428,7 +445,7 @@ LineMachine   factoryId, line, slot, kind, state (json)                         
 Stack         factoryId, type, scanned, packed, count                            key(factoryId, type, scanned, packed)
 SafeItem      factoryId, eventId, type, title, url, caughtAt                     key(factoryId, eventId)
 Event         id, type, source, title, url, occurredAt, meta (json), storyKey?, createdAt   kept 8 days
-BeltMinute    minute (pk), boxes (json)                                          kept 7 days
+BeltMinute    minute (pk), slotSeconds, boxes (json)                                   kept 7 days
 StreamPosition source (pk), position, savedAt
 TypeDayCount  type, day, count                                                   kept forever
 TypePrice     type, day, multiplier
@@ -531,10 +548,7 @@ Agreed with Max on 2026-12-22. It is made in parts, one after another: each part
 
 - **M6.0 New Year yard.** See §4, Seasons.
 - **M6.1 Orders and the second truck.** See §8, Orders.
-- **M6.2 Faster belt and lines 4–8.**
-  - Three full arms already take the whole belt, so the belt gets 60 places a minute and all Wikipedias.
-  - Lines 4–8 cost $25,000, $50,000, $100,000, $200,000 and $400,000. Prices of further machines are checked in a simulation first.
-  - A 7-day absence must still settle in under a second. This is measured before anything else.
+- **M6.2 Faster belt and lines 4–8.** See §5.1–5.3, §6 and §9.
 - **M6.3 New goods and the museum.**
   - Earthquakes: always $15, about 55 a day. One new recipe, "Map of the day": 1 earthquake + 3 new articles, ×2.5.
   - Rocket launches: a rare box for $300, about one a day, no recipe.

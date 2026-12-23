@@ -1,20 +1,8 @@
 import type { AiSource } from '@my-app/types';
 
-/** Wikipedias on the belt. Chosen by the measured rates, see docs/spec.md §5.1. */
-export const WIKIS: ReadonlySet<string> = new Set([
-    'enwiki',
-    'ukwiki',
-    'cswiki',
-    'dewiki',
-    'frwiki',
-    'eswiki',
-    'itwiki',
-    'plwiki',
-    'ptwiki',
-    'nlwiki',
-    'svwiki',
-    'fiwiki',
-]);
+/** The belt takes every language Wikipedia, but not the ones for testing the software. */
+export const isWikipedia = (domain: string): boolean =>
+    domain.endsWith('.wikipedia.org') && !/^test\d*\./.test(domain);
 
 export const WIKIPEDIA_STREAM_URL = 'https://stream.wikimedia.org/v2/stream/recentchange';
 

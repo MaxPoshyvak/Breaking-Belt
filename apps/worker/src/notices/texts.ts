@@ -1,5 +1,5 @@
 import { NOTIFIER } from '@my-app/engine';
-import { aiSourceSchema, type EventType } from '@my-app/types';
+import { aiSourceSchema, wikiLanguage, type EventType } from '@my-app/types';
 import { IntlMessageFormat } from 'intl-messageformat';
 import en from '../../messages/en.json';
 import uk from '../../messages/uk.json';
@@ -37,8 +37,7 @@ const sourceName = (source: string, locale: Locale): string => {
     const { source: names } = MESSAGES[locale];
     const ai = aiSourceSchema.safeParse(source);
     if (ai.success) return names[ai.data];
-    const code = source.replace(/wiki$/, '').replaceAll('_', '-');
-    const language = new Intl.DisplayNames(locale, { type: 'language' }).of(code) ?? code;
+    const language = wikiLanguage(source, locale);
     // Bun starts Ukrainian names of languages with a capital letter, which is wrong inside a sentence.
     return formatter(locale)(names.wikipedia, { language: locale === 'uk' ? language.toLowerCase() : language });
 };
