@@ -129,6 +129,7 @@ export const FilterForm = ({ line }: { line: FactoryLine }) => {
             )}
             {filter.kind === 'custom' && filter.types.length === 0 && <p>{t('noTypes')}</p>}
             {typesOf(filter).some((type) => sourceOf(type) === 'ai') && <p className="text-sm">{t('rare')}</p>}
+            {typesOf(filter).some((type) => sourceOf(type) === 'earth') && <p className="text-sm">{t('rareEarth')}</p>}
             <ErrorText code={errorCode} />
             <div className="flex items-center gap-3">
                 <Button type="submit" disabled={!isValid || !isNew || isPending}>

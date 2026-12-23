@@ -26,6 +26,8 @@ const SOUND_OF: Partial<Record<FactoryAction['kind'], SoundName>> = {
     setCombiner: 'clank',
     deliverOrder: 'sale',
     refuseOrder: 'clank',
+    hangUp: 'clank',
+    takeDown: 'clank',
 };
 
 /**
@@ -55,10 +57,13 @@ export const useFactoryAction = (kind?: FactoryAction['kind']) => {
             if (sound) playSound(sound);
             store.applyServer(view, Date.now());
             client.setQueryData(factoryKeys.view(), view);
+            // The feature goes on only when the wall is up to date, so the museum never opens without the new picture.
+            if (action.kind === 'hangUp' || action.kind === 'takeDown') return client.invalidateQueries({ queryKey: factoryKeys.museum() });
         },
         // The factory is not what this page thought. Ask again.
         onError: () => {
             playSound('refuse');
+            void client.invalidateQueries({ queryKey: factoryKeys.museum() });
             return client.invalidateQueries({ queryKey: factoryKeys.view() });
         },
     });

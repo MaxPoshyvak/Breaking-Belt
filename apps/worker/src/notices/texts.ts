@@ -1,5 +1,5 @@
-import { NOTIFIER } from '@my-app/engine';
-import { aiSourceSchema, wikiLanguage, type EventType } from '@my-app/types';
+import { NOTIFIER, type FrequentType } from '@my-app/engine';
+import { namedSourceSchema, wikiLanguage, type EventType } from '@my-app/types';
 import { IntlMessageFormat } from 'intl-messageformat';
 import en from '../../messages/en.json';
 import uk from '../../messages/uk.json';
@@ -24,7 +24,7 @@ export interface NoticeEvent {
 export interface Digest {
     /** Events that had no place among the messages of the day. */
     events: { title: string; url: string }[];
-    counts: { type: 'edit' | 'big_edit' | 'new_article'; count: number }[];
+    counts: { type: FrequentType; count: number }[];
     warehouse: { used: number; total: number };
 }
 
@@ -35,8 +35,8 @@ const formatter = (locale: Locale) => (text: string, values?: Record<string, str
 
 const sourceName = (source: string, locale: Locale): string => {
     const { source: names } = MESSAGES[locale];
-    const ai = aiSourceSchema.safeParse(source);
-    if (ai.success) return names[ai.data];
+    const named = namedSourceSchema.safeParse(source);
+    if (named.success) return names[named.data];
     const language = wikiLanguage(source, locale);
     // Bun starts Ukrainian names of languages with a capital letter, which is wrong inside a sentence.
     return formatter(locale)(names.wikipedia, { language: locale === 'uk' ? language.toLowerCase() : language });

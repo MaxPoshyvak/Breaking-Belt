@@ -57,10 +57,15 @@ export const BASE_PRICE_CENTS = {
     hot_topic: 2500,
     ai_news: 4000,
     ai_release: 50_000,
+    earthquake: 1500,
+    rocket_launch: 30_000,
 } as const satisfies Record<EventType, number>;
 
 /** Rare boxes ignore cooldown, type and keywords, and go to the safe. */
-export const RARE_TYPES: readonly EventType[] = ['ai_release'];
+export const RARE_TYPES: readonly EventType[] = ['ai_release', 'rocket_launch'];
+
+/** People may be hurt, so an earthquake costs the same however strong or rare it is. */
+export const FIXED_PRICE_TYPES: readonly EventType[] = ['earthquake'];
 
 /** `costs[0]` is the step from level 1 to level 2, in cents. */
 export const ARM = { perMinute: [5, 6.5, 8, 10, 12], costs: [6_000, 50_000, 300_000, 1_200_000] } as const;
@@ -94,7 +99,7 @@ export interface Recipe {
     /** Of everything that has gone into the product, counted in boxes from the belt. */
     pricePercent: number;
 }
-/** The last two start from the product of another combiner. */
+/** `front_page` and `sensation` start from the product of another combiner. */
 export const RECIPES = {
     digest: { parts: [{ type: 'edit', count: 3 }, { type: 'big_edit', count: 1 }], pricePercent: 250 },
     checked_article: { parts: [{ type: 'edit', count: 3 }, { type: 'new_article', count: 1 }], pricePercent: 200 },
@@ -102,6 +107,7 @@ export const RECIPES = {
     exclusive: { parts: [{ type: 'ai_news', count: 1 }, { type: 'big_edit', count: 4 }], pricePercent: 500 },
     front_page: { parts: [{ type: 'checked_article', count: 1 }, { type: 'hot_topic', count: 1 }], pricePercent: 300 },
     sensation: { parts: [{ type: 'report', count: 1 }, { type: 'new_article', count: 2 }], pricePercent: 250 },
+    day_map: { parts: [{ type: 'earthquake', count: 1 }, { type: 'new_article', count: 3 }], pricePercent: 250 },
 } as const satisfies Record<ProductType, Recipe>;
 
 /** What comes back when a machine is taken away, in percent of what the last one of its kind cost. */
@@ -111,7 +117,8 @@ export const REFUND_PERCENT = 70;
 export const NOTIFIER = { filterLevel: 2, instantPerDay: 20, digestHour: 20 } as const;
 
 /** Notices about these types go out at once only when the player has chosen keywords: there are too many of them. */
-export const FREQUENT_TYPES = ['edit', 'big_edit', 'new_article'] as const satisfies readonly EventType[];
+export const FREQUENT_TYPES = ['edit', 'big_edit', 'new_article', 'earthquake'] as const satisfies readonly EventType[];
+export type FrequentType = (typeof FREQUENT_TYPES)[number];
 
 /** A guest who has opened another saved factory is deleted after this long. */
 export const REPLACED_GUEST_KEEP_DAYS = 7;
@@ -158,4 +165,6 @@ export const EXPECTED_PER_DAY = {
     hot_topic: 440,
     ai_news: 60,
     ai_release: 0.5,
+    earthquake: 55,
+    rocket_launch: 0.8,
 } as const satisfies Record<EventType, number>;

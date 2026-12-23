@@ -28,3 +28,12 @@ export const HACKER_NEWS_MIN_POINTS = 20;
 
 /** Older stories are ignored: on the first start the belt would be full of yesterday's news. */
 export const STORY_MAX_AGE_HOURS = 12;
+
+/** Magnitude 2.5 and more, the last day. The data is in the public domain, USGS only asks to be named. */
+export const EARTHQUAKES_URL = 'https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_day.geojson';
+export const EARTHQUAKE_MAX_AGE_HOURS = 6;
+
+/** Launches to orbit, the newest first. Without a key it allows 15 questions an hour, and we ask 2. */
+export const LAUNCHES_URL = 'https://ll.thespacedevs.com/2.3.0/launches/previous/?limit=10&mode=list&include_suborbital=false';
+/** Longer than for news: whether a launch went well is sometimes known only a day later. */
+export const LAUNCH_MAX_AGE_HOURS = 48;

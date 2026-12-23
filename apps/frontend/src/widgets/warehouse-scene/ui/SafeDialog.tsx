@@ -4,24 +4,29 @@ import { SAFE_PLACES } from '@my-app/engine';
 import { useTranslations } from 'next-intl';
 import { useId } from 'react';
 import type { FactorySnapshot } from '@/entities/factory';
+import { useHangBox } from '@/features/hang-box';
 import { Button } from '@/shared/ui/Button';
 import { Dialog } from '@/shared/ui/Dialog';
+import { ErrorText } from '@/shared/ui/ErrorText';
 
 interface Props {
     snapshot: FactorySnapshot;
     canLoad: boolean;
     onLook: (eventId: number) => void;
     onMove: (eventId: number, to: 'truck' | 'market') => void;
+    /** The box is on the wall of the museum now. */
+    onHung: () => void;
     onClose: () => void;
 }
 
 /** The open safe: what is inside and where it can go. */
-export const SafeDialog = ({ snapshot: { factory, safeDetails }, canLoad, onLook, onMove, onClose }: Props) => {
+export const SafeDialog = ({ snapshot: { factory, safeDetails }, canLoad, onLook, onMove, onHung, onClose }: Props) => {
     const t = useTranslations('warehouse');
     const tType = useTranslations('eventType');
     const titleId = useId();
+    const { hangUp, isPending, errorCode } = useHangBox();
     return (
-        <Dialog modal titleId={titleId} title={`${t('safe')} ${factory.safe.length}/${SAFE_PLACES}`} onClose={onClose} className="m-auto w-128 max-w-[calc(100vw-2rem)]">
+        <Dialog modal titleId={titleId} title={`${t('safe')} ${factory.safe.length}/${SAFE_PLACES}`} onClose={onClose} className="m-auto w-160 max-w-[calc(100vw-2rem)]">
             {factory.safe.length === 0 && <p>{t('safeEmpty')}</p>}
             {factory.safe.map(({ eventId, type }) => (
                 <section key={eventId} className="flex flex-col gap-2">
@@ -34,9 +39,14 @@ export const SafeDialog = ({ snapshot: { factory, safeDetails }, canLoad, onLook
                             {t('toTruck')}
                         </Button>
                         <Button onClick={() => onMove(eventId, 'market')}>{t('toMarket')}</Button>
+                        <Button disabled={isPending} onClick={() => hangUp(eventId, onHung)}>
+                            {t('toMuseum')}
+                        </Button>
                     </div>
                 </section>
             ))}
+            {factory.safe.length > 0 && <p className="text-sm">{t('museumHint')}</p>}
+            <ErrorText code={errorCode} />
         </Dialog>
     );
 };

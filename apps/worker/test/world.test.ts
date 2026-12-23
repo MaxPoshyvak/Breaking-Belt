@@ -17,9 +17,9 @@ const event = (type: EventType, title: string = type, ageMs = 0): WaitingEvent =
 
 test('rare and valuable events go first', () => {
     const pool = new EventPool();
-    for (const type of ['edit', 'hot_topic', 'ai_news', 'ai_release'] as const) pool.add(event(type), NOW);
-    expect([1, 2, 3, 4, 5].map(() => pool.take(NOW)?.type)).toEqual([
-        'ai_release', 'ai_news', 'hot_topic', 'edit', undefined,
+    for (const type of ['edit', 'earthquake', 'hot_topic', 'ai_news', 'rocket_launch', 'ai_release'] as const) pool.add(event(type), NOW);
+    expect([1, 2, 3, 4, 5, 6, 7].map(() => pool.take(NOW)?.type)).toEqual([
+        'ai_release', 'rocket_launch', 'ai_news', 'hot_topic', 'earthquake', 'edit', undefined,
     ]);
 });
 

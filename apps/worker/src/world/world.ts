@@ -3,6 +3,9 @@ import type Redis from 'ioredis';
 import { WIKIPEDIA_STREAM_URL } from '../config/sources';
 import { errorText, log } from '../lib/log';
 import { pollStories } from '../sources/ai/poll';
+import { pollEarthquakes } from '../sources/earth/earthquakes';
+import { pollLaunches } from '../sources/earth/launches';
+import type { FoundStories, Story } from '../sources/story';
 import { classifyChange } from '../sources/wikipedia/classify';
 import { HotTopics } from '../sources/wikipedia/hot-topics';
 import { MassAuthors } from '../sources/wikipedia/mass-authors';
@@ -67,16 +70,33 @@ export class World {
         await this.save();
     }
 
-    /** Runs as a job every 5 minutes. A story that is already known is skipped, so a retry is safe. */
     async pollStories() {
+        await this.addStories('AI stories', await pollStories(this.userAgent, Date.now()));
+    }
+
+    async pollEarthquakes() {
+        await this.addFound('Earthquakes', await pollEarthquakes(this.userAgent, Date.now()));
+    }
+
+    async pollLaunches() {
+        await this.addFound('Rocket launches', await pollLaunches(this.userAgent, Date.now()));
+    }
+
+    private async addFound(name: string, { stories, bad }: FoundStories) {
+        if (bad > 0) log.warn('Skipped bad stories', { source: name, bad });
+        await this.addStories(name, stories);
+    }
+
+    /** A story that is already known is skipped, so the jobs are safe to retry. */
+    private async addStories(name: string, stories: Story[]) {
         let added = 0;
-        for (const { event, key } of await pollStories(this.userAgent, Date.now())) {
-            const id = await this.store.addStory(event, key);
+        for (const story of stories) {
+            const id = await this.store.addStory(story);
             if (id === null) continue;
             added += 1;
-            this.accept({ ...event, id });
+            this.accept({ ...story.event, id });
         }
-        log.info('AI stories checked', { added });
+        log.info(`${name} checked`, { added });
     }
 
     private onChange(data: string) {

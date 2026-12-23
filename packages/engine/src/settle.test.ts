@@ -54,7 +54,9 @@ describe('lines and filters', () => {
     test.each<[LineFilter, EventType[]]>([
         [WIKI, ['edit', 'big_edit', 'new_article', 'hot_topic']],
         [AI, ['ai_news', 'ai_release']],
+        [{ kind: 'source', source: 'earth' }, ['earthquake', 'rocket_launch']],
         [EDITS, ['edit']],
+        [{ kind: 'type', type: 'earthquake' }, ['earthquake', 'rocket_launch']],
         [{ kind: 'custom', types: ['edit', 'ai_news'], keywords: [] }, ['edit', 'ai_news', 'ai_release']],
     ])('%j lets through %j', (filter, expected) => {
         const taken = EVENT_TYPES.filter((type) => {

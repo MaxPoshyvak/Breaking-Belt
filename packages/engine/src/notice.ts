@@ -1,5 +1,5 @@
 import type { EventType, FactoryLine, FactoryState } from '@my-app/types';
-import { FREQUENT_TYPES } from './balance';
+import { FREQUENT_TYPES, type FrequentType } from './balance';
 import { isRare, keywordsOf, matchesKeywords, sourceOf, typesOf } from './filter';
 import { hasMachine } from './machines';
 
@@ -32,7 +32,7 @@ export const isWorthNotice = (factory: Lines, { type, title }: { type: EventType
 };
 
 /** Frequent types the player watches without keywords. The evening list only counts them. */
-export const digestTypes = (factory: Lines): (typeof FREQUENT_TYPES)[number][] => {
+export const digestTypes = (factory: Lines): FrequentType[] => {
     const types = watchingLines(factory)
         .filter(({ filter }) => keywordsOf(filter).length === 0)
         .flatMap(({ filter }) => typesOf(filter));

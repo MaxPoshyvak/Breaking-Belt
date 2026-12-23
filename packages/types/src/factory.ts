@@ -1,13 +1,13 @@
 import { z } from 'zod';
-import { eventTypeSchema, sourceUrlSchema } from './event';
+import { EVENT_TYPES, eventTypeSchema, sourceUrlSchema, type EventType } from './event';
 import { GOODS_TYPES, goodsTypeSchema, productTypeSchema, type GoodsType } from './goods';
 
 /** Where a box comes from, as the filter of an arm sees it. */
-export const boxSourceSchema = z.enum(['wikipedia', 'ai']);
+export const boxSourceSchema = z.enum(['wikipedia', 'ai', 'earth']);
 export type BoxSource = z.infer<typeof boxSourceSchema>;
 
 /** Rare boxes are taken by source and never by type, so a filter can not name them. */
-export const filterTypeSchema = eventTypeSchema.exclude(['ai_release']);
+export const filterTypeSchema = eventTypeSchema.exclude(['ai_release', 'rocket_launch']);
 export type FilterType = z.infer<typeof filterTypeSchema>;
 export const FILTER_TYPES = filterTypeSchema.options;
 
@@ -151,7 +151,11 @@ export const factoryStateSchema = z.object({
 export type FactoryState = z.infer<typeof factoryStateSchema>;
 
 /** Price multipliers in thousandths: 1000 means the base price. */
-export const priceMultipliersSchema = z.record(eventTypeSchema, z.number().int().positive());
+const multiplierSchema = z.number().int().positive().default(1000);
+/** The site and the server are not updated in the same minute, so a type that the other side does not know yet has the base price. */
+export const priceMultipliersSchema = z.object(
+    Object.fromEntries(EVENT_TYPES.map((type) => [type, multiplierSchema])) as Record<EventType, typeof multiplierSchema>,
+);
 export type PriceMultipliers = z.infer<typeof priceMultipliersSchema>;
 
 /** `GET /prices` */
@@ -221,7 +225,7 @@ export type SaleVia = z.infer<typeof saleViaSchema>;
 export const saleRequestSchema = z.object({
     via: saleViaSchema,
     /** `best`: as many of the most valuable boxes as fit. The black market takes everything. */
-    stacks: z.union([z.literal('best'), z.array(stackSchema).max(50)]),
+    stacks: z.union([z.literal('best'), z.array(stackSchema).max(100)]),
     safeEventIds: z.array(z.number().int().positive()).max(10).default([]),
 });
 export type SaleRequest = z.input<typeof saleRequestSchema>;

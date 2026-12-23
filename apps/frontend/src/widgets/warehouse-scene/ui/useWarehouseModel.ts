@@ -1,13 +1,13 @@
 'use client';
 
 import { hasOrders, isOrderReady, isProduct, isRare, isTruckHere, lineBeltPercent, ORDERS, PAY_PERCENT, SAFE_PLACES, truckSlots } from '@my-app/engine';
-import { EVENT_TYPES, GOODS_TYPES, type FactoryState, type GoodsType } from '@my-app/types';
+import { EVENT_TYPES, PRODUCT_TYPES, type EventType, type FactoryState, type GoodsType } from '@my-app/types';
 import { useTranslations } from 'next-intl';
 import { lineSpeed } from '@/entities/belt-event';
 import { useGoodsName } from '@/entities/factory';
 import { countIn, loadSlots, takeOut, type Load } from '@/features/sell-boxes';
 import { MARKET_BOXES, TRUCK_BOXES, type BoxRef, type WarehouseModel } from '../lib/createWarehouseScene';
-import { bayBoxes } from '../lib/layout';
+import { bayBoxes, LOW_BAYS, STAND, WIDE_BAYS } from '../lib/layout';
 import { shareShelf } from '../lib/shelf';
 
 const repeat = (count: number, box: BoxRef): BoxRef[] => Array.from({ length: count }, () => box);
@@ -33,19 +33,26 @@ const KINDS = [
 const hasProducts = ({ machines, stacks }: FactoryState) =>
     machines.some(({ kind }) => kind === 'combiner') || stacks.some(({ type }) => isProduct(type));
 
+/** What stands in the bays, from the top left. A bay with null is empty. */
+const typesOnRack = (factory: FactoryState): (GoodsType | null)[] => {
+    // Rare boxes live in the safe. They need a bay only when the safe was full.
+    const rare = EVENT_TYPES.filter((type) => isRare(type) && factory.stacks.some((stack) => stack.type === type));
+    const usual = [...EVENT_TYPES.filter((type) => !isRare(type)), ...(hasProducts(factory) ? PRODUCT_TYPES : []), ...rare];
+    if (usual.length <= WIDE_BAYS) return usual;
+    return Array.from({ length: LOW_BAYS }, (_, index) => usual[index] ?? null);
+};
+
 /** Splits the stock between the shelves, the truck and the counter, and writes the signs. */
-export const useWarehouseModel = (factory: FactoryState, truck: Load, market: Load, delivered: number): WarehouseModel => {
+export const useWarehouseModel = (factory: FactoryState, truck: Load, market: Load, delivered: number, onWall: EventType[]): WarehouseModel => {
     const t = useTranslations('warehouse');
     const nameOf = useGoodsName();
     const left = takeOut(takeOut(factory, truck), market);
     const onCounter = loadSlots(market);
     const { open } = factory.orders;
-    const types: readonly GoodsType[] = hasProducts(factory) ? GOODS_TYPES : EVENT_TYPES;
+    const types = typesOnRack(factory);
 
-    const shelf = (type: GoodsType): WarehouseModel['shelves'][number] => {
-        const inStock = factory.stacks.some((stack) => stack.type === type);
-        // Rare boxes live in the safe. They need a bay only when the safe was full.
-        if (!isProduct(type) && isRare(type) && !inStock) return { label: '', count: '', boxes: [] };
+    const shelf = (type: GoodsType | null): WarehouseModel['shelves'][number] => {
+        if (!type) return { label: '', count: '', boxes: [] };
         const counts = KINDS.map((kind) => countIn(left.stacks, { type, ...kind }));
         const boxes = shareShelf(counts, bayBoxes(types.length)).flatMap((share, index) =>
             repeat(share, { from: 'shelf', type, ...KINDS[index]! }),
@@ -57,6 +64,7 @@ export const useWarehouseModel = (factory: FactoryState, truck: Load, market: Lo
         shelves: types.map(shelf),
         safe: { label: `${t('safe')} ${left.safe.length}/${SAFE_PLACES}`, isFull: left.safe.length > 0 },
         upgradesLabel: t('upgrades'),
+        museum: { label: t('museum'), types: onWall.slice(0, STAND.frames) },
         market: {
             label: onCounter > 0 ? `${t('market')} ${onCounter}` : t('market'),
             offer: t('marketOffer', { percent: PAY_PERCENT.black_market }),

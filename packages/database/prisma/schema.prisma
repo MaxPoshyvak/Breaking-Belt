@@ -15,7 +15,7 @@ model Event {
   url           String
   occurredAt    DateTime       @db.Timestamptz(3)
   meta          Json
-  /// Canonical address of an AI story, so the same story never becomes two boxes. Empty for Wikipedia.
+  /// Canonical address of an AI story, or the number of an earthquake or a launch, so none becomes two boxes. Empty for Wikipedia.
   storyKey      String?        @unique
   createdAt     DateTime       @default(now()) @db.Timestamptz(3)
   notifications Notification[]
@@ -144,6 +144,9 @@ model Factory {
   machines       LineMachine[]
   stacks         Stack[]
   safeItems      SafeItem[]
+  /// The address of the public museum page. Empty while only the player can see it.
+  museumKey      String?       @unique
+  museumItems    MuseumItem[]
   actions        ActionLog[]
 }
 
@@ -195,6 +198,20 @@ model SafeItem {
   title     String
   url       String
   caughtAt  DateTime @db.Timestamptz(3)
+  factory   Factory  @relation(fields: [factoryId], references: [id], onDelete: Cascade)
+
+  @@id([factoryId, eventId])
+}
+
+/// A rare box on the wall. It has left the safe, brings no money and stays for ever.
+model MuseumItem {
+  factoryId String   @db.Uuid
+  eventId   Int
+  type      String
+  title     String
+  url       String
+  caughtAt  DateTime @db.Timestamptz(3)
+  hungAt    DateTime @default(now()) @db.Timestamptz(3)
   factory   Factory  @relation(fields: [factoryId], references: [id], onDelete: Cascade)
 
   @@id([factoryId, eventId])

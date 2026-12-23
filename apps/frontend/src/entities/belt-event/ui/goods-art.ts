@@ -110,6 +110,27 @@ const PRODUCT_ART: Record<ProductType, (context: Context) => void> = {
     sensation: (context) => {
         context.drawImage(drawRows(BURST, { '#': INK, a: '#f2942e', b: '#ffd05e', c: '#c8692a', r: '#af3b26' }), 0, 0);
     },
+    // An unfolded map: green land, water, and red rings where the ground shook.
+    day_map: (context) => {
+        page(context, 0, 1, 17, 15);
+        fill(context, '#6fa2b8', 2, 3, 13, 11);
+        fill(context, '#7cae78', 2, 3, 6, 5);
+        fill(context, '#7cae78', 2, 8, 4, 3);
+        fill(context, '#7cae78', 9, 6, 6, 8);
+        fill(context, '#7cae78', 8, 9, 1, 4);
+        fill(context, '#5b8058', 2, 11, 3, 1);
+        fill(context, '#5b8058', 10, 13, 5, 1);
+        // The folds.
+        for (const x of [6, 11]) fill(context, 'rgb(26 25 24 / 0.28)', x, 2, 1, 13);
+        fill(context, 'rgb(255 255 255 / 0.35)', 7, 2, 1, 13);
+        fill(context, 'rgb(255 255 255 / 0.35)', 12, 2, 1, 13);
+        const ring = '#af3b26';
+        fill(context, ring, 9, 6, 3, 1);
+        fill(context, ring, 9, 12, 3, 1);
+        fill(context, ring, 7, 8, 1, 3);
+        fill(context, ring, 13, 8, 1, 3);
+        pixels(context, ring, [[8, 7], [12, 7], [8, 11], [12, 11], [10, 9], [9, 9], [11, 9], [10, 8], [10, 10]]);
+    },
 };
 
 const isEvent = (type: GoodsType): type is EventType => type in BOX_ART;

@@ -1,10 +1,19 @@
 import { z } from 'zod';
 
-export const eventTypeSchema = z.enum(['edit', 'big_edit', 'new_article', 'hot_topic', 'ai_news', 'ai_release']);
+export const eventTypeSchema = z.enum([
+    'edit',
+    'big_edit',
+    'new_article',
+    'hot_topic',
+    'ai_news',
+    'ai_release',
+    'earthquake',
+    'rocket_launch',
+]);
 export type EventType = z.infer<typeof eventTypeSchema>;
 export const EVENT_TYPES = eventTypeSchema.options;
 
-/** AI sources. Wikipedia sources are wiki ids such as `enwiki`. */
+/** Sources of AI stories. Wikipedia sources are wiki ids such as `enwiki`. */
 export const aiSourceSchema = z.enum([
     'openai',
     'deepmind',
@@ -15,6 +24,9 @@ export const aiSourceSchema = z.enum([
     'hackernews',
 ]);
 export type AiSource = z.infer<typeof aiSourceSchema>;
+
+/** Every source that has a name of its own. The rest are Wikipedias. */
+export const namedSourceSchema = z.enum([...aiSourceSchema.options, 'usgs', 'launch_library']);
 
 export const wikiIdSchema = z.string().regex(/^[a-z_]{2,20}wiki$/);
 
@@ -45,7 +57,7 @@ export const wikiLanguage = (wiki: string, locale: string): string => {
     }
 };
 
-export const eventSourceSchema = z.union([aiSourceSchema, wikiIdSchema]);
+export const eventSourceSchema = z.union([namedSourceSchema, wikiIdSchema]);
 
 /** Boxes link only to these domains and their subdomains. */
 const SOURCE_DOMAINS = [
@@ -59,6 +71,8 @@ const SOURCE_DOMAINS = [
     'claude.com',
     'techcrunch.com',
     'news.ycombinator.com',
+    'earthquake.usgs.gov',
+    'spacelaunchnow.app',
 ];
 
 export const isSourceUrl = (value: string): boolean => {

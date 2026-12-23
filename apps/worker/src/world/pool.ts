@@ -1,13 +1,13 @@
 import { WIKIPEDIA_MIX } from '@my-app/engine';
 import type { EventType, NewEvent } from '@my-app/types';
 
-/** An AI story is stored as soon as it is found, so it already has an id. A Wikipedia event gets one on the belt. */
+/** A story is stored as soon as it is found, so it already has an id. A Wikipedia event gets one on the belt. */
 export type WaitingEvent = NewEvent & { id?: number };
 
 type WikipediaType = keyof typeof WIKIPEDIA_MIX;
 const WIKIPEDIA_TYPES = Object.keys(WIKIPEDIA_MIX) as WikipediaType[];
 /** These go first, in this order. */
-const PRIORITY = ['ai_release', 'ai_news', 'hot_topic'] as const satisfies EventType[];
+const PRIORITY = ['ai_release', 'rocket_launch', 'ai_news', 'hot_topic', 'earthquake'] as const satisfies EventType[];
 
 /** "Recent" for the belt. After a break the stream replays the past: that is counted, but not put on the belt. */
 const RECENT_MS = 5 * 60_000;

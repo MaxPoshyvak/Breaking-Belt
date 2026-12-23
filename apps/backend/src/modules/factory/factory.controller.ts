@@ -11,6 +11,7 @@ import {
 import { ZodValidationPipe } from 'nestjs-zod';
 import { FACTORY_LIMIT, LimitGuard } from '../../common/limits';
 import { AccessGuard, UserId } from '../auth/access.guard';
+import { EventIdParamDto } from '../events/dto/event.dto';
 import {
     FactoryViewDto,
     LinePositionParamDto,
@@ -111,6 +112,21 @@ export class FactoryController {
     @ApiHeader(KEY_HEADER)
     deliverOrder(@UserId() userId: string, @IdempotencyKey() key: string, @Param() { id }: OrderIdParamDto) {
         return this.factory.deliverOrder(userId, key, id);
+    }
+
+    /** A box from the safe goes on the wall of the museum. */
+    @Post('museum/:id')
+    @HttpCode(200)
+    @ApiHeader(KEY_HEADER)
+    hangUp(@UserId() userId: string, @IdempotencyKey() key: string, @Param() { id }: EventIdParamDto) {
+        return this.factory.hangUp(userId, key, id);
+    }
+
+    /** Back to the safe, if it has a free place. */
+    @Delete('museum/:id')
+    @ApiHeader(KEY_HEADER)
+    takeDown(@UserId() userId: string, @IdempotencyKey() key: string, @Param() { id }: EventIdParamDto) {
+        return this.factory.takeDown(userId, key, id);
     }
 
     @Delete('orders/:id')

@@ -7,7 +7,7 @@ import { MARKET, RACK, SALES_X, TRUCK, TRUCK_SIGN, YARD_WIDTH } from './layout';
 export const ROAD_X = YARD_WIDTH + 9;
 /** On the wall above the rack. */
 export const WALL_GARLAND = { x: 0, y: RACK.y - 11, width: YARD_WIDTH };
-export const FLOOR_TREE = { x: 200, y: 230 };
+export const FLOOR_TREE = { x: 223, y: 230 };
 
 /** Under this line there are no buttons and no text any more. */
 const FREE_Y = 350;
