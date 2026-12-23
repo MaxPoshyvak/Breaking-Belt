@@ -3,7 +3,7 @@ export const CloseButton = ({ label, onClick }: { label: string; onClick: () => 
     <button
         type="button"
         aria-label={label}
-        className="plate flex size-10 cursor-pointer items-center justify-center text-cream hover:bg-stop hover:text-white focus-visible:bg-stop focus-visible:text-white"
+        className="plate flex size-10 cursor-pointer items-center justify-center text-cream hover:plate-red hover:text-white focus-visible:plate-red focus-visible:text-white"
         onClick={onClick}
     >
         <svg aria-hidden viewBox="0 0 7 7" className="size-3.5" fill="currentColor" shapeRendering="crispEdges">

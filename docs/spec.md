@@ -74,13 +74,14 @@ The same game in the browser, with the same rules. A window narrower than 640 or
 ### First visit and settings
 
 - The first visit opens one small dialog over the running factory: language and sound. The browser language and "sound off" are preselected, so one click on "Play" is enough. It is shown once; the choice is kept in a cookie. The 10 seconds from §1 are counted from that click.
-- The settings button in the HUD works for guests too. A guest sees only language and sound. A signed-in user also sees connected accounts, time zone, sign out everywhere and account deletion.
+- The switch in the first visit is for everything that is heard. In the settings the music has its own switch, separate from the sounds.
+- The settings button in the HUD works for guests too. A guest sees only language, sound and music. A signed-in user also sees connected accounts, time zone, sign out everywhere and account deletion.
 - There are no separate language or sound buttons on the game screen.
 
 ### Seasons
 
 - Around the New Year (20 December to 10 January, UTC, the same for everyone) the yard is under snow: decorated pines, a snowman, gifts, garlands on the furnace and along the lines, falling snow. The warehouse has a tree, a garland and snow on the road.
-- A season changes only the look: no rules, no prices, no texts.
+- A season changes only the look and the music: no rules, no prices, no texts.
 - The days of a season are in one place, `shared/lib/season/season.ts`. Halloween is planned next.
 - With `prefers-reduced-motion` no snow falls and the lights do not blink.
 
@@ -596,7 +597,7 @@ Email notifications are dropped: the game keeps no emails, and Telegram does the
 |---|---|
 | `apps/worker` and `packages/engine` added to the monorepo | 24/7 ingest must not live in the API; game rules must be identical in the browser and on the server |
 | Sign-in through Google, GitHub or Telegram plus a guest Credentials provider; `POST /auth/oauth` and `POST /auth/guest` instead of `POST /auth/login` | Play without sign-up, no passwords. The rest of §5 is unchanged |
-| No workspaces and no `/dashboard`. `/` is the game (public, guest allowed), `/settings` is open to guests with language and sound only | One factory per user; the game must open instantly |
+| No workspaces and no `/dashboard`. `/` is the game (public, guest allowed), `/settings` is open to guests with language, sound and music only | One factory per user; the game must open instantly |
 | Factories are settled on read from stored belt minutes, no per-factory jobs | Cost depends on active players, not on all factories |
 | The Wikipedia stream is a long-lived connection in the worker, not a BullMQ job | It is an endless stream; polling, cleanup and notifications stay in BullMQ |
 | `ErrorResponse` gets an extra `code` field | The UI is bilingual, so the frontend translates errors by code |

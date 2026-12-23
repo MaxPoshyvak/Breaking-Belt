@@ -80,6 +80,7 @@
         "title": "Settings",
         "language": "Language",
         "sound": "Sound",
+        "music": "Music",
         "accounts": "Ways to sign in"
     },
     "language": {
@@ -402,7 +403,7 @@
         },
         "cookies": {
             "title": "Cookies",
-            "text": "There are cookies only for signing in, for the language and for the sound. The page also remembers in the browser which report it has already shown."
+            "text": "There are cookies only for signing in, for the language, the sound and the music. The page also remembers in the browser which report it has already shown."
         },
         "events": {
             "title": "Events on the belt",
