@@ -81,7 +81,7 @@ export const MachineOffers = (props: MachineProps & { onChooseCombiner: () => vo
     const notifierObstacle = obstacleOf('notifier');
 
     return (
-        <ul className="grid gap-3 sm:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Offer kind="combiner" effect={t('effect.combiner', { count: PRODUCT_TYPES.length })} text={t('short.combiner')}>
                 {combinerObstacle ? (
                     <p className="text-sm text-money">{combinerObstacle}</p>

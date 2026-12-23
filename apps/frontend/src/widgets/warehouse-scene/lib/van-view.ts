@@ -2,7 +2,6 @@ import { Container, Sprite, type Texture } from 'pixi.js';
 import type { Part } from '@/shared/lib/pixi/highlight';
 import { toTexture } from '@/shared/lib/pixi/texture';
 import { drawVan, drawVanWheels, VAN_WHEELS } from './furniture';
-import { VAN } from './layout';
 
 /** Art pixels a second. */
 const TOP_SPEED = 230;
@@ -32,6 +31,7 @@ export class VanView {
         private isWanted: boolean,
         private readonly calm: boolean,
         private readonly events: Events,
+        private readonly x: number,
     ) {
         this.textures = { body: toTexture(drawVan()), wheels: drawVanWheels().map(toTexture) };
         this.body = new Sprite(this.textures.body);
@@ -62,20 +62,20 @@ export class VanView {
 
     get parts(): Part[] {
         return [
-            { texture: this.body.texture, x: VAN.x, y: this.y },
-            ...this.wheels.map(({ texture, x, y }) => ({ texture, x: VAN.x + x, y: this.y + y })),
+            { texture: this.body.texture, x: this.x, y: this.y },
+            ...this.wheels.map(({ texture, x, y }) => ({ texture, x: this.x + x, y: this.y + y })),
         ];
     }
 
     draw(seconds: number, clock: number, sceneWidth: number) {
-        const farthest = sceneWidth - VAN.x + 8;
+        const farthest = sceneWidth - this.x + 8;
         if (this.calm) this.away = this.isWanted ? 0 : Infinity;
         else if (this.isLeaving || (!this.isWanted && this.away < farthest)) this.driveOff(seconds, farthest);
         else if (this.isWanted && this.away > 0) this.comeBack(seconds, farthest);
         const isMoving = this.away > 0 && this.away < farthest;
         this.container.visible = this.away < farthest;
         if (!this.container.visible) return;
-        this.container.position.set(VAN.x + Math.round(this.away), this.y);
+        this.container.position.set(this.x + Math.round(this.away), this.y);
         this.body.y = isMoving ? -(Math.floor(clock / 80) % 2) : 0;
         for (const wheel of this.wheels) wheel.texture = this.textures.wheels[Math.floor(this.away / 3) % 2]!;
     }

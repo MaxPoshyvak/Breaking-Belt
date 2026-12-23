@@ -25,6 +25,13 @@ How the game looks. Measured from the pictures in `docs/design.pdf`, which are t
 | Sign with a label | 16 high, width follows the text |
 | Letters on signs | 9 high, 1 pixel thick; digits and `$` 2 pixels thick |
 
+On a phone:
+
+- An art pixel is still a whole number of screen pixels. Upright the scene is 356 to about 430 art pixels wide, on its side at least 640.
+- The machines stand closer to each other: 62 to 108 from one left edge to the next instead of always 108. Nothing is drawn smaller.
+- The rack is 2 bays wide. Things on the floor stand in one column to the right of the pipe.
+- Buttons are at least 36 CSS pixels high. The gear of the settings is pixel art in the color of the text.
+
 ## Light, outline, texture
 
 - Light comes from the top left: a lighter edge on top and left, a darker edge on the bottom and right.

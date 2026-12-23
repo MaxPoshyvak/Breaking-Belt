@@ -29,7 +29,7 @@ export const SellButton = ({ via, snapshot, load, onSold }: Props) => {
     const amount = totalValue(loadStacks(load, snapshot.factory), snapshot.multipliers, via);
     return (
         <Button
-            className="w-full py-2 text-money"
+            className="w-full py-2 text-money max-sm:px-2"
             disabled={isEmpty || isPending}
             onClick={() => sell({ via, ...load }, onSold)}
         >

@@ -2,7 +2,6 @@ import { Container, Graphics, Sprite, type Texture } from 'pixi.js';
 import type { Part } from '@/shared/lib/pixi/highlight';
 import { toTexture } from '@/shared/lib/pixi/texture';
 import { drawShutter, drawTruck, drawWheels, SHUTTER, WHEELS } from './furniture';
-import { TRUCK } from './layout';
 
 /** Art pixels a second. */
 const TOP_SPEED = 270;
@@ -43,6 +42,7 @@ export class TruckView {
         private isHere: boolean,
         private readonly calm: boolean,
         private readonly events: Events,
+        private readonly place: { x: number; y: number },
     ) {
         this.textures = { body: toTexture(drawTruck()), wheels: drawWheels().map(toTexture), shutter: toTexture(drawShutter()) };
         this.body = new Sprite(this.textures.body);
@@ -89,19 +89,19 @@ export class TruckView {
     /** Its shape without the shadow of the door, for the highlight. */
     get parts(): Part[] {
         return [
-            { texture: this.body.texture, x: TRUCK.x, y: TRUCK.y },
-            ...this.wheels.map(({ texture, x, y }) => ({ texture, x: TRUCK.x + x, y: TRUCK.y + y })),
+            { texture: this.body.texture, x: this.place.x, y: this.place.y },
+            ...this.wheels.map(({ texture, x, y }) => ({ texture, x: this.place.x + x, y: this.place.y + y })),
         ];
     }
 
     draw(seconds: number, clock: number, sceneWidth: number) {
-        const farthest = sceneWidth - TRUCK.x + 16;
+        const farthest = sceneWidth - this.place.x + 16;
         const isWorking = this.isHere ? this.arrive(seconds, farthest) : this.leave(seconds, farthest);
         this.back.visible = this.front.visible = this.away < farthest;
         this.shake = isWorking && !this.calm ? Math.floor(clock / 80) % 2 : 0;
-        const x = TRUCK.x + (Number.isFinite(this.away) ? this.shift : farthest);
-        this.back.position.set(x, TRUCK.y);
-        this.front.position.set(x, TRUCK.y);
+        const x = this.place.x + (Number.isFinite(this.away) ? this.shift : farthest);
+        this.back.position.set(x, this.place.y);
+        this.front.position.set(x, this.place.y);
         this.body.y = -this.shake;
         this.shutter.y = SHUTTER.y - SHUTTER.height + Math.round(this.closed) - this.shake;
         const turn = Number.isFinite(this.away) ? Math.floor(this.away / 3) % 4 : 0;
@@ -109,7 +109,7 @@ export class TruckView {
         this.smokeIn -= seconds;
         if (isWorking && this.back.visible && !this.calm && this.smokeIn <= 0) {
             this.smokeIn = 0.11;
-            this.events.onSmoke(x + 141, TRUCK.y + 6);
+            this.events.onSmoke(x + 141, this.place.y + 6);
         }
     }
 

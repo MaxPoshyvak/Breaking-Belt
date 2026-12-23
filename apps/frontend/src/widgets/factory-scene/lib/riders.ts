@@ -1,6 +1,6 @@
 import type { Catch, Goods, Step } from '@my-app/engine';
 import { SWING_MS } from './arm-motion';
-import { DROP_X, MACHINE, machineX } from './layout';
+import { DROP_X, MACHINE, type FactoryLayout } from './layout';
 import type { LineView, Machine } from './line-view';
 import { isPressed, pressDepth, workAt, type Pending } from './work-motion';
 
@@ -44,7 +44,6 @@ const SLIDE = 0.6;
 
 const KIND_OF = { scan: 'scanner', tray: 'combiner', combine: 'combiner', buffer: 'packer', pack: 'packer' } as const;
 const staysInside = (did: Step['did']) => did === 'tray' || did === 'buffer';
-const wayTo = (slot: number) => machineX(slot) + Math.floor(MACHINE.width / 2) - DROP_X;
 
 /** The boxes on the lines. They go through the machines and can change the line, so no line owns them. */
 export class Riders {
@@ -53,7 +52,12 @@ export class Riders {
     constructor(
         private readonly events: WorkEvents,
         private readonly calm: boolean,
+        private readonly machineX: FactoryLayout['machineX'],
     ) {}
+
+    private wayTo(slot: number): number {
+        return this.machineX(slot) + Math.floor(MACHINE.width / 2) - DROP_X;
+    }
 
     /** `catches` are everything the arms took until `now`. */
     draw(catches: readonly Catch[], lines: readonly LineView[], now: number, seconds: number, width: number, drawGoods: DrawGoods) {
@@ -81,7 +85,7 @@ export class Riders {
         const goods = { type: caught.type, scanned: false, packed: false };
         const speed = lines[caught.line - 1]?.speed ?? 0;
         const rider: Rider = { caught, goods, line: caught.line, way: (age / 1000) * speed, step: 0, workedFor: 0, behind: 0, hasPassedNotifier: false };
-        for (let step = caught.steps[0]; step && rider.way > wayTo(step.slot); step = caught.steps[rider.step]) {
+        for (let step = caught.steps[0]; step && rider.way > this.wayTo(step.slot); step = caught.steps[rider.step]) {
             if (staysInside(step.did)) {
                 rider.workedFor = Infinity;
                 break;
@@ -100,7 +104,7 @@ export class Riders {
     }
 
     private wayToNotifier(lines: readonly LineView[], { line }: Rider): number {
-        return wayTo(lines[line - 1]?.notifierSlot ?? Infinity);
+        return this.wayTo(lines[line - 1]?.notifierSlot ?? Infinity);
     }
 
     private move(rider: Rider, lines: readonly LineView[], seconds: number) {
@@ -118,7 +122,7 @@ export class Riders {
     /** Lets the machine under the box do its part. Returns how high the box is, or null when it is not seen. */
     private work(rider: Rider, lines: readonly LineView[], seconds: number): number | null {
         const step = rider.caught.steps[rider.step];
-        if (!step || rider.way < wayTo(step.slot)) return 0;
+        if (!step || rider.way < this.wayTo(step.slot)) return 0;
         const machine = this.machineOf(lines, step);
         if (!machine) {
             // It has just been moved away. What the factory has counted stays as it is.
@@ -136,8 +140,8 @@ export class Riders {
             rider.goods = step.goods;
             rider.line = step.line;
         }
-        rider.behind += rider.way - wayTo(step.slot);
-        rider.way = wayTo(step.slot);
+        rider.behind += rider.way - this.wayTo(step.slot);
+        rider.way = this.wayTo(step.slot);
         if (work.isDone) this.finish(rider, step);
         return work.lift;
     }

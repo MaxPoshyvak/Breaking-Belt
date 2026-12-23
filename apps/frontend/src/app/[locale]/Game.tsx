@@ -23,7 +23,7 @@ import { galmuri } from './fonts';
 import { useGameSounds } from './useGameSounds';
 
 type Open =
-    | { kind: 'box'; eventId: number }
+    | { kind: 'box'; eventId: number; /** The box is in the lower half of the screen. */ isLow: boolean }
     | { kind: 'line'; position: number }
     | { kind: 'place'; place: MachinePlace }
     | { kind: 'move'; from: MachinePlace }
@@ -50,7 +50,7 @@ export const Game = () => {
     const openSignIn = useCallback((reason: SignInReason) => setOpen({ kind: 'signIn', reason }), []);
     const openOrders = useCallback(() => setOpen({ kind: 'orders' }), []);
     const openMuseum = useCallback(() => setOpen({ kind: 'museum' }), []);
-    const openBox = useCallback((eventId: number) => setOpen({ kind: 'box', eventId }), []);
+    const openBox = useCallback((eventId: number, isLow = false) => setOpen({ kind: 'box', eventId, isLow }), []);
 
     const look = useCallback(
         (to: Side) => {
@@ -85,6 +85,7 @@ export const Game = () => {
                             isAway={isWarehouse}
                             isPaused={isWarehouse && !isMoving}
                             moving={open?.kind === 'move' ? open.from : null}
+                            openBox={open?.kind === 'box' ? open.eventId : null}
                             onMoveEnd={close}
                             onOpenBox={openBox}
                             onOpenLine={(position) => setOpen({ kind: 'line', position })}
@@ -115,7 +116,7 @@ export const Game = () => {
                 />
                 <AwayReport isWaiting={isFirstVisit} />
                 {isFirstVisit && <FirstVisit />}
-                {open?.kind === 'box' && <EventCard key={open.eventId} id={open.eventId} onClose={close} />}
+                {open?.kind === 'box' && <EventCard key={open.eventId} id={open.eventId} isAtTop={open.isLow} onClose={close} />}
                 {open?.kind === 'line' && <LineDialog position={open.position} onClose={close} />}
                 {open?.kind === 'place' && (
                     <MachineDialog

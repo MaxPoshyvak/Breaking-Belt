@@ -5,10 +5,16 @@ import type { FactoryState, MachinePlace } from '@my-app/types';
 import { useEffect, useEffectEvent } from 'react';
 import { usePlaceMachine } from '@/features/place-machine';
 import type { Move } from '../lib/carried';
+import type { FactoryLayout } from '../lib/layout';
 import { moveTargets } from '../lib/move-targets';
 
 /** The machine that the player has taken from `place`, and everything about where it can go. */
-export const useCarriedMachine = (factory: FactoryState | undefined, place: MachinePlace | null, onEnd: () => void) => {
+export const useCarriedMachine = (
+    factory: FactoryState | undefined,
+    place: MachinePlace | null,
+    { machineX }: FactoryLayout,
+    onEnd: () => void,
+) => {
     const { move, reset, isPending, errorCode } = usePlaceMachine();
     const machine = factory && place ? machineAt(factory, place) : undefined;
     const cancel = () => {
@@ -43,7 +49,7 @@ export const useCarriedMachine = (factory: FactoryState | undefined, place: Mach
             kind: machine.kind,
             from,
             lift,
-            targets: moveTargets(machine.kind, [from, ...places].sort((a, b) => a.line - b.line || a.slot - b.slot)),
+            targets: moveTargets(machine.kind, [from, ...places].sort((a, b) => a.line - b.line || a.slot - b.slot), machineX),
             isPending,
             errorCode,
             put: (to: MachinePlace) => move(from, to, onEnd),

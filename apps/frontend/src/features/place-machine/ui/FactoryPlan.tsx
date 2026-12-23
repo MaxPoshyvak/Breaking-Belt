@@ -24,10 +24,10 @@ export const FactoryPlan = ({ factory, marked }: Props) => {
     const t = useTranslations('machine');
     const filterName = useFilterName();
     return (
-        <div aria-hidden className="flex flex-col gap-1 bg-steel-shade p-3 text-sm">
+        <div aria-hidden className="flex flex-col gap-1 bg-steel-shade p-3 text-sm max-sm:p-2">
             {factory.lines.map(({ position, filter }) => (
-                <div key={position} className="flex items-center gap-3">
-                    <span className="w-44 truncate">{t('planLine', { position, filter: filterName(filter) })}</span>
+                <div key={position} className="flex items-center gap-3 max-sm:gap-1.5">
+                    <span className="w-44 truncate max-sm:w-28">{t('planLine', { position, filter: filterName(filter) })}</span>
                     {Array.from({ length: LINES.machineSlots }, (_, index) => {
                         const place = { line: position, slot: index + 1 };
                         const machine = machineAt(factory, place);

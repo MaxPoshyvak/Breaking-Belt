@@ -20,10 +20,11 @@ import { ErrorText } from '@/shared/ui/ErrorText';
 import { Plate } from '@/shared/ui/Plate';
 import { LABEL } from '@/shared/lib/pixi/pixel-art';
 import { seasonAt } from '@/shared/lib/season';
-import type { Viewport } from '@/shared/lib/pixi/viewport';
+import { layoutKey, type Viewport } from '@/shared/lib/pixi/viewport';
 import type { FactoryScene as Scene } from '../lib/createFactoryScene';
-import { worldHeight } from '../lib/layout';
+import { factoryLayout, worldHeight } from '../lib/layout';
 import { MoveTargets } from './MoveTargets';
+import { sceneArea } from './scene-area';
 import { SceneButtons } from './SceneButtons';
 import { useCarriedMachine } from './useCarriedMachine';
 import { useSceneModel } from './useSceneModel';
@@ -39,8 +40,10 @@ interface Props {
     isPaused: boolean;
     /** The machine from this place is in the hands of the player. */
     moving: MachinePlace | null;
+    /** The box whose card is open. */
+    openBox: number | null;
     onMoveEnd: () => void;
-    onOpenBox: (eventId: number) => void;
+    onOpenBox: (eventId: number, isLow?: boolean) => void;
     onOpenLine: (position: number) => void;
     onOpenPlace: (place: MachinePlace) => void;
     onOpenNewLine: () => void;
@@ -55,6 +58,7 @@ export const FactoryScene = ({
     isAway,
     isPaused,
     moving,
+    openBox,
     onMoveEnd,
     onOpenBox,
     onOpenLine,
@@ -64,6 +68,10 @@ export const FactoryScene = ({
     const host = useRef<HTMLDivElement>(null);
     const scene = useRef<Scene | null>(null);
     const front = useRef<HTMLDivElement>(null);
+    /** The last press came from a finger or a pen, not from the mouse. */
+    const isTouch = useRef(false);
+    const place = factoryLayout(viewport);
+    const placeKey = layoutKey(viewport);
     const [announced, setAnnounced] = useState('');
     const t = useTranslations('scene');
     const tType = useTranslations('eventType');
@@ -93,7 +101,7 @@ export const FactoryScene = ({
             season: seasonAt(Date.now()),
         });
     });
-    const { carried, cancel } = useCarriedMachine(snapshot?.factory, moving, () => {
+    const { carried, cancel } = useCarriedMachine(snapshot?.factory, moving, place, () => {
         onMoveEnd();
         // The buttons of the places are gone, so the keyboard goes back to the scene.
         front.current?.focus({ preventScroll: true });
@@ -105,6 +113,7 @@ export const FactoryScene = ({
         created.resize(viewport);
         created.setModel(model);
         created.setPaused(isPaused);
+        created.setScroll((front.current?.scrollTop ?? 0) / viewport.unit);
     });
 
     useEffect(() => {
@@ -123,7 +132,7 @@ export const FactoryScene = ({
             scene.current?.destroy();
             scene.current = null;
         };
-    }, []);
+    }, [placeKey]);
 
     useEffect(() => scene.current?.resize(viewport), [viewport]);
     useEffect(() => {
@@ -134,25 +143,33 @@ export const FactoryScene = ({
         scene.current?.setPaused(isPaused);
     }, [isPaused]);
 
+    useEffect(() => {
+        if (openBox === null) scene.current?.setTouched(null);
+    }, [openBox]);
+
     const priceOf = (type: EventType) => model.goodsTags[goodsKey({ type, scanned: false, packed: false })]?.price ?? '';
     const pointOf = (event: MouseEvent) => ({ x: event.clientX, y: event.clientY });
 
     const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
+        // A finger that scrolls is not pointing at anything.
+        if (event.pointerType !== 'mouse') return;
         if (carried) {
             scene.current?.setPointer(pointOf(event));
             return;
         }
         const isFree = event.target instanceof Element && !event.target.closest('button');
         scene.current?.setPointer(isFree ? pointOf(event) : null);
-        event.currentTarget.style.cursor = isFree && scene.current?.boxAt(pointOf(event)) ? 'pointer' : '';
+        event.currentTarget.style.cursor = isFree && scene.current?.boxAt(pointOf(event), false) ? 'pointer' : '';
     };
 
     const onClick = (event: MouseEvent) => {
         if (event.target instanceof Element && event.target.closest('button')) return;
         // A press next to all the places leaves the machine where it was.
         if (carried) return cancel();
-        const box = scene.current?.boxAt(pointOf(event));
-        if (box) onOpenBox(box.eventId);
+        const box = scene.current?.boxAt(pointOf(event), isTouch.current);
+        if (!box) return;
+        if (isTouch.current) scene.current?.setTouched(box.eventId);
+        onOpenBox(box.eventId, event.clientY > window.innerHeight / 2);
     };
 
     const onKeyDown = (event: KeyboardEvent) => {
@@ -179,10 +196,15 @@ export const FactoryScene = ({
                 role="application"
                 tabIndex={0}
                 aria-label={t('label')}
-                className={`absolute inset-0 overflow-x-hidden overflow-y-auto overscroll-none -outline-offset-2 ${carried ? 'cursor-grabbing' : ''}`}
+                className={`absolute inset-0 touch-pan-y overflow-x-hidden overflow-y-auto overscroll-none -outline-offset-2 ${carried ? 'cursor-grabbing' : ''}`}
                 onScroll={(event: UIEvent<HTMLDivElement>) =>
                     scene.current?.setScroll(event.currentTarget.scrollTop / viewport.unit)
                 }
+                onPointerDown={({ pointerType }) => {
+                    isTouch.current = pointerType !== 'mouse';
+                    // The mouse was here before, and its place means nothing now.
+                    if (isTouch.current) scene.current?.setPointer(null);
+                }}
                 onPointerMove={onPointerMove}
                 onPointerLeave={() => !carried && scene.current?.setPointer(null)}
                 onClick={onClick}
@@ -191,8 +213,9 @@ export const FactoryScene = ({
             >
                 <div
                     className="relative overflow-hidden"
-                    style={{ height: Math.floor(worldHeight(rows, viewport.height) * viewport.unit) }}
+                    style={{ height: Math.floor(worldHeight(rows, viewport.height, place) * viewport.unit) }}
                 >
+                    <div className="absolute" style={sceneArea(-place.left, place.top, 0, 0)}>
                     {carried ? (
                         <MoveTargets
                             targets={carried.targets}
@@ -206,17 +229,20 @@ export const FactoryScene = ({
                     ) : (
                         <SceneButtons
                             model={model}
+                            layout={place}
+                            isPhone={viewport.phone !== null}
                             onOpenLine={onOpenLine}
                             onOpenPlace={onOpenPlace}
                             onOpenNewLine={onOpenNewLine}
                             onActive={(target) => scene.current?.setActive(target)}
                         />
                     )}
+                    </div>
                 </div>
             </div>
             {carried && (
-                <div className="absolute top-[calc(var(--spacing-hud)+0.75rem)] left-[calc(var(--u)*128)] z-10">
-                    <Plate role="status" className="flex items-center gap-3 bg-notice px-4 py-2">
+                <div className="absolute top-[calc(var(--spacing-hud)+0.75rem)] left-[calc(var(--u)*128)] z-10 max-sm:inset-x-2">
+                    <Plate role="status" className="flex items-center justify-between gap-3 bg-notice px-4 py-2">
                         {carried.errorCode ? <ErrorText code={carried.errorCode} /> : <p className="font-semibold">{t('moveHint')}</p>}
                         <Button onClick={cancel}>{t('moveCancel')}</Button>
                     </Plate>

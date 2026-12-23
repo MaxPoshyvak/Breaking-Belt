@@ -41,8 +41,9 @@ const drawLine = (context: Context, y: number, width: number, shade: string) => 
 };
 
 /** Places where no plant may stand. */
-export const takenAreas = (width: number, height: number, lines: readonly number[]): Area[] => [
+export const takenAreas = (width: number, height: number, lines: readonly number[], cat: { x: number; y: number }): Area[] => [
     { x: 0, y: 0, width: FURNACE.left + FURNACE.width + 45, height: FURNACE.bottom + 24 },
+    { x: cat.x - 2, y: cat.y - 12, width: 34, height: 28 },
     { x: BELT.left - 14, y: 0, width: BELT.width + 30, height },
     ...lines.map((line) => ({ x: STRIP.left, y: lineY(line) + STRIP.top, width, height: STRIP.height + 4 })),
     // The sign of the next line.
