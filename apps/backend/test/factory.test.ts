@@ -111,7 +111,8 @@ describe.skipIf(!databaseUrl || !redisUrl)('factory', () => {
             return countOf((await act('GET', '')).data) - 12;
         };
         const [none, ten, tooMany, future] = [await caught(0), await caught(10), await caught(50), await caught(-60)];
-        expect([none, future]).toEqual([0, 0]);
+        // One box may pass the arm while the request is on its way.
+        expect(Math.max(none, future)).toBeLessThanOrEqual(1);
         expect(Math.abs(ten! - 50)).toBeLessThanOrEqual(1);
         expect(tooMany).toBe(88); // 100 places, 12 were taken.
         expect((await prisma.factory.findMany()).every(({ settledAt }) => settledAt.getTime() <= Date.now())).toBe(true);
