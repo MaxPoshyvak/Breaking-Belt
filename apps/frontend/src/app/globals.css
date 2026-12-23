@@ -18,6 +18,8 @@
     --color-money: #ffcc57;
     --color-alarm: #ff9d7a;
     --color-stop: #a5321f;
+    --color-stop-light: #c9513a;
+    --color-stop-shade: #7a2416;
     --color-done: #8fd58a;
     --color-wood: #8a5a3c;
     --color-wood-light: #a87048;
@@ -58,6 +60,14 @@
     :focus-visible {
         @apply outline-2 outline-offset-2 outline-money;
     }
+}
+
+/* The whole plate turns red, with its light edge and its dark edge. */
+@utility plate-red {
+    background-color: var(--color-stop);
+    box-shadow:
+        inset 0 var(--spacing-u) 0 var(--color-stop-light),
+        inset 0 calc(var(--spacing-u) * -1) 0 var(--color-stop-shade);
 }
 
 @layer components {

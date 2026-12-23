@@ -141,10 +141,17 @@ Products of the combiner. The PDF has no pictures of them, these are our own:
 ## Sound
 
 - Off until the player turns it on, in the first-visit dialog or in the settings.
-- Computed in `shared/lib/sound`, no files. Everything is iron, wood, air and coins, with a small room around it. No music.
+- Computed in `shared/lib/sound`, no files. Everything is iron, wood, air and coins, with a small room around it.
 - What happens often is quiet (a grab, a box in the fire). What the player did, or waits for, is louder (a sale, a rare box, the truck).
 - Each screen has its own quiet background. In a hidden tab there is silence.
 - A sound comes from the side where the thing stands on the screen.
+
+### Music
+
+- Quiet, behind the sounds, with its own switch. The pieces take turns, with a pause of 8-16 seconds between them.
+- Merry, never sad: quick, mostly major chords, with a light step of bass and drum.
+- Played by a music box, small bells, a xylophone, a whistle, a kalimba and a bass, from notes in `shared/lib/sound/music/pieces.ts`. No files.
+- Usual days: two merry pieces made for the game. New Year: "Deck the Halls" (an old Welsh tune), "Shchedryk" by Mykola Leontovych and "Jingle Bells" by James Pierpont, in our own arrangements. Take only our own music or music so old that nobody owns it.
 
 ## Check before adding a sprite
 

@@ -1,6 +1,6 @@
 /**
- * Holidays that change how the yard looks, and nothing else. To add one, add its days here
- * and draw it where the scenes ask for the season. Days are `month-day` in UTC, both included.
+ * Holidays that change how the yard looks and which music plays, and nothing else. To add one, add its days here,
+ * draw it where the scenes ask for the season and give it a playlist in `shared/lib/sound/music`. Days are `month-day` in UTC, both included.
  */
 const SEASONS = [{ name: 'newYear', from: '12-20', to: '01-10' }] as const;
 

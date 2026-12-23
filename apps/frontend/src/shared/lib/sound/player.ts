@@ -1,5 +1,6 @@
 import type * as Sounds from './sounds';
 import type { Place, SoundName } from './sounds';
+import { speakers } from './speakers';
 
 /** The same sound does not start again sooner than this, so many boxes at once are not a wall of noise. */
 const REPEAT_MS = 45;
@@ -39,11 +40,6 @@ class SoundPlayer {
         else this.stop();
     }
 
-    /** Call it from a click or a key: the browser may have been waiting for one. */
-    wake() {
-        if (this.isOn && this.context?.state === 'suspended' && !document.hidden) void this.context.resume();
-    }
-
     setPlace(place: Place) {
         this.place = place;
         this.updateAmbience();
@@ -69,13 +65,13 @@ class SoundPlayer {
     }
 
     private async start() {
-        // Before anything is awaited: Safari allows it only inside the click itself.
-        if (!this.context) {
-            this.context = new AudioContext();
-            this.output = this.connectOutput(this.context);
-            document.addEventListener('visibilitychange', this.onVisibility);
+        const { context, input } = speakers.open('sounds');
+        if (!this.output) {
+            this.context = context;
+            this.output = context.createGain();
+            this.output.gain.value = 0;
+            this.output.connect(input);
         }
-        if (!document.hidden) void this.context.resume();
         if (!this.library) {
             const [sounds, { SAMPLE_RATE }] = await Promise.all([import('./sounds'), import('./synth')]);
             this.library = { ...sounds, rate: SAMPLE_RATE };
@@ -84,7 +80,7 @@ class SoundPlayer {
         }
         // It may have been turned off again while the code was loading.
         if (!this.isOn) return;
-        this.output!.gain.setTargetAtTime(1, this.context.currentTime, 0.1);
+        this.output.gain.setTargetAtTime(1, context.currentTime, 0.1);
         this.updateAmbience();
         this.planFarSound();
     }
@@ -92,48 +88,8 @@ class SoundPlayer {
     private stop() {
         clearTimeout(this.farTimer);
         const { context, output } = this;
-        if (!context || !output) return;
-        output.gain.setTargetAtTime(0, context.currentTime, 0.05);
-        setTimeout(() => {
-            if (!this.isOn) void context.suspend();
-        }, 400);
-    }
-
-    private readonly onVisibility = () => {
-        if (document.hidden) void this.context?.suspend();
-        else if (this.isOn) void this.context?.resume();
-    };
-
-    /** Everything goes through a small room and a limiter, so the sounds belong to one place and are never sharp. */
-    private connectOutput(context: AudioContext): GainNode {
-        const output = context.createGain();
-        output.gain.value = 0;
-        const limiter = context.createDynamicsCompressor();
-        limiter.threshold.value = -14;
-        limiter.ratio.value = 6;
-        const room = context.createConvolver();
-        room.buffer = this.makeRoom(context);
-        const wet = context.createGain();
-        wet.gain.value = 0.22;
-        output.connect(limiter);
-        output.connect(room).connect(wet).connect(limiter);
-        limiter.connect(context.destination);
-        return output;
-    }
-
-    private makeRoom(context: AudioContext): AudioBuffer {
-        const length = Math.round(context.sampleRate * 0.55);
-        const room = context.createBuffer(2, length, context.sampleRate);
-        for (const channel of [0, 1]) {
-            const data = room.getChannelData(channel);
-            let soft = 0;
-            for (let i = 0; i < length; i++) {
-                // Far echoes lose their high tones.
-                soft += (Math.random() * 2 - 1 - soft) * (0.7 - 0.5 * (i / length));
-                data[i] = soft * (1 - i / length) ** 3;
-            }
-        }
-        return room;
+        if (context && output) output.gain.setTargetAtTime(0, context.currentTime, 0.05);
+        speakers.close('sounds');
     }
 
     private bufferOf(name: SoundName | Place): AudioBuffer {
@@ -193,6 +149,5 @@ const player = new SoundPlayer();
 
 export const playSound = (name: SoundName, options?: PlayOptions) => player.play(name, options);
 export const setSoundPlace = (place: Place) => player.setPlace(place);
-/** These two are for the setting of the player, see `setting.ts`. */
-export const wakePlayer = () => player.wake();
+/** For the setting of the player, see `setting.ts`. */
 export const setPlayerOn = (isOn: boolean) => player.setOn(isOn);

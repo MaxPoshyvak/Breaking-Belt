@@ -372,7 +372,7 @@ A running log of what changed and why — so future-you never has to ask "wait, 
 | v1.0 | Query Key Factories instead of ad-hoc key arrays | Predictable, centralized cache invalidation |
 | 2026-12-22 | `apps/worker` and `packages/engine` added to the monorepo | 24/7 ingest must not live in the API; game rules must be identical in the browser and on the server |
 | 2026-12-22 | Sign-in through Google, GitHub or Telegram plus a guest Credentials provider; `POST /auth/oauth` and `POST /auth/guest` instead of `POST /auth/login` | Play without sign-up, no passwords. The rest of §5 is unchanged |
-| 2026-12-22 | No workspaces and no `/dashboard`. `/` is the game (public, guest allowed), `/settings` is open to guests with language and sound only | One factory per user; the game must open instantly |
+| 2026-12-22 | No workspaces and no `/dashboard`. `/` is the game (public, guest allowed), `/settings` is open to guests with language, sound and music only | One factory per user; the game must open instantly |
 | 2026-12-22 | Factories are settled on read from stored belt minutes, no per-factory jobs | Cost depends on active players, not on all factories |
 | 2026-12-22 | The Wikipedia stream is a long-lived connection in the worker, not a BullMQ job | It is an endless stream; polling, cleanup and notifications stay in BullMQ |
 | 2026-12-22 | `ErrorResponse` gets an extra `code` field | The UI is bilingual, so the frontend translates errors by code |
