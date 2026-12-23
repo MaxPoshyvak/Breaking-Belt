@@ -2,12 +2,13 @@
 export const YARD_WIDTH = 384;
 
 /** One rack with a bay for every type of goods. */
-export const RACK = { x: 8, y: 36, columns: 3, height: 154 };
+export const RACK = { x: 8, y: 36, columns: 3, height: 175 };
 export const BAY = { width: 122, label: 14, perRow: 5 };
-/** The rack is always the same size. With products there are twice as many bays, each with one shelf instead of two. */
+/** Six tall bays with two shelves, or up to fifteen low ones with one shelf when there are also products or rare boxes. */
 export const WIDE_BAYS = 6;
+export const LOW_BAYS = 15;
 export const bayRows = (bays: number): number => (bays > WIDE_BAYS ? 1 : 2);
-export const bayHeight = (bays: number): number => (bays > WIDE_BAYS ? 38 : 77);
+export const bayHeight = (bays: number): number => (bays > WIDE_BAYS ? 35 : 87);
 export const bayBoxes = (bays: number): number => BAY.perRow * bayRows(bays);
 export const bayAt = (index: number, bays: number) => ({
     x: RACK.x + (index % RACK.columns) * BAY.width,
@@ -16,12 +17,14 @@ export const bayAt = (index: number, bays: number) => ({
 /** Middle of a box, from the top left corner of its bay. */
 export const boxInBay = (index: number, bays: number) => ({
     x: 17 + (index % BAY.perRow) * 22,
-    y: BAY.label + (bayRows(bays) === 1 ? 10 : index < BAY.perRow ? 20 : 48),
+    y: BAY.label + (bayRows(bays) === 1 ? 8 : index < BAY.perRow ? 21 : 56),
 });
 
 /** Small things on the floor. The sign of each one stands under it. */
-export const SAFE = { x: 22, y: 236, width: 42, height: 42 };
-export const WORKBENCH = { x: 100, y: 240, width: 72, height: 38 };
+export const SAFE = { x: 18, y: 236, width: 42, height: 42 };
+export const WORKBENCH = { x: 78, y: 240, width: 72, height: 38 };
+/** A stand with the newest pictures of the museum. */
+export const STAND = { x: 166, y: 233, width: 54, height: 45, frames: 2 };
 /** Boxes from the factory arrive here. */
 export const INTAKE = { y: 306, width: 330, height: 23 };
 

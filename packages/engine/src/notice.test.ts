@@ -7,6 +7,7 @@ import { makeBelt, makeFactory, makeLine, START } from './testing';
 
 const WIKIPEDIA: LineFilter = { kind: 'source', source: 'wikipedia' };
 const AI: LineFilter = { kind: 'source', source: 'ai' };
+const EARTH: LineFilter = { kind: 'source', source: 'earth' };
 const only = (type: 'edit' | 'hot_topic'): LineFilter => ({ kind: 'type', type });
 const words = (...keywords: string[]): LineFilter => ({ kind: 'custom', types: ['edit', 'ai_news'], keywords });
 /** One line for each filter. The numbers are the lines that have a notifier. */
@@ -28,6 +29,7 @@ describe('which boxes are worth a message', () => {
     test('frequent types only with keywords', () => {
         expect(isWorthNotice(factoryOf([only('edit')], 1), box('edit'))).toBe(false);
         expect(isWorthNotice(factoryOf([WIKIPEDIA], 1), box('new_article'))).toBe(false);
+        expect(isWorthNotice(factoryOf([EARTH], 1), box('earthquake'))).toBe(false);
         expect(isWorthNotice(factoryOf([words('київ')], 1), box('edit', 'Історія Києва і Київ'))).toBe(true);
         expect(isWorthNotice(factoryOf([words('prague')], 1), box('edit'))).toBe(false);
         expect(isWorthNotice(factoryOf([words('prague')], 1), box('ai_news'))).toBe(false);
@@ -39,10 +41,12 @@ describe('which boxes are worth a message', () => {
         expect(isWorthNotice(factoryOf([AI, AI], 1), box('ai_release'))).toBe(false);
         expect(isWorthNotice(factoryOf([AI, WIKIPEDIA], 1), box('ai_release'))).toBe(true);
         expect(isWorthNotice(factoryOf([WIKIPEDIA], 1), box('ai_release'))).toBe(false);
+        expect(isWorthNotice(factoryOf([EARTH], 1), box('rocket_launch'))).toBe(true);
     });
 
     test('the evening list counts frequent types without keywords', () => {
         expect(digestTypes(factoryOf([WIKIPEDIA], 1))).toEqual(['edit', 'big_edit', 'new_article']);
+        expect(digestTypes(factoryOf([EARTH], 1))).toEqual(['earthquake']);
         expect(digestTypes(factoryOf([only('edit'), words('kyiv')], 1, 2))).toEqual(['edit']);
         expect(digestTypes(factoryOf([words('kyiv')], 1))).toEqual([]);
         expect(digestTypes(factoryOf([WIKIPEDIA]))).toEqual([]);

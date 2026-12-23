@@ -10,7 +10,7 @@ How the game looks. Measured from the pictures in `docs/design.pdf`, which are t
 | Element | Size in scene pixels, about |
 |---|---|
 | HUD bar | 24 high, full width |
-| Box on the belt | 15×15 (`edit` 15×13, `big_edit` 15×17, `ai_news` and `ai_release` 17×17) |
+| Box on the belt | 15×15 (`edit` 15×13, `big_edit` 15×17, `ai_news`, `ai_release` and `rocket_launch` 17×17) |
 | Pack (10 boxes) | 20×16 |
 | Main belt | 31 wide, 39 with rails |
 | Line belt | 23 high |
@@ -80,7 +80,8 @@ Each type is recognised by shape and color together, never by color alone.
 | `ai_release` | a gold gift with a ribbon and a glow | `#e4ac30`, ribbon `#976317` |
 | pack | a cardboard box with tape and a small label | light brown |
 | scanned | the same thing with a small barcode | black on white |
-| `earthquake` (later) | a grey box with a crack | `#7f7973` |
+| `earthquake` | a grey box with a crack, no glow and no sparks | `#7f7973` |
+| `rocket_launch` | a rocket in the night sky in a gold frame, with the glow of a rare box | `#2d3a68`, frame `#ffc936` |
 
 Products of the combiner. The PDF has no pictures of them, these are our own:
 
@@ -92,6 +93,13 @@ Products of the combiner. The PDF has no pictures of them, these are our own:
 | `exclusive` | a dark teal case with a gold star |
 | `front_page` | a newspaper with a thick headline and a red picture |
 | `sensation` | a loud yellow burst with an exclamation mark |
+| `day_map` | an unfolded map with red rings where the ground shook |
+
+## Museum
+
+- A brick wall as in the warehouse, `#7d4632` with `#5d3021` between the bricks. No light spots and no glow.
+- Frames are gold: `#c9a23f`, light edge `#f3d57a`, dark edge `#8a6a22`. Inside is cream paper with the box at 4 pixels for one.
+- In the warehouse it is a dark green board on legs with two small frames. An empty frame is dark.
 
 ## New Year
 

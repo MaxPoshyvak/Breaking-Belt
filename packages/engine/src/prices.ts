@@ -11,6 +11,7 @@ import {
 import {
     BASE_PRICE_CENTS,
     EXPECTED_PER_DAY,
+    FIXED_PRICE_TYPES,
     PACKER,
     PAY_PERCENT,
     PRICE_CHANGE,
@@ -82,7 +83,7 @@ export const comparedDays = (type: EventType): number => (isRare(type) ? PRICE_C
 
 /** The multiplier for the next day: rarer than expected is dearer, but it never jumps. */
 export const nextMultiplier = (type: EventType, happened: number, knownDays: number, previous: number): number => {
-    if (knownDays < priceDays(type)) return ONE;
+    if (FIXED_PRICE_TYPES.includes(type) || knownDays < priceDays(type)) return ONE;
     const expected = EXPECTED_PER_DAY[type] * comparedDays(type);
     const target = ONE * Math.sqrt(expected / Math.max(happened, Number.MIN_VALUE));
     const step = (previous * PRICE_CHANGE.maxStepPercent) / 100;

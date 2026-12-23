@@ -1,12 +1,16 @@
 import {
     factoryViewSchema,
+    museumSchema,
     pricesSchema,
+    publicMuseumSchema,
     type BuyMachineRequest,
     type FactoryView,
     type LineFilter,
     type MachinePlace,
     type MoveMachineRequest,
+    type Museum,
     type Prices,
+    type PublicMuseum,
     type SaleRequest,
     type SetCombinerRequest,
     type UpgradeRequest,
@@ -24,7 +28,9 @@ export type FactoryAction =
     | { kind: 'removeMachine'; place: MachinePlace }
     | { kind: 'setCombiner'; combiner: SetCombinerRequest }
     | { kind: 'deliverOrder'; id: number }
-    | { kind: 'refuseOrder'; id: number };
+    | { kind: 'refuseOrder'; id: number }
+    | { kind: 'hangUp'; eventId: number }
+    | { kind: 'takeDown'; eventId: number };
 
 const toRequest = (action: FactoryAction): { method: 'POST' | 'PATCH' | 'DELETE'; path: string; body?: unknown } => {
     switch (action.kind) {
@@ -48,6 +54,10 @@ const toRequest = (action: FactoryAction): { method: 'POST' | 'PATCH' | 'DELETE'
             return { method: 'POST', path: `/orders/${action.id}/delivery` };
         case 'refuseOrder':
             return { method: 'DELETE', path: `/orders/${action.id}` };
+        case 'hangUp':
+            return { method: 'POST', path: `/museum/${action.eventId}` };
+        case 'takeDown':
+            return { method: 'DELETE', path: `/museum/${action.eventId}` };
     }
 };
 
@@ -57,6 +67,15 @@ export const factoryService = {
 
     getPrices: async (signal?: AbortSignal): Promise<Prices> =>
         pricesSchema.parse(await apiClient('/prices', { signal })),
+
+    getMuseum: async (signal?: AbortSignal): Promise<Museum> =>
+        museumSchema.parse(await apiClient('/museum', { asPlayer: true, signal, cache: 'no-store' })),
+
+    shareMuseum: async (isPublic: boolean): Promise<Museum> =>
+        museumSchema.parse(await apiClient('/museum', { asPlayer: true, method: 'PATCH', body: JSON.stringify({ isPublic }) })),
+
+    getPublicMuseum: async (key: string, signal?: AbortSignal): Promise<PublicMuseum> =>
+        publicMuseumSchema.parse(await apiClient(`/museums/${encodeURIComponent(key)}`, { signal, cache: 'no-store' })),
 
     change: async (action: FactoryAction, idempotencyKey: string): Promise<FactoryView> => {
         const { method, path, body } = toRequest(action);

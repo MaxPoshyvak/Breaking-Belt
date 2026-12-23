@@ -1,0 +1,209 @@
+{
+    "type": "FeatureCollection",
+    "features": [
+        {
+            "type": "Feature",
+            "properties": {
+                "mag": 3.76,
+                "place": "3 km NE of San Ramon, CA",
+                "time": 1797894000000,
+                "updated": 1797984829215,
+                "tz": null,
+                "url": "https://earthquake.usgs.gov/earthquakes/eventpage/nc75482216",
+                "detail": "https://earthquake.usgs.gov/earthquakes/feed/v1.0/detail/nc75482216.geojson",
+                "felt": 784,
+                "cdi": 3.8,
+                "mmi": 3.752,
+                "alert": null,
+                "status": "reviewed",
+                "tsunami": 0,
+                "sig": 515,
+                "net": "nc",
+                "code": "75482216",
+                "ids": ",nc75482216,us7000u7zl,",
+                "sources": ",nc,us,",
+                "types": ",dyfi,focal-mechanism,nearby-cities,origin,phase-data,scitech-link,shakemap,",
+                "nst": 103,
+                "dmin": 0.01902,
+                "rms": 0.15,
+                "gap": 32,
+                "magType": "mw",
+                "type": "earthquake",
+                "title": "M 3.8 - 3 km NE of San Ramon, CA"
+            },
+            "geometry": {
+                "type": "Point",
+                "coordinates": [
+                    -121.953330993652,
+                    37.7931671142578,
+                    9.14000034332275
+                ]
+            },
+            "id": "nc75482216"
+        },
+        {
+            "type": "Feature",
+            "properties": {
+                "mag": 3.2,
+                "place": "11 km W of Houston, Alaska",
+                "time": 1797890400000,
+                "updated": 1797974415839,
+                "tz": null,
+                "url": "https://earthquake.usgs.gov/earthquakes/eventpage/aka2026zhiamk",
+                "detail": "https://earthquake.usgs.gov/earthquakes/feed/v1.0/detail/aka2026zhiamk.geojson",
+                "felt": 1,
+                "cdi": 1,
+                "mmi": null,
+                "alert": null,
+                "status": "automatic",
+                "tsunami": 0,
+                "sig": 158,
+                "net": "ak",
+                "code": "a2026zhiamk",
+                "ids": ",aka2026zhiamk,",
+                "sources": ",ak,",
+                "types": ",dyfi,origin,phase-data,",
+                "nst": 104,
+                "dmin": 0.4,
+                "rms": 0.8,
+                "gap": 42,
+                "magType": "ml",
+                "type": "earthquake",
+                "title": "M 3.2 - 11 km W of Houston, Alaska"
+            },
+            "geometry": {
+                "type": "Point",
+                "coordinates": [
+                    -150.029,
+                    61.627,
+                    54.9
+                ]
+            },
+            "id": "aka2026zhiamk"
+        },
+        {
+            "type": "Feature",
+            "properties": {
+                "mag": 4.2,
+                "place": "155 km W of Port Orford, Oregon",
+                "time": 1797886800000,
+                "updated": 1797979799933,
+                "tz": null,
+                "url": "https://earthquake.usgs.gov/earthquakes/eventpage/us7000u7y9",
+                "detail": "https://earthquake.usgs.gov/earthquakes/feed/v1.0/detail/us7000u7y9.geojson",
+                "felt": 2,
+                "cdi": 2.2,
+                "mmi": null,
+                "alert": null,
+                "status": "reviewed",
+                "tsunami": 0,
+                "sig": 272,
+                "net": "us",
+                "code": "7000u7y9",
+                "ids": ",us7000u7y9,",
+                "sources": ",us,",
+                "types": ",dyfi,event-sequence,oaf,origin,phase-data,",
+                "nst": 43,
+                "dmin": 1.501,
+                "rms": 0.82,
+                "gap": 197,
+                "magType": "mb",
+                "type": "quarry blast",
+                "title": "M 4.2 - 155 km W of Port Orford, Oregon"
+            },
+            "geometry": {
+                "type": "Point",
+                "coordinates": [
+                    -126.3616,
+                    42.4938,
+                    10
+                ]
+            },
+            "id": "us7000u7y9"
+        },
+        {
+            "type": "Feature",
+            "properties": {
+                "mag": 5.2,
+                "place": "229 km SE of Hihifo, Tonga",
+                "time": 1797872400000,
+                "updated": 1797972121040,
+                "tz": null,
+                "url": "https://earthquake.usgs.gov/earthquakes/eventpage/us7000u7y7",
+                "detail": "https://earthquake.usgs.gov/earthquakes/feed/v1.0/detail/us7000u7y7.geojson",
+                "felt": null,
+                "cdi": null,
+                "mmi": null,
+                "alert": null,
+                "status": "reviewed",
+                "tsunami": 0,
+                "sig": 416,
+                "net": "us",
+                "code": "7000u7y7",
+                "ids": ",us7000u7y7,",
+                "sources": ",us,",
+                "types": ",origin,phase-data,",
+                "nst": 66,
+                "dmin": 2.761,
+                "rms": 0.54,
+                "gap": 55,
+                "magType": "mb",
+                "type": "earthquake",
+                "title": "M 5.2 - 229 km SE of Hihifo, Tonga"
+            },
+            "geometry": {
+                "type": "Point",
+                "coordinates": [
+                    -172.1082,
+                    -17.2391,
+                    10
+                ]
+            },
+            "id": "us7000u7y7"
+        },
+        {
+            "type": "Feature",
+            "properties": {
+                "mag": 2.65,
+                "place": "3 km NE of San Ramon, CA",
+                "time": 1797879600000,
+                "updated": 1797984674979,
+                "tz": null,
+                "url": "https://evil.example/quake",
+                "detail": "https://earthquake.usgs.gov/earthquakes/feed/v1.0/detail/nc75482091.geojson",
+                "felt": 42,
+                "cdi": 3.1,
+                "mmi": null,
+                "alert": null,
+                "status": "automatic",
+                "tsunami": 0,
+                "sig": 121,
+                "net": "nc",
+                "code": "75482091",
+                "ids": ",nc75482091,us7000u7y2,",
+                "sources": ",nc,us,",
+                "types": ",dyfi,focal-mechanism,nearby-cities,origin,phase-data,scitech-link,",
+                "nst": 67,
+                "dmin": 0.01736,
+                "rms": 0.1,
+                "gap": 49,
+                "magType": "md",
+                "type": "earthquake",
+                "title": "M 2.7 - 3 km NE of San Ramon, CA"
+            },
+            "geometry": {
+                "type": "Point",
+                "coordinates": [
+                    -121.949333190918,
+                    37.7958335876465,
+                    7.73999977111816
+                ]
+            },
+            "id": "nc75482091"
+        },
+        {
+            "type": "Feature",
+            "id": "x"
+        }
+    ]
+}

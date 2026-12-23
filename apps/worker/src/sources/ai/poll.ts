@@ -4,29 +4,16 @@ import {
     isSourceUrl,
     newEventSchema,
     type AiSource,
-    type NewEvent,
 } from '@my-app/types';
 import { FEEDS, HACKER_NEWS_MIN_POINTS, HACKER_NEWS_URL, STORY_MAX_AGE_HOURS, type Feed } from '../../config/sources';
+import { fetchText } from '../../lib/fetch-text';
 import { errorText, log } from '../../lib/log';
+import type { FoundStories, Story } from '../story';
 import { classifyStory, isAboutAi } from './classify';
 import { parseFeed } from './parse-feed';
 import { storyKey } from './story-key';
 
-export interface Story {
-    event: NewEvent;
-    key: string;
-}
-
 const HOUR_MS = 3_600_000;
-const MAX_BYTES = 5_000_000;
-
-const get = async (url: string, userAgent: string): Promise<string> => {
-    const response = await fetch(url, { headers: { 'User-Agent': userAgent }, signal: AbortSignal.timeout(20_000) });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const body = await response.text();
-    if (body.length > MAX_BYTES) throw new Error('The answer is too large');
-    return body;
-};
 
 /** `page` is where the box card leads. It differs from `link` when the story lives on a site we don't link to. */
 const toStory = (source: AiSource, title: string, link: string, page: string, occurredAt: Date): Story | null => {
@@ -41,7 +28,7 @@ const toStory = (source: AiSource, title: string, link: string, page: string, oc
     return event.success ? { event: event.data, key: storyKey(link) } : null;
 };
 
-export const storiesFromFeed = (feed: Feed, xml: string, now: number): { stories: Story[]; bad: number } => {
+export const storiesFromFeed = (feed: Feed, xml: string, now: number): FoundStories => {
     const { items, bad } = parseFeed(xml);
     const fresh = items.filter(({ publishedAt }) => {
         const age = now - publishedAt.getTime();
@@ -52,7 +39,7 @@ export const storiesFromFeed = (feed: Feed, xml: string, now: number): { stories
     return { stories: good, bad: bad + stories.length - good.length };
 };
 
-export const storiesFromHackerNews = (json: unknown): { stories: Story[]; bad: number } => {
+export const storiesFromHackerNews = (json: unknown): FoundStories => {
     const { hits } = hackerNewsSearchSchema.parse(json);
     const stories: Story[] = [];
     let bad = 0;
@@ -90,12 +77,12 @@ export const pollStories = async (userAgent: string, now: number): Promise<Story
     const sources = [
         ...FEEDS.map((feed) => ({
             name: feed.source,
-            read: async () => storiesFromFeed(feed, await get(feed.url, userAgent), now),
+            read: async () => storiesFromFeed(feed, await fetchText(feed.url, userAgent), now),
         })),
         {
             name: 'hackernews',
             read: async () =>
-                storiesFromHackerNews(JSON.parse(await get(`${HACKER_NEWS_URL}?${search}`, userAgent))),
+                storiesFromHackerNews(JSON.parse(await fetchText(`${HACKER_NEWS_URL}?${search}`, userAgent))),
         },
     ];
     const results = await Promise.all(

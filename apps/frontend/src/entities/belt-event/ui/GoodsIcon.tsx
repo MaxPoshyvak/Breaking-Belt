@@ -4,15 +4,17 @@ import type { Goods } from '@my-app/engine';
 import { useEffect, useRef } from 'react';
 import { drawGoods } from './goods-art';
 
-const SCALE = 2;
+/** Whole pixels only. The place is as large as the largest picture. */
+const PLACE = { 2: 'h-8.5 w-8.5', 4: 'h-17 w-17' } as const;
 
 interface Props extends Partial<Omit<Goods, 'type'>> {
     type: Goods['type'];
+    scale?: keyof typeof PLACE;
     className?: string;
 }
 
 /** The same picture as in the scene, for windows. The text next to it says what it is. */
-export const GoodsIcon = ({ type, scanned = false, packed = false, className = '' }: Props) => {
+export const GoodsIcon = ({ type, scanned = false, packed = false, scale = 2, className = '' }: Props) => {
     const ref = useRef<HTMLCanvasElement>(null);
     useEffect(() => {
         const canvas = ref.current;
@@ -21,11 +23,11 @@ export const GoodsIcon = ({ type, scanned = false, packed = false, className = '
         canvas.width = picture.width;
         canvas.height = picture.height;
         // Whole pixels only: every picture has its own size.
-        canvas.style.width = `${picture.width * SCALE}px`;
+        canvas.style.width = `${picture.width * scale}px`;
         canvas.getContext('2d')?.drawImage(picture, 0, 0);
-    }, [type, scanned, packed]);
+    }, [type, scanned, packed, scale]);
     return (
-        <span aria-hidden className={`flex h-8.5 shrink-0 items-center justify-center ${packed ? 'w-10.5' : 'w-8.5'} ${className}`}>
+        <span aria-hidden className={`flex shrink-0 items-center justify-center ${packed ? 'h-8.5 w-10.5' : PLACE[scale]} ${className}`}>
             <canvas ref={ref} width={17} height={17} className="[image-rendering:pixelated]" />
         </span>
     );

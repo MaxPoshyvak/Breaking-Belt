@@ -6,6 +6,7 @@ export * from './filter';
 export * from './forecast';
 export * from './game-error';
 export * from './machines';
+export * from './museum';
 export * from './notice';
 export * from './orders';
 export * from './prices';

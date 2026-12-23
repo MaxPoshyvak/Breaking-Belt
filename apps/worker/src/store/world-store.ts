@@ -1,7 +1,8 @@
 import { comparedDays, EVENT_KEEP_DAYS, GUEST_KEEP_DAYS, HISTORY_DAYS, HOT_TOPIC, nextMultiplier, PRICE_CHANGE, SLOT_SECONDS } from '@my-app/engine';
 import { Prisma, PrismaClient } from '@my-app/database';
-import { beltMinuteBoxesSchema, EVENT_TYPES, eventTypeSchema, type NewEvent } from '@my-app/types';
+import { beltMinuteBoxesSchema, EVENT_TYPES, eventTypeSchema } from '@my-app/types';
 import { PrismaPg } from '@prisma/adapter-pg';
+import type { Story } from '../sources/story';
 import type { BeltStore } from '../world/belt';
 import type { DayCount } from '../world/counters';
 import type { WaitingEvent } from '../world/pool';
@@ -67,10 +68,12 @@ export class WorldStore implements BeltStore {
             WHERE "minute" > ${new Date(now.getTime() - 60_000)} AND "slotSeconds" <> ${SLOT_SECONDS}::int`;
     }
 
-    /** Saves an AI story. Returns null when the same story is already known. */
-    async addStory(event: NewEvent, storyKey: string): Promise<number | null> {
+    /** Saves a story. Returns null when the same story is already known. */
+    async addStory({ event, key, alsoKnownAs = [] }: Story): Promise<number | null> {
+        const isKnown = alsoKnownAs.length > 0 && (await this.prisma.event.count({ where: { storyKey: { in: alsoKnownAs } } })) > 0;
+        if (isKnown) return null;
         const [row] = await this.prisma.event.createManyAndReturn({
-            data: [{ ...event, storyKey }],
+            data: [{ ...event, storyKey: key }],
             skipDuplicates: true,
             select: { id: true },
         });

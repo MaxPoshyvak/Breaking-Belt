@@ -1,5 +1,5 @@
 import type { Goods } from '@my-app/engine';
-import type { GoodsType } from '@my-app/types';
+import type { EventType, GoodsType } from '@my-app/types';
 import { Container, Sprite, Texture, TilingSprite } from 'pixi.js';
 import { drawLineBeltTile, goodsKey, GoodsTextures, LINE_ARROW_GAP, LINE_BELT_HEIGHT } from '@/entities/belt-event';
 import { createPixiApp, resizePixiApp } from '@/shared/lib/pixi/createPixiApp';
@@ -14,7 +14,7 @@ import { Garlands, isLitAt } from '@/shared/lib/season/Garlands';
 import { Snowfall } from '@/shared/lib/season/Snowfall';
 import { playSound, type SoundName } from '@/shared/lib/sound';
 import { findFlights, flightAt, type Flight, type Placed } from './flights';
-import { drawBay, drawEyes, drawMarket, drawMouse, drawPipeLight, drawSafe, drawSorter, drawWorkbench, drawYard, EYES } from './furniture';
+import { drawBay, drawEyes, drawMarket, drawMouse, drawPipeLight, drawSafe, drawSorter, drawStand, drawWorkbench, drawYard, EYES } from './furniture';
 import {
     bayAt,
     bayBoxes,
@@ -27,6 +27,7 @@ import {
     RACK,
     SAFE,
     SORTER,
+    STAND,
     TRAILER,
     TRUCK,
     TRUCK_SIGN,
@@ -65,13 +66,15 @@ export interface WarehouseModel {
     shelves: { label: string; count: string; boxes: BoxRef[] }[];
     safe: { label: string; isFull: boolean };
     upgradesLabel: string;
+    /** `types` are the newest pictures. */
+    museum: { label: string; types: EventType[] };
     market: { label: string; offer: string; boxes: BoxRef[] };
     truck: { label: string; isHere: boolean; boxes: BoxRef[] };
     /** The second truck. Null until the player gets orders. A higher `delivered` sends it away with one. */
     orders: { label: string; /** Empty when nothing can be delivered yet. */ note: string; isHere: boolean; delivered: number } | null;
 }
 
-export type Thing = 'safe' | 'upgrades' | 'orders';
+export type Thing = 'safe' | 'upgrades' | 'museum' | 'orders';
 export type Zone = 'truck' | 'market';
 
 export interface WarehouseScene {
@@ -155,6 +158,9 @@ export const createWarehouseScene = async (options: Options): Promise<WarehouseS
     const bench = new Sprite(benchTexture);
     bench.position.set(WORKBENCH.x, WORKBENCH.y);
     const benchSign = new Sprite();
+    const stand = new Sprite();
+    stand.position.set(STAND.x, STAND.y);
+    const standSign = new Sprite();
     const market = new Sprite();
     market.x = MARKET.x;
     const eyes = new Sprite(eyesTexture);
@@ -205,7 +211,7 @@ export const createWarehouseScene = async (options: Options): Promise<WarehouseS
     const vanSigns = [new Sprite(), new Sprite()] as const;
     const boxes = new Container();
     const pool = new SpritePool(boxes);
-    app.stage.addChild(yard, mouse, intake, rack, safe, safeSign, bench, benchSign, market, eyes, van.container, ...vanSigns, truck.back, truckSign, boxes, truck.front, sorter, lights, smokeLayer);
+    app.stage.addChild(yard, mouse, intake, rack, safe, safeSign, bench, benchSign, stand, standSign, market, eyes, van.container, ...vanSigns, truck.back, truckSign, boxes, truck.front, sorter, lights, smokeLayer);
     const winter = season === 'newYear' ? createWinter() : null;
     const highlight = new Highlight(app.stage);
     const dragged = new Sprite();
@@ -338,6 +344,9 @@ export const createWarehouseScene = async (options: Options): Promise<WarehouseS
         safe.texture = safeTextures[next.safe.isFull ? 1 : 0]!;
         signUnder(safeSign, next.safe.label, SAFE);
         signUnder(benchSign, next.upgradesLabel, WORKBENCH);
+        const { types } = next.museum;
+        stand.texture = texts.get(`stand ${types.join(' ')}`, () => drawStand(types));
+        signUnder(standSign, next.museum.label, STAND);
         market.texture = texts.get(`market ${next.market.label} ${next.market.offer}`, () =>
             drawMarket(next.market.label, next.market.offer, labelFont),
         );
@@ -492,6 +501,7 @@ export const createWarehouseScene = async (options: Options): Promise<WarehouseS
             highlight.show(`box ${texture.uid}`, [{ texture, ...place }]);
         } else if (active === 'safe') highlight.show('safe', [safe]);
         else if (active === 'upgrades') highlight.show('upgrades', [bench]);
+        else if (active === 'museum') highlight.show(`museum ${stand.texture.uid}`, [stand]);
         else if (active === 'orders' && van.isParked) highlight.show('orders', van.parts);
     };
 

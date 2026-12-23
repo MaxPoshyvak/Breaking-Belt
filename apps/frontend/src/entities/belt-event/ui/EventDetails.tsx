@@ -1,6 +1,6 @@
 'use client';
 
-import { aiSourceSchema, wikiLanguage, type EventCard } from '@my-app/types';
+import { namedSourceSchema, wikiLanguage, type EventCard } from '@my-app/types';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import { ApiError } from '@/shared/api/apiClient';
 import { useGetEvent } from '../hooks/useGetEvent';
@@ -9,8 +9,8 @@ const useSourceName = () => {
     const t = useTranslations('source');
     const locale = useLocale();
     return (source: string): string => {
-        const ai = aiSourceSchema.safeParse(source);
-        return ai.success ? t(ai.data) : t('wikipedia', { language: wikiLanguage(source, locale) });
+        const named = namedSourceSchema.safeParse(source);
+        return named.success ? t(named.data) : t('wikipedia', { language: wikiLanguage(source, locale) });
     };
 };
 
@@ -33,6 +33,8 @@ const LINK_TEXT = {
     hot_topic: 'readArticle',
     ai_news: 'openSource',
     ai_release: 'openSource',
+    earthquake: 'openSource',
+    rocket_launch: 'openSource',
 } as const;
 
 /** The cross of the window is at the top right. */

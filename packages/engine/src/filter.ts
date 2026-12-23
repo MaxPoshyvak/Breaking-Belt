@@ -4,6 +4,7 @@ import {
     type EventType,
     type FactoryLine,
     type FilterType,
+    type GoodsType,
     type LineFilter,
 } from '@my-app/types';
 import { MAX_KEYWORDS, RARE_TYPES } from './balance';
@@ -13,10 +14,19 @@ export type KeywordMatches = ReadonlyMap<number, ReadonlySet<number>>;
 
 const FILTER_LEVEL = { source: 1, type: 2, custom: 3 } as const satisfies Record<LineFilter['kind'], number>;
 
-export const sourceOf = (type: EventType): BoxSource =>
-    type === 'ai_news' || type === 'ai_release' ? 'ai' : 'wikipedia';
+const SOURCE = {
+    edit: 'wikipedia',
+    big_edit: 'wikipedia',
+    new_article: 'wikipedia',
+    hot_topic: 'wikipedia',
+    ai_news: 'ai',
+    ai_release: 'ai',
+    earthquake: 'earth',
+    rocket_launch: 'earth',
+} as const satisfies Record<EventType, BoxSource>;
+export const sourceOf = (type: EventType): BoxSource => SOURCE[type];
 
-export const isRare = (type: EventType): boolean => RARE_TYPES.includes(type);
+export const isRare = (type: GoodsType): boolean => RARE_TYPES.some((rare) => rare === type);
 
 /** Ordinary types the filter lets through. */
 export const typesOf = (filter: LineFilter): readonly FilterType[] => {

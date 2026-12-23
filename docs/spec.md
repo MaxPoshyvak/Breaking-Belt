@@ -51,7 +51,7 @@ Line 1 with a level 1 arm and filter set to Wikipedia, three empty machine slots
 
 ### Warehouse (to the right of the factory, same page)
 
-- Goods are kept on the left: one rack with a bay for each event type and each product, a small safe with 3 places and a workbench. The safe and the workbench open on a click; the upgrades of the warehouse and the truck are inside the workbench.
+- Goods are kept on the left: one rack with a bay for each event type and each product, a small safe with 3 places, a workbench and a stand with the two newest pictures of the museum. All three open on a click; the upgrades of the warehouse and the truck are inside the workbench.
 - Goods are sold on the right: the truck, the counter of the black market and, from the second line on, the smaller truck for orders. A click on it opens the orders.
 - One click or one drag moves 1, 10 or all boxes of a kind; the player chooses how many. A click carries boxes to the truck, or to the black market while there is no truck. Nothing is sold before the player presses the button.
 - The truck can be loaded only while it is here.
@@ -132,8 +132,10 @@ Checked against the full Ukrainian alphabet, including Ґ Є І Ї Й and the ap
 | `hot_topic` | same article edited by 3+ different people within 60 min; at most once per article per 6 h | $25 | about 440 a day |
 | `ai_news` | item from an AI source | $40 | 1 per 4 min |
 | `ai_release` | new AI model: official source or link to it, plus release keywords | $500 | rare |
+| `earthquake` | USGS, magnitude 2.5 and more, the whole world | $15, always | about 55 a day |
+| `rocket_launch` | Launch Library 2, a launch to orbit that went well | $300 | rare, about 0.8 a day |
 
-`ai_release` is the only **rare** type in v1. Prices, thresholds and rates are starting guesses. Measure the real rates in the first week and tune the thresholds.
+`ai_release` and `rocket_launch` are the **rare** types. An `earthquake` costs the same whatever its magnitude and never gets dearer or cheaper, and it has no jackpot effects, because people may be hurt. For the same reason a failed launch is not a box. Prices, thresholds and rates are starting guesses. Measure the real rates in the first week and tune the thresholds.
 
 Measured on 2026-12-22 in four windows of the day, events a minute on all Wikipedias:
 
@@ -148,13 +150,17 @@ So there are always enough small edits, and they take the places that the other 
 
 Keyword rules make mistakes, so there is a small admin action "not a release" that reclassifies an event to `ai_news`. In v1 it is a command in `apps/worker`, there is no admin screen. Boxes that are already caught do not change.
 
-Later: `earthquake` (USGS) at a **fixed** $15 whatever the magnitude, with no jackpot effects, because people may be hurt. Rocket launches as a rare type.
+Earthquakes and launches, checked on 2026-12-23:
+
+- USGS: the feed `2.5_day.geojson`, every 5 minutes, explosions in quarries are skipped, older than 6 hours are ignored. The data is in the public domain; USGS asks to be named, the box card does it. In a week there were 51 a day, in a month 83, because big ones have many aftershocks. The number of an earthquake can change, so all its numbers are compared.
+- Launch Library 2: every 30 minutes, without a key (it allows 15 questions an hour). It gives no page for people, so the box opens the page of the same launch on `spacelaunchnow.app`, which shows the same data. Launches older than 48 hours are ignored, suborbital ones too.
+- The source of both for the filter is `earth`, "Earth and space". So a line that catches earthquakes also takes the rockets.
 
 ### 5.3 The belt
 
 The world has one belt, the same for everyone. It has a slot every second, 60 per minute (`SLOT_SECONDS`). For each slot the worker picks:
 
-1. a waiting `ai_release`, then `ai_news`, then `hot_topic`;
+1. a waiting `ai_release`, then `rocket_launch`, `ai_news`, `hot_topic` and `earthquake`;
 2. otherwise a random recent Wikipedia event: 63% `edit`, 21% `big_edit`, 16% `new_article`.
 
 If there is nothing, the slot stays empty. Randomness exists only here, in the worker.
@@ -233,8 +239,9 @@ Three slots per line, processed left to right.
 | Exclusive | `exclusive` | 1 `ai_news` + 4 `big_edit` | ×5 | $300 |
 | Front page | `front_page` | 1 `checked_article` + 1 `hot_topic` | ×3 | $117 |
 | Sensation | `sensation` | 1 `report` + 2 `new_article` | ×2.5 | $127.50 |
+| Map of the day | `day_map` | 1 `earthquake` + 3 `new_article` | ×2.5 | $97.50 |
 
-The last two need two combiners in a row: the first one, for example, on lines 1 and 2, the second one on lines 2 and 3, further right. The multiplier counts once, on today's prices of all the boxes inside: the multiplier of the first product is not added.
+The front page and the sensation need two combiners in a row: the first one, for example, on lines 1 and 2, the second one on lines 2 and 3, further right. The multiplier counts once, on today's prices of all the boxes inside: the multiplier of the first product is not added.
 
 The game says what is missing: the window of the combiner lists first the recipes that the lines can already make, and shows which line has to catch what.
 
@@ -247,13 +254,13 @@ The game says what is missing: the window of the combiner lists first the recipe
 ### Notifier rules
 
 - Fires when a matching event appears on the belt, even if the arm is busy or the warehouse is full.
-- `edit`, `big_edit` and `new_article` send instant messages only with keywords. Without keywords they go to the digest.
+- `edit`, `big_edit`, `new_article` and `earthquake` send instant messages only with keywords. Without keywords they go to the digest.
 - At most 20 instant messages per user per day. The rest go into one digest at 20:00 in the user's time zone.
 - If the bot is blocked, turn notifications off and show it in the HUD. Signing in with Telegram once more turns them on again.
 - The bot says hello once after Telegram is connected, and again after it was blocked and connected anew. It answers `/start` the same way; a chat without a factory gets a link to the game.
 - One notifier per line. It works only while Telegram is connected: otherwise its lamp is red, and clicking it offers to connect.
 - A box counts as sent for a player once, also after a retry and when two lines match it.
-- `ai_news`, `ai_release` and `hot_topic` are always sent right away, up to the daily limit.
+- `ai_news`, `ai_release`, `hot_topic` and `rocket_launch` are always sent right away, up to the daily limit.
 - For a rare box, the notifier on the line that takes the box sends the message.
 - Messages describe the event only. They don't say where the box went, because the factory is not settled at that moment.
 - The digest shows the warehouse fill. The digest job settles the factory in memory for that one number and saves nothing.
@@ -267,7 +274,7 @@ The game says what is missing: the window of the combiner lists first the recipe
 | Order truck | 130% or 200% | only a whole order, at any moment, see below |
 
 - Stock is stored as stacks: `(type, scanned, packed) → count`. The type is an event type or a product.
-- A rare box from the safe is sold like any other box: it takes one truck slot, or goes to the black market for 70%.
+- A rare box from the safe is sold like any other box: it takes one truck slot, or goes to the black market for 70%. It can also hang in the museum.
 - When the warehouse is full, lines stop and new boxes burn. The safe and the notifier keep working.
 - Money is stored as integer cents. Round down per stack.
 
@@ -282,6 +289,15 @@ The game says what is missing: the window of the combiner lists first the recipe
 - Refusing is free. The next order still comes by the timetable.
 - Orders are a part of `settle`: they depend only on the factory, the number of the order and the time, so a long absence gives the same orders as many short visits.
 - In a simulation orders add 5–30% to the income of a player who sells by hand before leaving, about 15% with an hour a day. With visits of 15 minutes special orders are rarely worth the change.
+
+### Museum
+
+- A rare box from the safe can hang in a frame instead of being sold. It leaves the safe, so its place is free again. The number of frames has no limit.
+- It brings no money. It can go back to the safe when there is a place, and be sold from there.
+- Each picture shows what it was, the title, the day it was caught and a link to the source. The newest event is first.
+- A guest has a museum too. A public page needs an account, and the player turns it on.
+- The public page opens without signing in, at `/museum/<key>`. The key is random. The page says nothing about the player: no name, no money, no factory. Search engines are asked not to list it.
+- Turning the page off kills its address. The next one is new.
 
 ## 9. Upgrades
 
@@ -439,11 +455,12 @@ Everything runs on free plans.
 User          id, isGuest, tokenVersion, locale?, timezone?, digestDay?, deleteAfter?, createdAt, lastSeenAt
 Identity      id, userId, provider, providerUserId, telegramId?, canMessage     unique(provider, providerUserId), unique(userId, provider)
 UpgradeToken  userId (pk), tokenHash, expiresAt                                 works once, 10 minutes
-Factory       id, userId (unique), moneyCents, warehouseLevel, truckLevel, lineBeltLevel, truckReadyAt, settledAt, takenSlots (json), orders (json)?, away (json)?, version
+Factory       id, userId (unique), moneyCents, warehouseLevel, truckLevel, lineBeltLevel, truckReadyAt, settledAt, takenSlots (json), orders (json)?, away (json)?, museumKey?, version
 Line          factoryId, position, armLevel, filterLevel, filter (json), armReadyAt, packBuffer (json)   key(factoryId, position)
 LineMachine   factoryId, line, slot, kind, state (json)                          key(factoryId, line, slot)
 Stack         factoryId, type, scanned, packed, count                            key(factoryId, type, scanned, packed)
 SafeItem      factoryId, eventId, type, title, url, caughtAt                     key(factoryId, eventId)
+MuseumItem    factoryId, eventId, type, title, url, caughtAt, hungAt             key(factoryId, eventId)
 Event         id, type, source, title, url, occurredAt, meta (json), storyKey?, createdAt   kept 8 days
 BeltMinute    minute (pk), slotSeconds, boxes (json)                                   kept 7 days
 StreamPosition source (pk), position, savedAt
@@ -453,7 +470,7 @@ ActionLog     factoryId, idempotencyKey, response, createdAt                    
 Notification  id, userId, eventId, status, sentAt                                unique(userId, eventId), deleted with the event
 ```
 
-`SafeItem` copies the title and link so it survives the 7-day cleanup.
+`SafeItem` and `MuseumItem` copy the title and link so they survive the 7-day cleanup.
 
 Lines are numbered from 1 at the top and machine places from 1 on the left. The numbers never change, so they are also the ids. A combiner is stored with the upper of its two lines. `LineMachine.state` holds the recipe and the trays of a combiner, and when a scanner is ready again.
 
@@ -483,6 +500,12 @@ PATCH  /factory/combiners               { place: { line, slot }, settings: { rec
 POST   /factory/sales                   { via: 'truck' | 'black_market', stacks | 'best', safeEventIds? }
 POST   /factory/orders/:id/delivery     the whole order at once
 DELETE /factory/orders/:id              refuses it, free
+POST   /factory/museum/:eventId         from the safe to the wall
+DELETE /factory/museum/:eventId         back to the safe, if it has a place
+
+GET    /museum                          the player's own pictures and the address of the public page
+PATCH  /museum                          { isPublic }, only with an account
+GET    /museums/:key                    public, only type, title, link and the time it was caught
 ```
 
 Errors also carry a stable `code` (for example `NOT_ENOUGH_MONEY`). The frontend translates the code; the English `error` text is a fallback and is for logs.
@@ -549,10 +572,7 @@ Agreed with Max on 2026-12-22. It is made in parts, one after another: each part
 - **M6.0 New Year yard.** See §4, Seasons.
 - **M6.1 Orders and the second truck.** See §8, Orders.
 - **M6.2 Faster belt and lines 4–8.** See §5.1–5.3, §6 and §9.
-- **M6.3 New goods and the museum.**
-  - Earthquakes: always $15, about 55 a day. One new recipe, "Map of the day": 1 earthquake + 3 new articles, ×2.5.
-  - Rocket launches: a rare box for $300, about one a day, no recipe.
-  - Museum: a rare box can hang on the wall instead of being sold. It brings no money. Its public page is turned on by a player with an account.
+- **M6.3 New goods and the museum.** See §5.2, §7 and §8, Museum.
 - **M6.4 Phones.**
 
 Email notifications are dropped: the game keeps no emails, and Telegram does the same job.

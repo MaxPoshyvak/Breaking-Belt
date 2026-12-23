@@ -48,7 +48,9 @@
         "new_article": "New article",
         "hot_topic": "Hot topic",
         "ai_news": "AI news",
-        "ai_release": "New AI model"
+        "ai_release": "New AI model",
+        "earthquake": "Earthquake",
+        "rocket_launch": "Rocket launch"
     },
     "source": {
         "wikipedia": "Wikipedia, {language}",
@@ -58,7 +60,9 @@
         "huggingface": "Hugging Face",
         "mistral": "Mistral AI",
         "techcrunch": "TechCrunch",
-        "hackernews": "Hacker News"
+        "hackernews": "Hacker News",
+        "usgs": "USGS",
+        "launch_library": "Launch Library"
     },
     "event": {
         "loading": "Opening the box",
@@ -126,11 +130,17 @@
         "NOTIFIER_ON_LINE": "This line already has a notifier.",
         "SCANNER_ON_LINE": "This line already has a scanner.",
         "NO_LINE_BELOW": "The combiner needs one more line below.",
-        "ORDER_NOT_FOUND": "This order is gone: it was delivered, maybe from another tab, or its time is up."
+        "ORDER_NOT_FOUND": "This order is gone: it was delivered, maybe from another tab, or its time is up.",
+        "NOT_IN_SAFE": "This box is not in the safe any more: maybe it was sold or hung from another tab.",
+        "NOT_IN_MUSEUM": "This picture is not on the wall any more.",
+        "SAFE_FULL": "The safe is full. Sell or hang something first.",
+        "ACCOUNT_NEEDED": "Save the factory first: sign in with any account.",
+        "MUSEUM_NOT_FOUND": "This museum is closed, or the link is wrong."
     },
     "filter": {
         "wikipedia": "Wikipedia",
         "ai": "AI",
+        "earth": "Earth and space",
         "several": "{count, plural, one {# type} other {# types}}",
         "withKeywords": "{types}: {keywords}",
         "title": "What the arm takes",
@@ -145,6 +155,7 @@
         "keywordsWrong": "Each word needs 2 to 40 letters, {max, number} words at most, no repeats.",
         "noTypes": "Pick at least one type.",
         "rare": "New AI models are taken by any line that catches AI, whatever its other settings.",
+        "rareEarth": "Rocket launches are taken by any line that catches earthquakes, whatever its other settings.",
         "apply": "Apply",
         "applied": "Done, the arm knows"
     },
@@ -184,7 +195,7 @@
         "waiting": "{name}: waiting for a full pack, {count, number}/{boxes, number}.",
         "notifier": "Notifier",
         "notifierText": "Tells you in Telegram about boxes that fit the filter of this line. The boxes go on as usual.",
-        "notifierLimits": "At most {max, number} messages a day, the rest come in one list at {time}. Edits, small and big, and new articles come right away only if the filter has words. Without words the list only counts them.",
+        "notifierLimits": "At most {max, number} messages a day, the rest come in one list at {time}. Edits, small and big, new articles and earthquakes come right away only if the filter has words. Without words the list only counts them.",
         "putFree": "Put here for free",
         "putAndConnect": "Put here and connect Telegram",
         "notConnected": "It has nowhere to write: Telegram is not connected or the bot is blocked.",
@@ -264,7 +275,10 @@
         "marketEmpty": "The counter is empty",
         "orders": "Orders {count, number}/{max, number}",
         "ordersReady": "Ready to go",
-        "allOrdered": "Everything here waits for orders. You can still sell it by hand."
+        "allOrdered": "Everything here waits for orders. You can still sell it by hand.",
+        "museum": "Museum",
+        "toMuseum": "To the museum",
+        "museumHint": "In the museum a box hangs in a frame. It earns no money there, but you can always put it back."
     },
     "orders": {
         "title": "Orders",
@@ -286,6 +300,34 @@
         "nothing": "Orders come only when the factory makes something. A line with keywords does not count: nobody knows when they come up.",
         "all": "No more than {count, number} at once. A new one comes when there is a free place.",
         "kept": "“Load the best” leaves the goods for orders alone."
+    },
+    "museum": {
+        "title": "Museum",
+        "loading": "Opening the museum",
+        "text": "Rare boxes that you kept. They earn no money here, but each one really happened.",
+        "empty": "The walls are empty. When a rare box comes to the safe, you can hang it here instead of selling it.",
+        "source": "Open the source",
+        "sourceOf": "Open the source: {title}",
+        "takeDown": "Back to the safe",
+        "safeFull": "The safe is full, so nothing can go back there now.",
+        "publicTitle": "Museum of rare boxes",
+        "publicText": "Real events that somebody caught on the belt of their factory and did not sell.",
+        "publicEmpty": "The walls are empty so far.",
+        "play": "Build your own factory",
+        "other": "Українською",
+        "share": {
+            "guest": "You can show the museum to friends once the factory is saved to an account.",
+            "signIn": "Save the factory",
+            "closed": "Only you can see the museum now.",
+            "shows": "The page shows only the boxes: what it was, when it was caught and the link. There is nothing about you.",
+            "open": "Open to everybody with the link",
+            "opened": "Everybody who has this link can see the museum:",
+            "copy": "Copy",
+            "copied": "Copied",
+            "look": "See the page",
+            "close": "Close it to others",
+            "closeHint": "If you close it, this link stops working for good."
+        }
     },
     "away": {
         "title": "While you were away",
@@ -349,6 +391,10 @@
             "title": "Telegram messages",
             "text": "If you sign in with Telegram, our bot can write to you. It writes only when a notifier stands on one of your lines. For every message we store which event it was about and when it was sent, for {days, plural, one {# day} other {# days}}. To stop the messages, block the bot."
         },
+        "museum": {
+            "title": "Museum",
+            "text": "You can open a page with the rare boxes that you kept. It is closed until you open it yourself. Everybody with the link sees only the boxes: the type, the title, the day and the link to the source. There is nothing about you. When you close the page, its link stops working for good."
+        },
         "address": {
             "title": "Your address on the internet",
             "text": "The server remembers your IP address for up to an hour to stop too many requests. We do not write it to the database. The site runs on Vercel and the server on Oracle Cloud, and they may keep their own technical logs."
@@ -359,7 +405,7 @@
         },
         "events": {
             "title": "Events on the belt",
-            "text": "The boxes are public events from Wikipedia and news sites. We store the title, the link and the time for {days, plural, one {# day} other {# days}}. We do not store the names of Wikipedia editors."
+            "text": "The boxes are public events from Wikipedia, news sites, the US Geological Survey (USGS) and Launch Library. We store the title, the link and the time for {days, plural, one {# day} other {# days}}, and for the rare boxes in your safe and museum for as long as they are there. We do not store the names of Wikipedia editors."
         },
         "remove": {
             "title": "How to delete everything",
@@ -408,7 +454,8 @@
         "report": "Report",
         "exclusive": "Exclusive",
         "front_page": "Front page",
-        "sensation": "Sensation"
+        "sensation": "Sensation",
+        "day_map": "Map of the day"
     },
     "goods": {
         "scanned": "{name} with a barcode",

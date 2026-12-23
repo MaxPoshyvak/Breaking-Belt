@@ -63,11 +63,19 @@ describe.skipIf(!databaseUrl)('world store', () => {
 
     test('the same story from two sources gives one event', async () => {
         const story = { ...event, type: 'ai_news' as const, source: 'openai' as const };
-        const id = await store.addStory(story, 'openai.com/index/gpt');
+        const id = await store.addStory({ event: story, key: 'openai.com/index/gpt' });
         expect(id).toBeNumber();
-        expect(await store.addStory({ ...story, source: 'hackernews' }, 'openai.com/index/gpt')).toBeNull();
+        expect(await store.addStory({ event: { ...story, source: 'hackernews' }, key: 'openai.com/index/gpt' })).toBeNull();
         expect(await store.placeBox(MINUTE, 0, { ...story, id: id! })).toBe(id);
         expect(await prisma.event.count()).toBe(1);
+    });
+
+    test('an earthquake that gets another number stays one box', async () => {
+        const quake = { ...event, type: 'earthquake' as const, source: 'usgs' as const };
+        const first = await store.addStory({ event: quake, key: 'usgs:nc1', alsoKnownAs: [] });
+        expect(first).toBeNumber();
+        expect(await store.addStory({ event: quake, key: 'usgs:us2', alsoKnownAs: ['usgs:nc1'] })).toBeNull();
+        expect(await store.addStory({ event: quake, key: 'usgs:us3', alsoKnownAs: ['usgs:nc3'] })).toBeNumber();
     });
 
     test('daily counters add up', async () => {
@@ -172,7 +180,7 @@ describe.skipIf(!databaseUrl)('world store', () => {
 
     test('a wrong release becomes news everywhere', async () => {
         const story = { ...event, type: 'ai_release' as const, source: 'openai' as const };
-        const id = (await store.addStory(story, 'key'))!;
+        const id = (await store.addStory({ event: story, key: 'key' }))!;
         const minute = new Date(Math.floor(Date.now() / 60_000) * 60_000);
         await store.placeBox(minute, 0, event);
         await store.placeBox(minute, 1, { ...story, id });

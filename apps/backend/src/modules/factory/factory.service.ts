@@ -6,6 +6,7 @@ import {
     buyUpgrade,
     deliverOrder,
     GameError,
+    hangUp,
     moveMachine,
     refuseOrder,
     removeMachine,
@@ -13,12 +14,14 @@ import {
     setCombiner,
     setFilter,
     summarizeCatches,
+    takeDown,
     wasAway,
     type Catch,
 } from '@my-app/engine';
 import {
     awayReportSchema,
     factoryViewSchema,
+    safeItemSchema,
     type AwayReport,
     type BuyMachineRequest,
     type FactoryState,
@@ -37,8 +40,11 @@ import { PrismaService } from '../prisma/prisma.service';
 
 type Tx = Prisma.TransactionClient;
 type Change = (state: FactoryState, now: number, multipliers: PriceMultipliers) => FactoryState;
+type BoxDetails = FactoryView['safeDetails'][number];
+/** What to do, after a look at the locked factory. `details` are for boxes that come to the safe from the museum. */
+type Plan = (tx: Tx, factoryId: string) => Promise<{ change: Change; details?: BoxDetails[] }>;
 
-const NOT_FOUND_CODES = new Set(['LINE_NOT_FOUND', 'MACHINE_NOT_FOUND', 'ORDER_NOT_FOUND']);
+const NOT_FOUND_CODES = new Set(['LINE_NOT_FOUND', 'MACHINE_NOT_FOUND', 'ORDER_NOT_FOUND', 'NOT_IN_MUSEUM']);
 /** A lost answer is asked for again within this time. */
 const REPORT_KEEP_MS = 5 * 60_000;
 const TRANSACTION = { maxWait: 5_000, timeout: 20_000 };
@@ -86,8 +92,30 @@ export class FactoryService {
 
     refuseOrder = (userId: string, key: string, id: number) => this.change(userId, key, (state) => refuseOrder(state, id));
 
+    hangUp = (userId: string, key: string, eventId: number) =>
+        this.act(userId, key, async (tx, factoryId) => {
+            // A box that has just been caught is not in the table yet.
+            await this.update(tx, factoryId, (state) => state);
+            const box = await tx.safeItem.findUnique({ where: { factoryId_eventId: { factoryId, eventId } } });
+            if (box) await tx.museumItem.create({ data: box });
+            return { change: (state) => hangUp(state, eventId) };
+        });
+
+    takeDown = (userId: string, key: string, eventId: number) =>
+        this.act(userId, key, async (tx, factoryId) => {
+            const where = { factoryId_eventId: { factoryId, eventId } };
+            const picture = await tx.museumItem.findUnique({ where });
+            if (!picture) throw new NotFoundException(apiError('NOT_IN_MUSEUM', 'There is no such picture'));
+            await tx.museumItem.delete({ where });
+            const { title, url, caughtAt } = picture;
+            const item = safeItemSchema.parse({ ...picture, caughtAt: caughtAt.getTime() });
+            return { change: (state) => takeDown(state, item), details: [{ eventId, title, url }] };
+        });
+
+    private change = (userId: string, key: string, change: Change) => this.act(userId, key, async () => ({ change }));
+
     /** The one path for every change (docs/spec.md §12). A repeated key gives the stored answer and does nothing. */
-    private change(userId: string, idempotencyKey: string, change: Change): Promise<FactoryView> {
+    private act(userId: string, idempotencyKey: string, plan: Plan): Promise<FactoryView> {
         return this.prisma.$transaction(async (tx) => {
             const factoryId = await this.lock(tx, userId);
             const done = await tx.actionLog.findUnique({
@@ -95,7 +123,8 @@ export class FactoryService {
             });
             if (done) return factoryViewSchema.parse(done.response);
 
-            const view = await this.update(tx, factoryId, change);
+            const { change, details } = await plan(tx, factoryId);
+            const view = await this.update(tx, factoryId, change, details);
             await tx.actionLog.create({ data: { factoryId, idempotencyKey, response: view } });
             return view;
         }, TRANSACTION);
@@ -109,7 +138,7 @@ export class FactoryService {
         return row.id;
     }
 
-    private async update(tx: Tx, factoryId: string, change: Change): Promise<FactoryView> {
+    private async update(tx: Tx, factoryId: string, change: Change, details: BoxDetails[] = []): Promise<FactoryView> {
         const row = await tx.factory.findUniqueOrThrow({
             where: { id: factoryId },
             include: { ...factoryParts, user: { select: { lastSeenAt: true } } },
@@ -123,7 +152,7 @@ export class FactoryService {
             ? await this.report(tx, settled.catches, multipliers, now)
             : this.keepReport(row.away, now);
         const factory = this.apply(() => change(settled.state, now, multipliers));
-        const safeDetails = await this.saveSafe(tx, factoryId, factory, row.safeItems);
+        const safeDetails = await this.saveSafe(tx, factoryId, factory, row.safeItems, details);
         await this.save(tx, factoryId, before, factory, away, now);
         return { factory, multipliers, safeDetails, away };
     }
@@ -193,18 +222,20 @@ export class FactoryService {
         }
     }
 
-    /** Copies the title and the link of new rare boxes, and drops the ones that were sold. */
+    /** Copies the title and the link of new rare boxes, and drops the ones that were sold or hung in the museum. */
     private async saveSafe(
         tx: Tx,
         factoryId: string,
         { safe }: FactoryState,
-        stored: { eventId: number; title: string; url: string }[],
-    ): Promise<FactoryView['safeDetails']> {
-        const known = new Map(stored.map(({ eventId, title, url }) => [eventId, { eventId, title, url }]));
+        stored: BoxDetails[],
+        fromMuseum: BoxDetails[],
+    ): Promise<BoxDetails[]> {
+        const inTable = new Set(stored.map(({ eventId }) => eventId));
+        const known = new Map([...stored, ...fromMuseum].map(({ eventId, title, url }) => [eventId, { eventId, title, url }]));
         const kept = new Set(safe.map(({ eventId }) => eventId));
-        const added = safe.filter(({ eventId }) => !known.has(eventId));
+        const added = safe.filter(({ eventId }) => !inTable.has(eventId));
         if (added.length > 0) {
-            const events = await tx.event.findMany({ where: { id: { in: added.map(({ eventId }) => eventId) } } });
+            const events = await tx.event.findMany({ where: { id: { in: added.map(({ eventId }) => eventId).filter((id) => !known.has(id)) } } });
             for (const { id, title, url } of events) known.set(id, { eventId: id, title, url });
             await tx.safeItem.createMany({
                 data: added.map(({ eventId, type, caughtAt }) => {

@@ -1,9 +1,13 @@
+export { factoryKeys } from './api/factory.keys';
+export { factoryService } from './api/factory.service';
 export { useActionProblem } from './hooks/useActionProblem';
 export { useDoneCount } from './hooks/useDoneCount';
 export { useFactoryAction } from './hooks/useFactoryAction';
 export { useFilterName } from './hooks/useFilterName';
 export { useGoodsName } from './hooks/useGoodsName';
+export { useMuseum } from './hooks/useMuseum';
 export { usePriceTag } from './hooks/usePriceTag';
+export { usePublicMuseum } from './hooks/usePublicMuseum';
 export { useSyncFactory } from './hooks/useSyncFactory';
 export { FactoryProvider, useFactory, useFactoryStore } from './model/FactoryProvider';
 export { BuyButton } from './ui/BuyButton';

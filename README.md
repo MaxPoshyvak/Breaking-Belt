@@ -1,6 +1,6 @@
 # Breaking Belt
 
-A pixel-art factory game in the browser. The boxes on the belt are real events from the internet: somebody has just edited Wikipedia, a new article has appeared, an AI company has released a model.
+A pixel-art factory game in the browser. The boxes on the belt are real events from the internet: somebody has just edited Wikipedia, a new article has appeared, an AI company has released a model, a rocket has reached orbit.
 
 ![Arms take boxes from the belt, a packer presses ten of them into a pack, and a truck takes the goods away](docs/images/game.gif)
 
@@ -8,7 +8,7 @@ A pixel-art factory game in the browser. The boxes on the belt are real events f
 
 ## How it works
 
-- The live stream of Wikipedia edits and several news feeds come to one worker. It sorts them and puts one box on the belt every second. The belt is the same for everybody.
+- The live stream of Wikipedia edits, several news feeds, earthquakes (USGS) and rocket launches (Launch Library 2) come to one worker. It sorts them and puts one box on the belt every second. The belt is the same for everybody.
 - An arm takes the boxes that match its filter, the machines on the line work on them, and they land in the warehouse. The rest burns in the furnace.
 - You sell by truck for the full price, or on the black market at once for less, and buy faster arms, smarter filters, machines and new lines.
 - The factory works while you are away. Nothing runs for it in the meantime: when you come back, the server reads the stored belt and works out what your arms have caught.

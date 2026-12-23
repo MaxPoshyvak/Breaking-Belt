@@ -1,3 +1,5 @@
+import type { EventType } from '@my-app/types';
+import { drawGoods } from '@/entities/belt-event';
 import {
     createCanvas,
     disc,
@@ -13,7 +15,7 @@ import {
 } from '@/shared/lib/pixi/pixel-art';
 import { createRandom } from '@/shared/lib/random';
 import type { Season } from '@/shared/lib/season';
-import { BAY, bayHeight, bayRows, INTAKE, MARKET, PIPE, RACK, SAFE, SORTER, TRUCK, VAN, WORKBENCH, YARD_WIDTH } from './layout';
+import { BAY, bayHeight, bayRows, INTAKE, MARKET, PIPE, RACK, SAFE, SORTER, STAND, TRUCK, VAN, WORKBENCH, YARD_WIDTH } from './layout';
 import { drawSnowyRoad } from './winter';
 
 const FLOOR = ['#6b6862', '#706d66', '#65625c', '#5e5b56'];
@@ -179,7 +181,7 @@ export const drawYard = (width: number, height: number, season: Season | null): 
 
     fill(context, SHADOW, RACK.x + 6, RACK.y + RACK.height, BAY.width * RACK.columns, 6);
     drawPipe(context);
-    drawForklift(context, 268, 238);
+    drawForklift(context, 280, 238);
     // Taller windows show more of the floor, so there is something on it.
     if (height > TALL) {
         drawBarrel(context, 24, 372, '#3f6f86', '#6fa2b8');
@@ -234,45 +236,35 @@ export const drawPipeLight = (): HTMLCanvasElement => {
     return canvas;
 };
 
-/** A bay that waits for its first boxes: a cobweb, a broom, a bucket and an old lamp. */
+/** A bay that waits for its first boxes: a cobweb, a bucket, a roll of rope and an old box. */
 const drawForgotten = (context: Context, width: number, beam: number) => {
     const web = 'rgb(206 212 220 / 0.38)';
     const right = width - 4;
-    for (let i = 0; i < 17; i++) {
+    for (let i = 0; i < 15; i++) {
         fill(context, web, right - i, beam + Math.round(i * 0.35), 1, 1);
         fill(context, web, right - Math.round(i * 0.35), beam + i, 1, 1);
         fill(context, web, right - Math.round(i * 0.72), beam + Math.round(i * 0.72), 1, 1);
     }
-    for (const ring of [6, 11, 15]) {
+    for (const ring of [6, 11]) {
         for (let i = 0; i <= ring; i++) fill(context, web, right - i, beam + Math.round(Math.sqrt(ring * ring - i * i) * 0.92), 1, 1);
     }
-    const floor = beam + 29;
-    plate(context, '#6d8794', 14, floor - 13, 14, 13);
-    fill(context, '#93b0bd', 15, floor - 12, 12, 1);
-    fill(context, '#46606c', 24, floor - 11, 3, 10);
-    fill(context, '#c9a23f', 40, floor - 6, 14, 6);
-    fill(context, INK, 39, floor - 7, 16, 1);
-    fill(context, INK, 39, floor - 6, 1, 6);
-    fill(context, INK, 54, floor - 6, 1, 6);
-    for (let x = 42; x < 54; x += 3) fill(context, '#8a6a22', x, floor - 5, 1, 5);
-    fill(context, '#a8744a', 46, floor - 23, 2, 17);
-    fill(context, INK, 45, floor - 24, 1, 17);
-    fill(context, INK, 48, floor - 24, 1, 17);
-    // A roll of rope on the lower shelf.
-    const low = beam + 58;
-    for (const [y, half] of [[low - 5, 9], [low - 9, 8], [low - 13, 7]] as const) {
-        plate(context, '#b9935a', 78 - half, y, half * 2 + 1, 5);
-        for (let x = 80 - half; x < 77 + half; x += 3) fill(context, '#8a6a3c', x, y + 1, 1, 3);
+    const floor = beam + 16;
+    plate(context, '#6d8794', 12, floor - 13, 14, 13);
+    fill(context, '#93b0bd', 13, floor - 12, 12, 1);
+    fill(context, '#46606c', 22, floor - 11, 3, 10);
+    plate(context, '#7d5638', 34, floor - 9, 24, 9);
+    fill(context, '#a8744a', 35, floor - 8, 22, 1);
+    for (const [y, half] of [[floor - 5, 9], [floor - 9, 8], [floor - 13, 7]] as const) {
+        plate(context, '#b9935a', 80 - half, y, half * 2 + 1, 5);
+        for (let x = 82 - half; x < 79 + half; x += 3) fill(context, '#8a6a3c', x, y + 1, 1, 3);
     }
-    plate(context, '#7d5638', 20, low - 9, 26, 9);
-    fill(context, '#a8744a', 21, low - 8, 24, 1);
 };
 
 /** One bay of the rack. The bays touch each other, so together they are one thing. */
 export const drawBay = (label: string, count: string, font: string, bays: number): HTMLCanvasElement => {
     const { width, label: beam } = BAY;
     const height = bayHeight(bays);
-    const boards = bayRows(bays) === 1 ? [height - 5] : [beam + 29, height - 5];
+    const boards = bayRows(bays) === 1 ? [height - 5] : [beam + 32, height - 5];
     const { canvas, context } = createCanvas(width + 1, height + 1);
     fill(context, INK, 0, 0, width + 1, height + 1);
     fill(context, '#26262b', 4, beam, width - 7, height - beam);
@@ -291,7 +283,7 @@ export const drawBay = (label: string, count: string, font: string, bays: number
         fill(context, '#dd8630', 4, y + 1, width - 7, 2);
         fill(context, '#7e4614', 4, y + 3, width - 7, 1);
     }
-    if (!label && boards.length > 1) drawForgotten(context, width, beam);
+    if (!label) drawForgotten(context, width, beam);
     for (const x of [1, width - 3]) {
         fill(context, '#3d5471', x, beam, 3, height - beam);
         fill(context, '#5a7ba3', x, beam, 1, height - beam);
@@ -320,6 +312,33 @@ export const drawSafe = (isFull: boolean): HTMLCanvasElement => {
     fill(context, INK, x, 13, 1, 13);
     fill(context, INK, x - 6, 19, 13, 1);
     plate(context, '#c9a23f', width - 12, 14, 4, 11);
+    return canvas;
+};
+
+/** A board on legs with two gold frames. A frame without a picture waits for one. */
+export const drawStand = (types: readonly EventType[]): HTMLCanvasElement => {
+    const { width, height, frames } = STAND;
+    const { canvas, context } = createCanvas(width + 4, height + 4);
+    fill(context, SHADOW, 4, height, width - 4, 3);
+    for (const x of [5, width - 11]) plate(context, '#6b4528', x, 30, 6, height - 30);
+    plate(context, '#2f4f4b', 0, 0, width, 35);
+    noise(context, ['#2f4f4b', '#2f4f4b', '#33544f', '#2b4945'], 1, 1, width - 2, 33, 31);
+    fill(context, '#4c746e', 1, 1, width - 2, 1);
+    fill(context, '#1f3633', 1, 32, width - 2, 2);
+    for (let index = 0; index < frames; index++) {
+        const x = 3 + index * 25;
+        plate(context, '#c9a23f', x, 5, 23, 23);
+        fill(context, '#f3d57a', x + 1, 6, 21, 1);
+        fill(context, '#f3d57a', x + 1, 6, 1, 21);
+        fill(context, '#8a6a22', x + 1, 26, 21, 1);
+        fill(context, '#8a6a22', x + 21, 7, 1, 20);
+        fill(context, INK, x + 2, 7, 19, 19);
+        const type = types[index];
+        fill(context, type ? '#ece4d0' : '#26262b', x + 3, 8, 17, 17);
+        if (!type) continue;
+        const picture = drawGoods({ type, scanned: false, packed: false });
+        context.drawImage(picture, x + 3 + Math.floor((17 - picture.width) / 2), 8 + Math.floor((17 - picture.height) / 2));
+    }
     return canvas;
 };
 

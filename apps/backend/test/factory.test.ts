@@ -11,6 +11,8 @@ import {
     type CombinerSettings,
     type EventType,
     type FactoryView,
+    type Museum,
+    type PublicMuseum,
     type SaleRequest,
 } from '@my-app/types';
 import type { PrismaService } from '../src/modules/prisma/prisma.service';
@@ -364,6 +366,92 @@ describe.skipIf(!databaseUrl || !redisUrl)('factory', () => {
         const sold = await sell({ via: 'truck', stacks: [], safeEventIds: [1] });
         expect(sold.data).toMatchObject({ factory: { moneyCents: 50_000, safe: [] }, safeDetails: [] });
         expect(await prisma.safeItem.count()).toBe(0);
+    });
+
+    describe('museum', () => {
+        /** A player with a new model and a rocket that ride by before the first look at the factory. */
+        const withRares = async () => {
+            const player = await signIn();
+            await prisma.line.updateMany({ data: { filter: { kind: 'custom', types: ['ai_news', 'earthquake'], keywords: [] }, filterLevel: 3 } });
+            await prisma.factory.updateMany({ data: { settledAt: new Date(Date.now() - 2 * MINUTE_MS) } });
+            await fillBelt(['ai_release', 'rocket_launch', ...Array.from({ length: 40 }, () => 'edit' as const)], (index) => ['Claude', 'Falcon 9'][index] ?? 'x');
+            const museum = <T = Museum>(method = 'GET', body?: unknown) =>
+                send<T>(method, 'museum', body, { Authorization: `Bearer ${player.tokens.accessToken}` });
+            return { ...player, museum };
+        };
+        const idsOf = ({ factory }: FactoryView) => factory.safe.map(({ eventId }) => eventId);
+
+        test('a box goes from the safe to the wall and back, once for each click', async () => {
+            const { act, sell, museum } = await withRares();
+            const key = randomUUID();
+            const first = await act('POST', '/museum/1', undefined, key);
+            expect([first.status, idsOf(first.data)]).toEqual([200, [2]]);
+            expect((await act('POST', '/museum/1', undefined, key)).data).toEqual(first.data);
+            expect(await act('POST', '/museum/1')).toMatchObject({ status: 409, code: 'NOT_IN_SAFE' });
+            // The event itself is deleted after a week.
+            await prisma.event.deleteMany();
+            expect((await museum()).data).toMatchObject({
+                key: null,
+                pictures: [{ eventId: 1, type: 'ai_release', title: 'Claude', url: 'https://en.wikipedia.org/wiki/Kyiv' }],
+            });
+            expect(await sell({ via: 'truck', stacks: [], safeEventIds: [1] })).toMatchObject({ code: 'NOT_ENOUGH_STOCK' });
+
+            const back = await act('DELETE', '/museum/1');
+            expect(idsOf(back.data)).toEqual([1, 2]);
+            expect(back.data.safeDetails[0]).toEqual({ eventId: 1, title: 'Claude', url: 'https://en.wikipedia.org/wiki/Kyiv' });
+            expect(await act('DELETE', '/museum/1')).toMatchObject({ status: 404, code: 'NOT_IN_MUSEUM' });
+            expect((await sell({ via: 'truck', stacks: [], safeEventIds: [1] })).data.factory.moneyCents).toBe(50_000);
+        });
+
+        test('a parallel sale and hanging of one box: only one of them happens', async () => {
+            const { act, sell, museum } = await withRares();
+            await act('GET', '');
+            const answers = await Promise.all([sell({ via: 'black_market', stacks: [], safeEventIds: [1] }), act('POST', '/museum/1')]);
+            expect(answers.map(({ status }) => status).sort()).toEqual([200, 409]);
+            const isSold = answers[0].status === 200;
+            expect((await museum()).data.pictures).toHaveLength(isSold ? 0 : 1);
+            expect((await act('GET', '')).data.factory.moneyCents).toBe(isSold ? 35_000 : 0);
+        });
+
+        test('a picture stays on the wall while the safe is full', async () => {
+            const { act, museum } = await withRares();
+            await act('POST', '/museum/1');
+            const { id: factoryId } = await prisma.factory.findFirstOrThrow();
+            await prisma.safeItem.createMany({
+                data: [7, 8].map((eventId) => ({ factoryId, eventId, type: 'ai_release', title: 'x', url: 'https://openai.com/', caughtAt: new Date() })),
+            });
+            expect(await act('DELETE', '/museum/1')).toMatchObject({ status: 409, code: 'SAFE_FULL' });
+            expect((await museum()).data.pictures).toHaveLength(1);
+        });
+
+        test('nobody touches the museum of another player', async () => {
+            const { act } = await withRares();
+            await act('POST', '/museum/1');
+            const stranger = await signIn();
+            expect(await stranger.act('DELETE', '/museum/1')).toMatchObject({ status: 404, code: 'NOT_IN_MUSEUM' });
+            expect(await stranger.act('POST', '/museum/2')).toMatchObject({ status: 409, code: 'NOT_IN_SAFE' });
+        });
+
+        test('the public page: only for accounts, says nothing about the player, and its address dies when it is turned off', async () => {
+            const { act, museum, tokens } = await withRares();
+            await act('POST', '/museum/2');
+            expect(await museum('PATCH', { isPublic: true })).toMatchObject({ status: 403, code: 'ACCOUNT_NEEDED' });
+            await prisma.user.updateMany({ data: { isGuest: false } });
+            const { key } = (await museum('PATCH', { isPublic: true })).data;
+            expect((await museum('PATCH', { isPublic: true })).data.key).toBe(key);
+
+            const page = await send<PublicMuseum>('GET', `museums/${key}`);
+            expect(page.data).toEqual({
+                pictures: [{ type: 'rocket_launch', title: 'Falcon 9', url: 'https://en.wikipedia.org/wiki/Kyiv', caughtAt: expect.any(Number) }],
+            });
+            const { id } = await prisma.factory.findFirstOrThrow();
+            for (const secret of [tokens.userId, id]) expect(JSON.stringify(page)).not.toContain(secret);
+
+            expect((await museum('PATCH', { isPublic: false })).data.key).toBeNull();
+            expect(await send('GET', `museums/${key}`)).toMatchObject({ status: 404, code: 'MUSEUM_NOT_FOUND' });
+            expect((await museum('PATCH', { isPublic: true })).data.key).not.toBe(key);
+            expect(await send('GET', 'museums/nothing')).toMatchObject({ status: 400, code: 'VALIDATION_FAILED' });
+        });
     });
 
     const leaveFor = async (ms: number) => {

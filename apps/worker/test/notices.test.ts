@@ -29,14 +29,16 @@ describe('texts', () => {
         expect(noticeText({ ...event, type: 'hot_topic', source: 'ukwiki', title: 'Київ' }, 'uk')).toBe(
             '<b>Гаряча тема</b>\n<a href="https://techcrunch.com/?a=1&amp;b=2">Київ</a>\nВікіпедія, українська',
         );
+        expect(noticeText({ ...event, type: 'rocket_launch', source: 'launch_library' }, 'uk')).toMatch(/^<b>Запуск ракети<\/b>\n.*\nLaunch Library$/);
     });
 
     test('the evening list in both languages', () => {
         const events = Array.from({ length: 13 }, (_, i) => ({ title: `T${i}`, url: 'https://openai.com/' }));
-        const digest = { events, counts: [{ type: 'edit' as const, count: 8120 }], warehouse: { used: 100, total: 100 } };
+        const digest = { events, counts: [{ type: 'edit' as const, count: 8120 }, { type: 'earthquake' as const, count: 54 }], warehouse: { used: 100, total: 100 } };
         const text = digestText(digest, 'uk', 'https://game.example');
         expect(text).toContain('І ще 3 події.');
         expect(text).toContain('Дрібних правок: 8\u00a0120');
+        expect(text).toContain('Землетрусів: 54');
         expect(text).toContain('Склад повний, 100/100. Лінії стоять.');
         expect(text.match(/•/g)).toHaveLength(10);
         const empty = digestText({ events: [], counts: [], warehouse: { used: 3, total: 100 } }, 'en', 'https://game.example');

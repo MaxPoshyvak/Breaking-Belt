@@ -5,7 +5,9 @@
         "new_article": "Нова стаття",
         "hot_topic": "Гаряча тема",
         "ai_news": "Новина про AI",
-        "ai_release": "Нова модель AI"
+        "ai_release": "Нова модель AI",
+        "earthquake": "Землетрус",
+        "rocket_launch": "Запуск ракети"
     },
     "source": {
         "wikipedia": "Вікіпедія, {language}",
@@ -15,7 +17,9 @@
         "huggingface": "Hugging Face",
         "mistral": "Mistral AI",
         "techcrunch": "TechCrunch",
-        "hackernews": "Hacker News"
+        "hackernews": "Hacker News",
+        "usgs": "USGS",
+        "launch_library": "Launch Library"
     },
     "digest": {
         "title": "Вечірній список",
@@ -25,6 +29,7 @@
         "edit": "Дрібних правок: {count, number}",
         "big_edit": "Великих правок: {count, number}",
         "new_article": "Нових статей: {count, number}",
+        "earthquake": "Землетрусів: {count, number}",
         "nothing": "Після останнього повідомлення нічого нового.",
         "warehouse": "Склад: {used, number}/{total, number}.",
         "full": "Склад повний, {used, number}/{total, number}. Лінії стоять.",
@@ -33,8 +38,8 @@
     "welcome": {
         "title": "Привіт! Telegram підключено до твого заводу.",
         "rules": "Коли я пишу:",
-        "rare": "новини про AI, нові моделі й гарячі теми: одразу, до {max, number} повідомлень на день;",
-        "frequent": "правки й нові статті: одразу, лише якщо у фільтрі є слова;",
+        "rare": "новини про AI, нові моделі, гарячі теми й запуски ракет: одразу, до {max, number} повідомлень на день;",
+        "frequent": "правки, нові статті й землетруси: одразу, лише якщо у фільтрі є слова;",
         "digest": "решту надсилаю одним списком о {hour, number}:00.",
         "machine": "Щоб я писав, постав сповіщувач на лінію з фільтром {level, number} рівня або вище."
     },

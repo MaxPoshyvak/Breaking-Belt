@@ -16,6 +16,7 @@ import { FactoryScene } from '@/widgets/factory-scene';
 import { FirstVisit } from '@/widgets/first-visit';
 import { Hud } from '@/widgets/hud';
 import { LineDialog } from '@/widgets/line-dialog';
+import { MuseumDialog } from '@/widgets/museum';
 import { OrdersDialog } from '@/widgets/orders-dialog';
 import { WarehouseScene } from '@/widgets/warehouse-scene';
 import { galmuri } from './fonts';
@@ -28,6 +29,7 @@ type Open =
     | { kind: 'move'; from: MachinePlace }
     | { kind: 'newLine' }
     | { kind: 'orders' }
+    | { kind: 'museum' }
     | { kind: 'signIn'; reason: SignInReason };
 
 const isTyping = (target: EventTarget | null) =>
@@ -47,6 +49,7 @@ export const Game = () => {
     const close = useCallback(() => setOpen(null), []);
     const openSignIn = useCallback((reason: SignInReason) => setOpen({ kind: 'signIn', reason }), []);
     const openOrders = useCallback(() => setOpen({ kind: 'orders' }), []);
+    const openMuseum = useCallback(() => setOpen({ kind: 'museum' }), []);
     const openBox = useCallback((eventId: number) => setOpen({ kind: 'box', eventId }), []);
 
     const look = useCallback(
@@ -97,6 +100,7 @@ export const Game = () => {
                                 isPaused={!isWarehouse && !isMoving}
                                 onOpenBox={openBox}
                                 onOpenOrders={openOrders}
+                                onOpenMuseum={openMuseum}
                             />
                         </div>
                     </div>
@@ -123,6 +127,7 @@ export const Game = () => {
                     />
                 )}
                 {open?.kind === 'orders' && <OrdersDialog onClose={close} />}
+                {open?.kind === 'museum' && <MuseumDialog onSignIn={() => openSignIn('save')} onClose={close} />}
                 {open?.kind === 'newLine' && <NewLineDialog onClose={close} />}
                 {open?.kind === 'signIn' && <SignInDialog reason={open.reason} onClose={close} />}
             </main>

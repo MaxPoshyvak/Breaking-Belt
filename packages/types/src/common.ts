@@ -36,6 +36,12 @@ export const errorCodeSchema = z.enum([
     'TRUCK_AWAY',
     'TRUCK_TOO_SMALL',
     'ORDER_NOT_FOUND',
+    // The museum.
+    'NOT_IN_SAFE',
+    'NOT_IN_MUSEUM',
+    'SAFE_FULL',
+    'ACCOUNT_NEEDED',
+    'MUSEUM_NOT_FOUND',
     // The client itself could not reach the API or understand the answer.
     'NETWORK_ERROR',
 ]);

@@ -1,4 +1,4 @@
-import type { Catch, Goods } from '@my-app/engine';
+import { isRare, type Catch, type Goods } from '@my-app/engine';
 import type { GoodsType, MachinePlace } from '@my-app/types';
 import { Container, Sprite, Texture, TilingSprite } from 'pixi.js';
 import { drawLineBeltTile, goodsKey, GoodsTextures, type BeltTimeline, type TimelineBox } from '@/entities/belt-event';
@@ -256,8 +256,8 @@ export const createFactoryScene = async (options: Options): Promise<FactoryScene
     const iconOf = (type: GoodsType) => goodsTextures.get(plain(type));
     const lineEvents: LineEvents = {
         onGrab: ({ type }, x, y) => {
-            sound(type === 'ai_release' ? 'rare' : 'grab', x, y);
-            if (type === 'ai_release') burst(x, y, 14, particleTextures.twinkle, 0xffffff, 46);
+            sound(isRare(type) ? 'rare' : 'grab', x, y);
+            if (isRare(type)) burst(x, y, 14, particleTextures.twinkle, 0xffffff, 46);
         },
         onDrop: (_, x, y) => {
             sound('drop', x, y);
@@ -415,7 +415,7 @@ export const createFactoryScene = async (options: Options): Promise<FactoryScene
         const texture = goodsTextures.get(goods);
         const left = x - Math.floor(texture.width / 2);
         const top = y - Math.floor(texture.height / 2);
-        if (goods.type === 'ai_release') {
+        if (isRare(goods.type)) {
             const light = pool.next(glow);
             light.position.set(x - 14, y - 14);
             light.tint = 0xffffff;

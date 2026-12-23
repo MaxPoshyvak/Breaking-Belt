@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { EVENT_TYPES, PRODUCT_TYPES, type FactoryState, type LineFilter, type Stack } from '@my-app/types';
-import { ARM, COMBINER, EXPECTED_PER_DAY, FILTER, LINE_BELT, LINES, PACKER, PRICE_CHANGE, SCANNER, TRUCK, WAREHOUSE } from './balance';
+import { ARM, BASE_PRICE_CENTS, COMBINER, EXPECTED_PER_DAY, FILTER, LINE_BELT, LINES, PACKER, PRICE_CHANGE, SCANNER, TRUCK, WAREHOUSE } from './balance';
 import { buyLine, buyMachine, buyUpgrade, createStarterFactory, moveMachine, nextMachineCost, setFilter } from './build';
 import { isFilterAllowed, matchesKeywords } from './filter';
 import { BASE_MULTIPLIERS, nextMultiplier, partsValue, priceSteps, stackValue } from './prices';
@@ -80,6 +80,7 @@ describe('prices', () => {
             ['exclusive', 6000, 30_000],
             ['front_page', 3900, 11_700],
             ['sensation', 5100, 12_750],
+            ['day_map', 3900, 9750],
         ]);
         expect(price('front_page', {}, { ...BASE_MULTIPLIERS, hot_topic: 2000 })).toBe((1400 + 5000) * 3);
         expect(price('digest', { scanned: true })).toBe(4125);
@@ -106,6 +107,11 @@ describe('prices', () => {
         expect(nextMultiplier('edit', 0, 6, 1000)).toBe(1000);
         expect(nextMultiplier('ai_release', 0, 29, 1000)).toBe(1000);
         expect(nextMultiplier('ai_release', 0, 30, 1000)).toBe(1200);
+    });
+
+    test('an earthquake always costs the same', () => {
+        expect(BASE_PRICE_CENTS.earthquake).toBe(1500);
+        for (const count of [0, 1, 10_000]) expect(nextMultiplier('earthquake', count, 60, 1000)).toBe(1000);
     });
 });
 

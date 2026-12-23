@@ -1,4 +1,4 @@
-import type { Combiner, EventType, FactoryLine, FactoryState, FilterType, LineFilter, OrderItem, ProductType } from '@my-app/types';
+import { filterTypeSchema, type Combiner, type EventType, type FactoryLine, type FactoryState, type FilterType, type LineFilter, type OrderItem, type ProductType } from '@my-app/types';
 import { EXPECTED_PER_DAY, ORDERS, WAREHOUSE } from './balance';
 import { SLOT_MS } from './belt';
 import { keywordsOf, sourceOf, typesOf } from './filter';
@@ -18,7 +18,7 @@ const BELT_SEED = 2026;
 /** A belt of an ordinary day: every type comes as often as expected, and small edits take the free places. */
 const makeOrdinaryBelt = (): SettleBoxes => {
     const slots = TRIAL_MS / SLOT_MS;
-    const others = (['big_edit', 'new_article', 'hot_topic', 'ai_news'] as const).flatMap((type) =>
+    const others = (['big_edit', 'new_article', 'hot_topic', 'ai_news', 'earthquake'] as const).flatMap((type) =>
         Array.from({ length: Math.round((EXPECTED_PER_DAY[type] * TRIAL_MS) / DAY_MS) }, (): EventType => type),
     );
     const types: EventType[] = [...others, ...Array.from({ length: slots - others.length }, () => 'edit' as const)];
@@ -93,7 +93,10 @@ const withFiltersFor = (factory: FactoryState, combiners: readonly Combiner[]): 
     const parts = combiners.flatMap(partsOf);
     const lines: FactoryLine[] = [];
     for (const line of factory.lines) {
-        const types = parts.flatMap(({ type, line: on }) => (on === line.position && !isProduct(type) && type !== 'ai_release' ? [type] : []));
+        const types = parts.flatMap(({ type, line: on }) => {
+            const caught = filterTypeSchema.safeParse(type);
+            return on === line.position && caught.success ? [caught.data] : [];
+        });
         const filter = filterFor(line, [...new Set(types)]);
         if (!filter) return null;
         lines.push({ ...line, filter });

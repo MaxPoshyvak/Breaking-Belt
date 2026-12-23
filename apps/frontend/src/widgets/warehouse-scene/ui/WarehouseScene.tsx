@@ -4,7 +4,7 @@ import { isTruckHere, truckSlots } from '@my-app/engine';
 import { useTranslations } from 'next-intl';
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties, type FocusEvent, type PointerEvent } from 'react';
 import type { BeltTimeline } from '@/entities/belt-event';
-import { useFactory, useFactoryStore, type FactorySnapshot } from '@/entities/factory';
+import { useFactory, useFactoryStore, useMuseum, type FactorySnapshot } from '@/entities/factory';
 import { useMe } from '@/entities/user';
 import { useDeliveredCount } from '@/features/deliver-order';
 import {
@@ -21,7 +21,7 @@ import type { Viewport } from '@/shared/lib/pixi/viewport';
 import { seasonAt } from '@/shared/lib/season';
 import { Button } from '@/shared/ui/Button';
 import type { BoxRef, Thing, WarehouseScene as Scene, Zone } from '../lib/createWarehouseScene';
-import { MARKET, marketY, NOTE_Y, SAFE, SALES_X, TRUCK_BUTTONS_Y, VAN, vanY, WORKBENCH, YARD_WIDTH } from '../lib/layout';
+import { MARKET, marketY, NOTE_Y, SAFE, SALES_X, STAND, TRUCK_BUTTONS_Y, VAN, vanY, WORKBENCH, YARD_WIDTH } from '../lib/layout';
 import { AmountSwitch, type Amount } from './AmountSwitch';
 import { SafeDialog } from './SafeDialog';
 import { SaleDialog } from './SaleDialog';
@@ -41,6 +41,7 @@ interface Props {
     isPaused: boolean;
     onOpenBox: (eventId: number) => void;
     onOpenOrders: () => void;
+    onOpenMuseum: () => void;
 }
 
 /** A shorter move of the mouse is a click. In CSS pixels. */
@@ -57,7 +58,7 @@ const at = (left: number, top: number, width: number, height?: number): CSSPrope
 
 type Panel = 'safe' | 'upgrades' | 'truck' | 'market';
 
-const Content = ({ timeline, viewport, labelFont, isPaused, onOpenBox, onOpenOrders, snapshot }: Props & { snapshot: FactorySnapshot }) => {
+const Content = ({ timeline, viewport, labelFont, isPaused, onOpenBox, onOpenOrders, onOpenMuseum, snapshot }: Props & { snapshot: FactorySnapshot }) => {
     const { factory } = snapshot;
     const isGuest = useMe(snapshot.isSaved)?.isGuest;
     const store = useFactoryStore();
@@ -78,7 +79,8 @@ const Content = ({ timeline, viewport, labelFont, isPaused, onOpenBox, onOpenOrd
     /** What each way of selling can still take from: everything that the other one does not have. */
     const stock = { truck: takeOut(factory, market), market: takeOut(factory, truck) };
     const places = { truck: truckSlots(factory), market: Infinity };
-    const model = useWarehouseModel(factory, truck, market, useDeliveredCount());
+    const onWall = useMuseum(snapshot.isSaved).data?.pictures.map(({ type }) => type) ?? [];
+    const model = useWarehouseModel(factory, truck, market, useDeliveredCount(), onWall);
     const modelKey = JSON.stringify(model);
 
     const create = useEffectEvent(async (element: HTMLDivElement) => {
@@ -234,6 +236,7 @@ const Content = ({ timeline, viewport, labelFont, isPaused, onOpenBox, onOpenOrd
             />
             {thing('safe', model.safe.label, around(SAFE), () => setPanel('safe'))}
             {thing('upgrades', model.upgradesLabel, around(WORKBENCH), () => setPanel('upgrades'))}
+            {thing('museum', model.museum.label, around(STAND), onOpenMuseum)}
             {model.orders &&
                 thing(
                     'orders',
@@ -246,7 +249,7 @@ const Content = ({ timeline, viewport, labelFont, isPaused, onOpenBox, onOpenOrd
                     {t('guest')}
                 </p>
             )}
-            <div className="absolute flex justify-end" style={at(8, 196, YARD_WIDTH - 16)}>
+            <div className="absolute flex justify-end" style={at(8, 214, YARD_WIDTH - 16)}>
                 <AmountSwitch amount={amount} onChange={setAmount} />
             </div>
             <div className="absolute min-w-80" style={at(SALES_X, TRUCK_BUTTONS_Y, MARKET.width)}>
@@ -287,6 +290,10 @@ const Content = ({ timeline, viewport, labelFont, isPaused, onOpenBox, onOpenOrd
                     onMove={(eventId, to) => {
                         setChosen({ ...loads, [to]: setSafeItem(loads[to], eventId, true, places[to]) });
                         close();
+                    }}
+                    onHung={() => {
+                        close();
+                        onOpenMuseum();
                     }}
                     onClose={close}
                 />
