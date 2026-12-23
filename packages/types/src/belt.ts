@@ -4,7 +4,7 @@ import { eventTypeSchema } from './event';
 /** Redis channel the worker publishes belt slots to and the backend listens on. */
 export const BELT_CHANNEL = 'belt';
 
-/** One stored box: `[slot, type, eventId]`, slot is 0 to 29 within its minute. */
+/** One stored box: `[slot, type, eventId]`. The slot is counted from the start of its minute. */
 export const beltMinuteBoxSchema = z.tuple([z.number().int().min(0), eventTypeSchema, z.number().int().positive()]);
 export type BeltMinuteBox = z.infer<typeof beltMinuteBoxSchema>;
 export const beltMinuteBoxesSchema = z.array(beltMinuteBoxSchema);

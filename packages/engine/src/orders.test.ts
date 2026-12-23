@@ -138,7 +138,9 @@ describe('what is ordered', () => {
         const state = buyMachine(start, { kind: 'combiner', line: 1, slot: 1, recipe: 'digest', isFlipped: false });
         // News on one line and Wikipedia on the other: two sources are enough.
         expect(forecastSpecial(state, 'exclusive')).not.toBeNull();
-        expect(forecastSpecial(state, 'report')!.count).toBeLessThan(forecastSpecial(digests(), 'report')!.count);
+        const makesReports = (factory: FactoryState) => setCombiner(factory, { line: 1, slot: 1 }, { recipe: 'report', isFlipped: false });
+        const mixed = forecastSpecial(makesReports(state), 'digest')!;
+        expect(mixed.count).toBeLessThan(forecastSpecial(makesReports(digests()), 'digest')!.count);
     });
 });
 

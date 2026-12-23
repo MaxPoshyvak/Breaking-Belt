@@ -1,10 +1,11 @@
 import { BELT_CHANNEL, type NewEvent } from '@my-app/types';
 import type Redis from 'ioredis';
-import { WIKIPEDIA_STREAM_URL, WIKIS } from '../config/sources';
+import { WIKIPEDIA_STREAM_URL } from '../config/sources';
 import { errorText, log } from '../lib/log';
 import { pollStories } from '../sources/ai/poll';
 import { classifyChange } from '../sources/wikipedia/classify';
 import { HotTopics } from '../sources/wikipedia/hot-topics';
+import { MassAuthors } from '../sources/wikipedia/mass-authors';
 import { WikipediaStream } from '../sources/wikipedia/stream';
 import type { WorldStore } from '../store/world-store';
 import { BeltBuilder } from './belt';
@@ -21,6 +22,7 @@ export class World {
     private readonly pool = new EventPool();
     private readonly counters = new DayCounters();
     private readonly hotTopics = new HotTopics();
+    private readonly massAuthors = new MassAuthors();
     private readonly belt: BeltBuilder;
     private stream: WikipediaStream | undefined;
     /** The place in the stream as it is in the database. */
@@ -41,6 +43,7 @@ export class World {
 
     async start() {
         const now = new Date();
+        await this.store.renumberSlots(now);
         const saved = await this.store.getPosition();
         this.savedPosition = saved?.position ?? null;
         for (const { source, title, occurredAt } of await this.store.getHotTopics(now)) {
@@ -78,7 +81,7 @@ export class World {
 
     private onChange(data: string) {
         this.received += 1;
-        const result = classifyChange(data, WIKIS, this.hotTopics);
+        const result = classifyChange(data, this.hotTopics, this.massAuthors);
         if (result.status === 'bad') this.bad += 1;
         if (result.status === 'ok') for (const event of result.events) this.accept(event);
     }

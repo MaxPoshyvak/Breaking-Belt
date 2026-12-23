@@ -30,7 +30,7 @@ describe.skipIf(!databaseUrl)('world store', () => {
         const first = await store.placeBox(MINUTE, 0, event);
         const second = await store.placeBox(MINUTE, 4, { ...event, type: 'big_edit' });
         expect(await prisma.beltMinute.findMany()).toEqual([
-            { minute: MINUTE, boxes: [[0, 'edit', first!], [4, 'big_edit', second!]] },
+            { minute: MINUTE, slotSeconds: 1, boxes: [[0, 'edit', first!], [4, 'big_edit', second!]] },
         ]);
         expect(await prisma.event.findUnique({ where: { id: first! } })).toMatchObject({
             title: event.title,
@@ -44,6 +44,21 @@ describe.skipIf(!databaseUrl)('world store', () => {
         expect(results.filter((id) => id !== null)).toHaveLength(1);
         const minute = await prisma.beltMinute.findUniqueOrThrow({ where: { minute: MINUTE } });
         expect(minute.boxes).toHaveLength(2);
+    });
+
+    test('minutes that were started by the slower belt get the new places, older ones stay', async () => {
+        const at = (minutes: number) => new Date(MINUTE.getTime() + minutes * 60_000);
+        const boxes = [[0, 'edit', 1], [7, 'edit', 2]];
+        await prisma.beltMinute.createMany({ data: [-1, 0, 1].map((minutes) => ({ minute: at(minutes), slotSeconds: 2, boxes })) });
+        await store.renumberSlots(at(0.5));
+        await store.renumberSlots(at(0.5));
+        const id = await store.placeBox(MINUTE, 40, event);
+        const moved = [[0, 'edit', 1], [14, 'edit', 2]];
+        expect(await prisma.beltMinute.findMany({ orderBy: { minute: 'asc' } })).toEqual([
+            { minute: at(-1), slotSeconds: 2, boxes },
+            { minute: at(0), slotSeconds: 1, boxes: [...moved, [40, 'edit', id!]] },
+            { minute: at(1), slotSeconds: 1, boxes: moved },
+        ]);
     });
 
     test('the same story from two sources gives one event', async () => {

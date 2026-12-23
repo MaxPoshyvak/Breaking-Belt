@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:test';
-import { createStarterFactory, slotPosition } from '@my-app/engine';
+import { createStarterFactory, SLOT_MS, slotPosition } from '@my-app/engine';
 import { toRows } from '@my-app/database';
 import type { EventType, LineFilter } from '@my-app/types';
 import en from '../messages/en.json';
@@ -133,10 +133,10 @@ describe.skipIf(!databaseUrl)('notices', () => {
         });
         return id;
     };
-    /** Puts boxes on the belt, 2 seconds apart, the first one at the given moment. */
+    /** Puts boxes on the belt, one after another, the first one at the given moment. */
     const addBoxes = async (at: Date, types: EventType[], title = 'Kyiv') => {
         for (const [index, type] of types.entries()) {
-            const { minute, slot } = slotPosition(at.getTime() + index * 2000);
+            const { minute, slot } = slotPosition(at.getTime() + index * SLOT_MS);
             const source = type.startsWith('ai_') ? 'openai' : 'enwiki';
             const url = 'https://en.wikipedia.org/wiki/Kyiv';
             const id = await world.placeBox(new Date(minute), slot, { type, source, title, url, occurredAt: at, meta: {} });
@@ -208,8 +208,8 @@ describe.skipIf(!databaseUrl)('notices', () => {
         await notifier.sendDigests(EVENING);
         expect(sent).toHaveLength(1);
         expect(sent[0]!.text).toContain('Small edits: 30');
-        // 12 at the start, and the arm takes 6 of the 30.
-        expect(sent[0]!.text).toMatch(/Warehouse: 18\/100\./);
+        // 12 at the start, and the arm takes 3 of the 30.
+        expect(sent[0]!.text).toMatch(/Warehouse: 15\/100\./);
         expect(await read()).toEqual(before);
     });
 

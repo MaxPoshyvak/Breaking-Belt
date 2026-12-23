@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { isSourceUrl } from './event';
+import { isSourceUrl, wikiLanguage } from './event';
 
 test('accepts known sources and their subdomains', () => {
     expect(isSourceUrl('https://uk.wikipedia.org/wiki/%D0%9A%D0%B8%D1%97%D0%B2')).toBe(true);
@@ -16,4 +16,12 @@ test.each([
     'not a url',
 ])('rejects %s', (url) => {
     expect(isSourceUrl(url)).toBe(false);
+});
+
+test('every Wikipedia has a name for its language, also the ones with unusual ids', () => {
+    expect(wikiLanguage('ukwiki', 'en')).toBe('Ukrainian');
+    expect(wikiLanguage('be_x_oldwiki', 'en')).toBe('Belarusian');
+    expect(wikiLanguage('zh_yuewiki', 'uk').toLowerCase()).toBe('кантонська');
+    // A code that is not valid at all.
+    expect(wikiLanguage('a_b_cwiki', 'en')).toBe('a-b-c');
 });

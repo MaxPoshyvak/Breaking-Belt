@@ -1,4 +1,4 @@
-import type { Combiner, FactoryState, GoodsType, PackKey, Stack } from '@my-app/types';
+import type { Combiner, FactoryMachine, FactoryState, GoodsType, PackBuffer, PackKey, Stack } from '@my-app/types';
 import { COMBINER, LINES, PACKER, SCANNER } from './balance';
 import { isProduct, machineAt, partLine, recipeOf } from './machines';
 import { freeSlots, keptSlots } from './warehouse';
@@ -44,10 +44,9 @@ export const travel = (
         return freeSlots(state) > 0 ? { steps: NO_STEPS, stored, apply: () => state } : null;
     }
     const steps: Step[] = [];
-    let { machines, lines } = state;
-    const change = (old: FactoryState['machines'][number], next: typeof old) => {
-        machines = machines.map((one) => (one === old ? next : one));
-    };
+    // Most trips are only tried, so nothing is copied before `apply`.
+    const changed = new Map<FactoryMachine, FactoryMachine>();
+    let buffer: { line: number; packBuffer: PackBuffer } | null = null;
     let goods: Goods = { type, scanned: false, packed: false };
     let line = position;
     let isInside = false;
@@ -57,7 +56,7 @@ export const travel = (
         const machine = machineAt(state, { line, slot });
         const add = (did: Step['did']) => steps.push({ did, line, slot, goods });
         if (machine?.kind === 'scanner' && !goods.scanned && !goods.packed && isReady(machine.readyAt)) {
-            change(machine, { ...machine, readyAt: at + scanCooldownMs });
+            changed.set(machine, { ...machine, readyAt: at + scanCooldownMs });
             goods = { ...goods, scanned: true };
             add('scan');
         } else if (machine?.kind === 'combiner' && !goods.scanned && !goods.packed) {
@@ -67,31 +66,34 @@ export const travel = (
             const trays: Combiner['trays'] = [...machine.trays];
             trays[part] += 1;
             if (trays[0] >= parts[0].count && trays[1] >= parts[1].count) {
-                change(machine, { ...machine, trays: [trays[0] - parts[0].count, trays[1] - parts[1].count] });
+                changed.set(machine, { ...machine, trays: [trays[0] - parts[0].count, trays[1] - parts[1].count] });
                 goods = { type: machine.recipe, scanned: false, packed: false };
                 // The product always leaves on the lower line.
                 line = machine.line + 1;
                 isSurplus = false;
                 add('combine');
             } else if (trays[part] <= COMBINER.trayPlaces) {
-                change(machine, { ...machine, trays });
+                changed.set(machine, { ...machine, trays });
                 isInside = true;
                 add('tray');
             } else isSurplus = !isProduct(goods.type);
         } else if (machine?.kind === 'packer' && !goods.packed) {
             const key = packKeyOf(goods);
             const packLine = line;
-            const { [key]: old = 0, ...others } = lines.find((one) => one.position === packLine)!.packBuffer;
+            const { [key]: old = 0, ...others } = state.lines.find((one) => one.position === packLine)!.packBuffer;
             const isFull = old + 1 >= PACKER.boxes;
-            const packBuffer = isFull ? others : { ...others, [key]: old + 1 };
-            lines = lines.map((one) => (one.position === packLine ? { ...one, packBuffer } : one));
+            buffer = { line: packLine, packBuffer: isFull ? others : { ...others, [key]: old + 1 } };
             isInside = !isFull;
             if (isFull) goods = { ...goods, packed: true };
             add(isFull ? 'pack' : 'buffer');
         }
     }
     if (!isInside && freeSlots(state) <= (isSurplus ? keptSlots(state) : 0)) return null;
-    return { steps, stored: isInside ? null : goods, apply: () => ({ machines, lines }) };
+    const apply = () => ({
+        machines: changed.size > 0 ? state.machines.map((one) => changed.get(one) ?? one) : state.machines,
+        lines: state.lines.map((one) => (one.position === buffer?.line ? { ...one, packBuffer: buffer.packBuffer } : one)),
+    });
+    return { steps, stored: isInside ? null : goods, apply };
 };
 
 /** Which part of the recipe this is, or null when the combiner lets it pass. */

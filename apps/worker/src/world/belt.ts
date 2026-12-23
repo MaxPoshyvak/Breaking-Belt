@@ -12,7 +12,7 @@ export interface BeltStore {
 export type PublishSlot = (slot: BeltSlot) => Promise<void>;
 
 /**
- * Fills one place of the belt every 2 seconds, some time before a box in it can reach an arm. So browsers can show it
+ * Fills one place of the belt every second, some time before a box in it can reach an arm. So browsers can show it
  * coming, and nobody settles a slot that is still being saved. A slot that was missed is never filled later.
  */
 export class BeltBuilder {

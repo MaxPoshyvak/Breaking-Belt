@@ -63,7 +63,7 @@ test('a slot is saved first and published after that; an empty slot is published
     pool.add(event('edit', 'Kyiv'), NOW);
     await belt.fill(NOW + 6000);
     await belt.fill(NOW + 8000);
-    expect(saved).toEqual([[NOW, 3, 0]]);
+    expect(saved).toEqual([[NOW, 6, 0]]);
     expect(published).toEqual([
         { slotAt: NOW + 6000, box: { eventId: 42, type: 'edit', title: 'Kyiv' } },
         { slotAt: NOW + 8000, box: null },

@@ -17,6 +17,34 @@ export const aiSourceSchema = z.enum([
 export type AiSource = z.infer<typeof aiSourceSchema>;
 
 export const wikiIdSchema = z.string().regex(/^[a-z_]{2,20}wiki$/);
+
+/** Wikipedias whose id is not a language code that browsers know. */
+const WIKI_LANGUAGES: Readonly<Record<string, string>> = {
+    als: 'gsw',
+    'bat-smg': 'sgs',
+    'be-x-old': 'be',
+    'cbk-zam': 'cbk',
+    'fiu-vro': 'vro',
+    'map-bms': 'jv',
+    'roa-rup': 'rup',
+    'roa-tara': 'nap',
+    simple: 'en',
+    'zh-classical': 'lzh',
+    'zh-min-nan': 'nan',
+    'zh-yue': 'yue',
+};
+
+/** The name of the language of a Wikipedia such as `ukwiki`. A language without a known name keeps its code. */
+export const wikiLanguage = (wiki: string, locale: string): string => {
+    const id = wiki.replace(/wiki$/, '').replaceAll('_', '-');
+    const code = WIKI_LANGUAGES[id] ?? id;
+    try {
+        return new Intl.DisplayNames(locale, { type: 'language' }).of(code) ?? id;
+    } catch {
+        return id;
+    }
+};
+
 export const eventSourceSchema = z.union([aiSourceSchema, wikiIdSchema]);
 
 /** Boxes link only to these domains and their subdomains. */

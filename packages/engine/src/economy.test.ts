@@ -11,13 +11,13 @@ const EDITS: LineFilter = { kind: 'type', type: 'edit' };
 const stack = (count: number, packed = false) => ({ type: 'edit' as const, scanned: false, packed, count });
 const rich = (extra: Partial<FactoryState> = {}) => makeFactory({ moneyCents: 100_000_000, ...extra });
 
-test('all upgrades cost $192,330 together', () => {
+test('all upgrades cost $1,615,880 together', () => {
     const sum = (costs: readonly number[]) => costs.reduce((total, cost) => total + cost, 0);
     const lines = LINES.costs.length + 1;
     const total =
         (sum(ARM.costs) + sum(FILTER.costs)) * lines +
         [WAREHOUSE.costs, TRUCK.costs, LINE_BELT.costs, LINES.costs, PACKER.costs, SCANNER.costs, COMBINER.costs].reduce((all, costs) => all + sum(costs), 0);
-    expect(total).toBe(19_233_000);
+    expect(total).toBe(161_588_000);
 });
 
 test('the starter stock brings $42 by truck', () => {
@@ -163,10 +163,11 @@ describe('building', () => {
         expect(() => buyUpgrade(state, { kind: 'arm', line: 2 })).toThrow('LINE_NOT_FOUND');
     });
 
-    test('lines are added under the last one, three at most', () => {
-        const three = buyLine(buyLine(rich(), START), START);
-        expect(three.lines.map(({ position }) => position)).toEqual([1, 2, 3]);
-        expect(() => buyLine(three, START)).toThrow('MAX_LEVEL');
+    test('lines are added under the last one, eight at most', () => {
+        const all = LINES.costs.reduce((state) => buyLine(state, START), rich());
+        expect(all.lines.map(({ position }) => position)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+        expect(rich().moneyCents - all.moneyCents).toBe(78_340_000);
+        expect(() => buyLine(all, START)).toThrow('MAX_LEVEL');
     });
 
     test('a filter needs its level', () => {

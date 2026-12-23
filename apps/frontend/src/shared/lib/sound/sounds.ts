@@ -99,7 +99,7 @@ export const SOUNDS = {
         volume: 0.2,
         vary: 0.1,
     },
-    /** A box burns. */
+    /** A box burns. Quiet, because it happens nearly every second. */
     burn: {
         make: () =>
             mix(
@@ -111,7 +111,7 @@ export const SOUNDS = {
                 }),
                 crackles(0.8, 9, 31),
             ),
-        volume: 0.13,
+        volume: 0.09,
         vary: 0.15,
     },
     /** The packer pulls a box in. */

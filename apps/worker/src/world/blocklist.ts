@@ -11,6 +11,9 @@ const WORDS = [
     // Ukrainian
     'хуй*', 'хуєв*', 'хуяр*', 'пизд*', 'пізд*', 'єбат*', 'їбат*', 'йобан*', 'єбан*', 'виєб*', 'заєб*',
     'бля', 'бляд*', 'блять', 'курва', 'курви', 'підар*', 'підор*', 'мудак*', 'залуп*', 'порно*', 'мастурб*',
+    // Russian
+    'хуё*', 'ебат*', 'ебан*', 'ёбан*', 'выеб*', 'заеб*', 'уеб*', 'блядь', 'пидор*', 'пидар*',
+    'мастурб*', 'шлюха', 'шлюхи',
     // Czech and Polish
     'kurva', 'kurvy', 'kurwa', 'kurwy', 'píča', 'píči', 'piča', 'kokot', 'kokoti', 'mrdat', 'mrdka', 'zkurv*', 'pizda',
     'chuj', 'chuje', 'jebać', 'jebany', 'pierdol*',
@@ -21,6 +24,8 @@ const WORDS = [
     'puttana', 'puttane', 'caralho*', 'buceta*',
     // Dutch, Swedish, Finnish
     'neuken', 'fitta', 'knulla', 'vittu', 'kyrpä',
+    // Turkish, Indonesian, Romanian, Hungarian
+    'orospu*', 'amcık*', 'siktir*', 'yarrak*', 'kontol', 'memek', 'ngentot*', 'pizdă', 'futut*', 'geci', 'kurvák',
 ];
 
 const exact = new Set(WORDS.filter((word) => !word.endsWith('*')));

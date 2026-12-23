@@ -131,7 +131,7 @@ describe('scanner', () => {
 
     test('works slowly, and the rest rides on without it', () => {
         const state = makeFactory({ lines: [makeLine(1, only('edit'), { armLevel: 5 })], machines: [scanner], warehouseLevel: 5 });
-        const { state: end, catches } = run(state, Array.from({ length: 300 }, () => 'edit'), 1);
+        const { state: end, catches } = run(state, Array.from({ length: 600 }, () => 'edit'), 1);
         const scanned = end.stacks.find((stack) => stack.scanned)!.count;
         // 10 minutes of the belt.
         expect(Math.abs(scanned - 10 * SCANNER.perMinute)).toBeLessThanOrEqual(1);
@@ -169,9 +169,15 @@ describe('buying and moving', () => {
         expect(() => buyMachine(state, { kind: 'scanner', line: 2, slot: 2 })).toThrow('SLOT_TAKEN');
         expect(() => buyMachine(state, { ...order, line: 3, slot: 1 })).toThrow('NO_LINE_BELOW');
         expect(() => buyMachine(state, { ...order, line: 4, slot: 1 })).toThrow('LINE_NOT_FOUND');
-        const both = buyMachine(state, { ...order, line: 2, slot: 3 });
-        expect(nextMachineCost(both, 'combiner')).toBeNull();
-        expect(() => buyMachine(both, { ...order, line: 1, slot: 1 })).toThrow('MAX_LEVEL');
+    });
+
+    test('four combiners at most', () => {
+        const three = [makeCombiner(1, 1, 'digest'), makeCombiner(1, 2, 'digest'), makeCombiner(1, 3, 'digest')];
+        const state = factory([1, 2, 3, 4].map(() => only('edit')), three, { moneyCents: 100_000_000 });
+        const four = buyMachine(state, { ...order, line: 3, slot: 1 });
+        expect(state.moneyCents - four.moneyCents).toBe(COMBINER.costs[3]);
+        expect(nextMachineCost(four, 'combiner')).toBeNull();
+        expect(() => buyMachine(four, { ...order, line: 3, slot: 2 })).toThrow('MAX_LEVEL');
     });
 
     test('one scanner on a line', () => {

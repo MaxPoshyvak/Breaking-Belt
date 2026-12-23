@@ -1,4 +1,4 @@
-import { comparedDays, EVENT_KEEP_DAYS, GUEST_KEEP_DAYS, HISTORY_DAYS, HOT_TOPIC, nextMultiplier, PRICE_CHANGE } from '@my-app/engine';
+import { comparedDays, EVENT_KEEP_DAYS, GUEST_KEEP_DAYS, HISTORY_DAYS, HOT_TOPIC, nextMultiplier, PRICE_CHANGE, SLOT_SECONDS } from '@my-app/engine';
 import { Prisma, PrismaClient } from '@my-app/database';
 import { beltMinuteBoxesSchema, EVENT_TYPES, eventTypeSchema, type NewEvent } from '@my-app/types';
 import { PrismaPg } from '@prisma/adapter-pg';
@@ -41,8 +41,9 @@ export class WorldStore implements BeltStore {
         const rows = await this.prisma.$queryRaw<{ id: number }[]>`
             WITH event AS (${stored}),
             placed AS (
-                INSERT INTO "BeltMinute" AS belt ("minute", "boxes")
-                SELECT ${minute}, jsonb_build_array(jsonb_build_array(${slot}::int, event."type", event."id")) FROM event
+                INSERT INTO "BeltMinute" AS belt ("minute", "slotSeconds", "boxes")
+                SELECT ${minute}, ${SLOT_SECONDS}::int, jsonb_build_array(jsonb_build_array(${slot}::int, event."type", event."id"))
+                FROM event
                 ON CONFLICT ("minute") DO UPDATE SET "boxes" = belt."boxes" || EXCLUDED."boxes"
                 WHERE NOT EXISTS (
                     SELECT 1 FROM jsonb_array_elements(belt."boxes") AS box WHERE (box->>0)::int = ${slot}
@@ -51,6 +52,19 @@ export class WorldStore implements BeltStore {
             )
             SELECT event."id" FROM event, placed`;
         return rows[0]?.id ?? null;
+    }
+
+    /**
+     * After the belt has got faster, the minutes that are being filled now may still have the old slots. They get the
+     * new numbers, so one minute never mixes both. Older minutes stay as they are.
+     */
+    async renumberSlots(now: Date): Promise<void> {
+        await this.prisma.$executeRaw`
+            UPDATE "BeltMinute" AS belt SET "slotSeconds" = ${SLOT_SECONDS}::int, "boxes" = (
+                SELECT COALESCE(jsonb_agg(jsonb_set(box, '{0}', to_jsonb((box->>0)::int * belt."slotSeconds" / ${SLOT_SECONDS}::int))), '[]')
+                FROM jsonb_array_elements(belt."boxes") AS box
+            )
+            WHERE "minute" > ${new Date(now.getTime() - 60_000)} AND "slotSeconds" <> ${SLOT_SECONDS}::int`;
     }
 
     /** Saves an AI story. Returns null when the same story is already known. */

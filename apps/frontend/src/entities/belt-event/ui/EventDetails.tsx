@@ -1,6 +1,6 @@
 'use client';
 
-import { aiSourceSchema, type EventCard } from '@my-app/types';
+import { aiSourceSchema, wikiLanguage, type EventCard } from '@my-app/types';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import { ApiError } from '@/shared/api/apiClient';
 import { useGetEvent } from '../hooks/useGetEvent';
@@ -10,9 +10,7 @@ const useSourceName = () => {
     const locale = useLocale();
     return (source: string): string => {
         const ai = aiSourceSchema.safeParse(source);
-        if (ai.success) return t(ai.data);
-        const code = source.replace(/wiki$/, '').replaceAll('_', '-');
-        return t('wikipedia', { language: new Intl.DisplayNames(locale, { type: 'language' }).of(code) ?? code });
+        return ai.success ? t(ai.data) : t('wikipedia', { language: wikiLanguage(source, locale) });
     };
 };
 
@@ -62,7 +60,7 @@ export const EventDetails = ({ id, titleId, kept }: Props) => {
     if (error && kept) {
         return (
             <>
-                <h2 id={titleId} className={`${TITLE} ${BESIDE_CROSS}`}>
+                <h2 id={titleId} dir="auto" className={`${TITLE} ${BESIDE_CROSS}`}>
                     {kept.title}
                 </h2>
                 <a href={kept.url} target="_blank" rel="noopener noreferrer" className={LINK}>
@@ -83,7 +81,7 @@ export const EventDetails = ({ id, titleId, kept }: Props) => {
     return (
         <>
             <p className={`font-semibold text-money ${BESIDE_CROSS}`}>{tType(event.type)}</p>
-            <h2 id={titleId} className={TITLE}>
+            <h2 id={titleId} dir="auto" className={TITLE}>
                 {event.title}
             </h2>
             <p>

@@ -3,7 +3,7 @@ import { EVENT_TYPES, type EventType, type FactoryState, type LineFilter } from 
 import { ARM, PACKER, SAFE_PLACES, WAREHOUSE } from './balance';
 import { SLOT_MS } from './belt';
 import { typesOf, type KeywordMatches } from './filter';
-import { areLinesStopped, armPerMinute, lineDelayMs, MAX_LINES, settle } from './settle';
+import { areLinesStopped, armPerMinute, BeltPart, lineDelayMs, MAX_LINES, settle } from './settle';
 import { createRandom, makeBelt, makeFactory, makeLine, randomMachines, START } from './testing';
 import { travel } from './travel';
 import { countSlots, isLineStopped } from './warehouse';
@@ -21,7 +21,7 @@ const after = (slots: number) => START + slots * SLOT_MS + HOUR;
 describe('arms', () => {
     test.each(ARM.perMinute.map((rate, index) => [rate, index + 1]))('%d boxes a minute on average', (rate, armLevel) => {
         const state = makeFactory({ warehouseLevel: 5, lines: [makeLine(1, WIKI, { armLevel })] });
-        const belt = fill('edit', 1800);
+        const belt = fill('edit', HOUR / SLOT_MS);
         // The first box reaches the arm after the way up from the lowest line.
         const { catches } = settle(state, belt, NONE, START + lineDelayMs(1) + HOUR - 1);
         expect(armPerMinute(armLevel)).toBe(rate);
@@ -129,7 +129,7 @@ describe('warehouse and packer', () => {
 
     test('ten boxes of one type become a pack that takes one slot', () => {
         const state = makeFactory({ lines: [makeLine(1, EDITS)], machines: packer });
-        const { state: end, catches } = settle(state, fill('edit', 300), NONE, after(300));
+        const { state: end, catches } = settle(state, fill('edit', 600), NONE, after(600));
         const packs = Math.floor(catches.length / PACKER.boxes);
         expect(packs).toBeGreaterThan(3);
         expect(end.stacks).toEqual([{ type: 'edit', scanned: false, packed: true, count: packs }]);
@@ -153,6 +153,29 @@ describe('warehouse and packer', () => {
         expect(end.lines[0]!.packBuffer).toEqual({ edit: PACKER.boxes - 1 });
         expect(end.stacks).toEqual(full.stacks);
         expect(isLineStopped(end, end.lines[0]!)).toBe(true);
+    });
+});
+
+test('a line that only a busy scanner could help is stopped, because nothing makes the scanner busy again', () => {
+    const state = makeFactory({
+        ...full,
+        lines: [makeLine(1, EDITS, { packBuffer: { 'edit:scanned': PACKER.boxes - 1 } })],
+        machines: [{ kind: 'scanner', line: 1, slot: 1, readyAt: START - 1 }, { kind: 'packer', line: 1, slot: 2 }],
+    });
+    expect(areLinesStopped(state)).toBe(true);
+    const busy = { ...state, machines: [{ kind: 'scanner' as const, line: 1, slot: 1, readyAt: START + 1 }, state.machines[1]!] };
+    expect(areLinesStopped(busy)).toBe(false);
+});
+
+describe('BeltPart', () => {
+    test('works like a map, and leaves out what is outside of it', () => {
+        const boxes = [...fill('edit', 5), [START + 5 * SLOT_MS, { type: 'ai_release', eventId: 9 }]] as const;
+        const part = new BeltPart(START + SLOT_MS, START + 5 * SLOT_MS);
+        for (const [slotAt, { type, eventId }] of boxes) part.set(slotAt, type, eventId);
+        expect([...part]).toEqual(boxes.slice(1).map(([slotAt, box]) => [slotAt, box]));
+        expect([part.get(START), part.get(START + 6 * SLOT_MS)]).toEqual([undefined, undefined]);
+        part.keep((type) => type === 'ai_release');
+        expect([...part]).toEqual([[START + 5 * SLOT_MS, { type: 'ai_release', eventId: 9 }]]);
     });
 });
 
@@ -262,5 +285,5 @@ describe('time', () => {
             expect(catches, `seed ${seed}`).toEqual(once.catches);
         }
         expect(stops).toBeGreaterThan(10);
-    });
+    }, 60_000);
 });

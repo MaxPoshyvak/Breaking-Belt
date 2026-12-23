@@ -22,7 +22,6 @@ export type WikimediaChange = z.infer<typeof wikimediaChangeSchema>;
 /** The few fields that decide whether an event concerns us at all, read before the full check. */
 export const wikimediaHeadSchema = z.object({
     type: z.string(),
-    wiki: z.string().optional(),
     namespace: z.number().optional(),
     bot: z.boolean().optional(),
     meta: z.object({ domain: z.string().optional() }),
