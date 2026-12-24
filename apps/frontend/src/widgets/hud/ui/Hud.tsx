@@ -20,6 +20,8 @@ interface Props {
     /** The belt can not be reached right now. */
     isLost: boolean;
     isWarehouseOpen: boolean;
+    /** The player is putting a machine somewhere, and the hint about it stands in the place of the notices. */
+    isMoving: boolean;
     onToggleWarehouse: () => void;
     onOpenBox: (eventId: number) => void;
     onOpenSignIn: (reason: SignInReason) => void;
@@ -28,9 +30,15 @@ interface Props {
 
 /** News about a rare box or a new order stay this long. */
 const NEWS_MS = 60_000;
-const NOTICE = 'flex items-center gap-3 bg-notice px-4 py-2 font-semibold phone:px-3 phone:py-1.5 phone:text-sm max-sm:*:last:ml-auto';
+const PLATE = 'pointer-events-auto flex min-w-0 items-center gap-3 bg-notice px-3 py-1 font-semibold';
+/** One low plate in a row. A long text is cut, so that all of them stay above the first line. */
+const NOTICE = `${PLATE} text-sm max-sm:*:last:ml-auto`;
+/** Something went wrong, and the player has to read it whole. */
+const PROBLEM = `${PLATE} max-w-120 px-4 py-2 phone:px-3 phone:py-1.5 phone:text-sm max-sm:*:last:ml-auto`;
+/** Buttons of a notice are as low as the notice. */
+const SMALL = 'shrink-0 whitespace-nowrap px-3 py-1';
 
-export const Hud = ({ isLost, isWarehouseOpen, onToggleWarehouse, onOpenBox, onOpenSignIn, onOpenOrders }: Props) => {
+export const Hud = ({ isLost, isWarehouseOpen, isMoving, onToggleWarehouse, onOpenBox, onOpenSignIn, onOpenOrders }: Props) => {
     const [isSettingsOpen, setIsSettingsOpen] = useState(false);
     const tMeta = useTranslations('meta');
     const t = useTranslations('hud');
@@ -50,6 +58,7 @@ export const Hud = ({ isLost, isWarehouseOpen, onToggleWarehouse, onOpenBox, onO
     // Everything may wait for the orders, then there is nothing to send.
     const canSell =
         factory && isTruckHere(factory, factory.settledAt) && pickBest(factory, snapshot.multipliers, 'truck').length > 0;
+    const isFull = factory && freeSlots(factory) <= 0;
     const orderText = useOrderText();
     const orders = factory?.orders.open ?? [];
     const readyOrder = factory && orders.find((order) => isOrderReady(factory, order));
@@ -65,7 +74,7 @@ export const Hud = ({ isLost, isWarehouseOpen, onToggleWarehouse, onOpenBox, onO
                         <span className="sr-only">{t('money')} </span>
                         {factory && <Balance cents={factory.moneyCents} />}
                     </p>
-                    <h1 className="font-logo text-base max-lg:sr-only">{tMeta('title')}</h1>
+                    <h1 className="font-logo text-base whitespace-nowrap max-xl:sr-only">{tMeta('title')}</h1>
                     <div className="col-start-3 flex items-center justify-end gap-2">
                         {factory && hasOrders(factory) && (
                             <Button
@@ -104,49 +113,61 @@ export const Hud = ({ isLost, isWarehouseOpen, onToggleWarehouse, onOpenBox, onO
                     </div>
                 </Plate>
             </header>
+            {/* Above the first line, to the right of the chimney. On a phone it is a column at the bottom. */}
             <div
                 role="status"
-                className="fixed top-[calc(var(--spacing-hud)+0.75rem)] right-4 z-10 flex flex-col items-end gap-2 phone:top-auto phone:right-2 sm:phone:bottom-2 max-sm:left-2 max-sm:bottom-[calc(var(--spacing-tabs)+0.5rem)] max-sm:items-stretch"
+                className="pointer-events-none fixed top-[calc(var(--spacing-hud)+0.5rem)] right-4 left-[calc(var(--u)*128)] z-10 flex flex-col items-end gap-2 phone:top-auto phone:right-2 low:bottom-2 max-sm:bottom-[calc(var(--spacing-tabs)+0.5rem)] max-sm:left-2 max-sm:items-stretch"
             >
-                {isLost && <Plate className={NOTICE}>{t('reconnecting')}</Plate>}
-                <SignInProblem className={`${NOTICE} max-w-120`} />
-                <SaleProblem className={`${NOTICE} max-w-120`} />
-                {isBotBlocked && (
-                    <Plate className={`${NOTICE} max-w-120`}>
-                        {t('botBlocked')}
-                        {/* Another sign-in with Telegram allows the bot to write again. */}
-                        <Button className="shrink-0" aria-haspopup="dialog" onClick={() => onOpenSignIn('notifier')}>
-                            {t('turnOn')}
-                        </Button>
-                    </Plate>
+                {!isMoving && (
+                    <div className="flex max-w-full justify-end gap-2 phone:flex-col low:items-end xl:flex-wrap">
+                        {isLost && <Plate className={NOTICE}>{t('reconnecting')}</Plate>}
+                        {/* About the machines of the factory, so it does not cover the truck in the warehouse. */}
+                        {!isWarehouseOpen && isBotBlocked && (
+                            <Plate className={NOTICE}>
+                                <span className="truncate phone:whitespace-normal" title={t('botBlocked')}>
+                                    {t('botBlocked')}
+                                </span>
+                                {/* Another sign-in with Telegram allows the bot to write again. */}
+                                <Button className={SMALL} aria-haspopup="dialog" onClick={() => onOpenSignIn('notifier')}>
+                                    {t('turnOn')}
+                                </Button>
+                            </Plate>
+                        )}
+                        {/* In the warehouse the safe itself shows it. */}
+                        {!isWarehouseOpen && rare && (
+                            <Plate className={NOTICE}>
+                                <span className="max-w-80 min-w-0 truncate">{t('rareCaught', { title: rareTitle ?? '' })}</span>
+                                <Button className={SMALL} onClick={() => onOpenBox(rare.eventId)}>
+                                    {t('look')}
+                                </Button>
+                            </Plate>
+                        )}
+                        {/* In the warehouse the second truck shows it. */}
+                        {!isWarehouseOpen && orderNews && (
+                            // The button is yellow all the time while an order is ready, and here is little room for the same news.
+                            <Plate className={`${NOTICE} ${readyOrder ? 'max-xl:hidden low:hidden' : ''}`}>
+                                <span className="max-w-80 min-w-0 truncate">
+                                    {t(readyOrder ? 'orderReady' : 'orderNew', { goods: orderText(orderNews) })}
+                                </span>
+                                <Button className={SMALL} aria-haspopup="dialog" onClick={onOpenOrders}>
+                                    {t('look')}
+                                </Button>
+                            </Plate>
+                        )}
+                        {/* Selling is what helps when the warehouse is full, so both are one notice. */}
+                        {!isWarehouseOpen && (isFull || canSell) && (
+                            <Plate className={`${NOTICE} ${canSell ? 'shrink-0' : ''}`}>
+                                {canSell && <span aria-hidden className="h-4 w-2.5 shrink-0 bg-money" />}
+                                <span className={canSell ? 'whitespace-nowrap' : 'truncate phone:whitespace-normal'}>
+                                    {t(!isFull ? 'truckWaiting' : canSell ? 'fullShort' : 'full')}
+                                </span>
+                                {canSell && <SellBestButton className={SMALL} />}
+                            </Plate>
+                        )}
+                    </div>
                 )}
-                {/* In the warehouse the safe itself shows it. */}
-                {!isWarehouseOpen && rare && (
-                    <Plate className={NOTICE}>
-                        <span className="max-w-80 truncate">{t('rareCaught', { title: rareTitle ?? '' })}</span>
-                        <Button onClick={() => onOpenBox(rare.eventId)}>{t('look')}</Button>
-                    </Plate>
-                )}
-                {/* In the warehouse the second truck shows it. */}
-                {!isWarehouseOpen && orderNews && (
-                    // The button of a phone is always near and yellow all the time while an order is ready.
-                    <Plate className={`${NOTICE} ${readyOrder ? 'phone:hidden' : ''}`}>
-                        <span className="max-w-120 truncate">
-                            {t(readyOrder ? 'orderReady' : 'orderNew', { goods: orderText(orderNews) })}
-                        </span>
-                        <Button className="shrink-0" aria-haspopup="dialog" onClick={onOpenOrders}>
-                            {t('look')}
-                        </Button>
-                    </Plate>
-                )}
-                {!isWarehouseOpen && factory && freeSlots(factory) <= 0 && <Plate className={NOTICE}>{t('full')}</Plate>}
-                {!isWarehouseOpen && canSell && (
-                    <Plate className={NOTICE}>
-                        <span aria-hidden className="h-4 w-2.5 bg-money" />
-                        {t('truckWaiting')}
-                        <SellBestButton />
-                    </Plate>
-                )}
+                <SignInProblem className={PROBLEM} />
+                <SaleProblem className={PROBLEM} />
             </div>
             <PhoneTabs isWarehouseOpen={isWarehouseOpen} onToggleWarehouse={onToggleWarehouse} onOpenOrders={onOpenOrders} />
             {isSettingsOpen && <SettingsDialog me={me} onClose={() => setIsSettingsOpen(false)} />}

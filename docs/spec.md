@@ -47,7 +47,10 @@ Line 1 with a level 1 arm and filter set to Wikipedia, three empty machine slots
 - An empty slot shows `+` and opens the machine picker: a card for every machine with a picture, what it does and its main effect. It fits on a laptop screen without scrolling.
 - Every window has a cross at the top right. The cross and the title stay in sight while the rest scrolls.
 - When a line takes nothing, a short note stands under its sign, never over a machine: "Arm is waiting" or "Warehouse is full". Pointing at it says why, the windows of the line and of the combiner say it in full.
+- The sign of a line has its number and what its arm takes: a name, or small pictures of the boxes when there are several, then the words of the filter in yellow. What does not fit is `+2` and dots.
 - HUD: money, orders (from the second line on, yellow when one can be delivered), warehouse fill, small notices ("Truck is waiting", a new or a ready order), one settings button.
+- Notices stand in low plates side by side above the first line, never over its machines. A full warehouse and the button that sells are one notice. While a machine is being moved they are gone. In a window narrower than 1280 pixels a ready order has no notice, its button is yellow.
+- After an absence a window says how many boxes were caught, what they bring, the rare ones by name, and that the warehouse is full, if it is.
 
 ### Warehouse (to the right of the factory, same page)
 
@@ -55,6 +58,7 @@ Line 1 with a level 1 arm and filter set to Wikipedia, three empty machine slots
 - Goods are sold on the right: the truck, the counter of the black market and, from the second line on, the smaller truck for orders. A click on it opens the orders.
 - One click or one drag moves 1, 10 or all boxes of a kind; the player chooses how many. A click carries boxes to the truck, or to the black market while there is no truck. Nothing is sold before the player presses the button.
 - The truck can be loaded only while it is here.
+- "Choose by hand" lists everything in stock with the price of one thing for the chosen way to sell, and shows the sum at the bottom.
 - "Load best" fills the truck with the most valuable stacks. Loading is client-side until the player presses "Send".
 - **The look of this screen may change later.** Keep the warehouse scene replaceable: no game logic or price math in it.
 
@@ -64,7 +68,8 @@ The same game in the browser, with the same rules. A window narrower than 640 or
 
 - **Upright:** the whole width of the factory fits the screen, with all three machine slots, and it scrolls down. Two screens and the orders are buttons at the bottom, the settings are a gear at the top. Notices stand above the buttons. A ready order has no notice, because its button is yellow and always in sight.
 - **Upright, warehouse:** from top to bottom: the rack, how many boxes to take, the truck, the black market, the second truck. The truck and its buttons are in reach without scrolling on most phones.
-- **On its side:** the same picture as on a computer, a little closer, and both screens scroll down. Notices stand at the bottom right.
+- **On its side:** the same picture as on a computer, a little closer, and both screens scroll down. Notices stand at the bottom right. The title and the buttons of a window are lower than usual, so more of its content is seen.
+- In the window of a packer the filter is offered above the shelves. On a computer it stands under them.
 - A finger does everything the mouse does:
   - a tap on a box or near it opens its card, and the sign with the price stays at the box until the card is closed. The card takes the half of the screen where the box is not;
   - a tap on "Arm is waiting" opens the window of the line, which says why in full;
@@ -262,7 +267,7 @@ Three slots per line, processed left to right.
 
 The front page and the sensation need two combiners in a row: the first one, for example, on lines 1 and 2, the second one on lines 2 and 3, further right. A row can also go up, when the first one sends its product to the upper line. The multiplier counts once, on today's prices of all the boxes inside: the multiplier of the first product is not added.
 
-The game says what is missing: the window of the combiner lists first the recipes that the lines can already make, and shows which line has to catch what.
+The game says what is missing: the window of the combiner lists first the recipes that the lines can already make, and shows which line has to catch what. It also warns when the arm takes a part only by the words in its filter, because then few of them come.
 
 ### Scanner and packer
 

@@ -8,7 +8,7 @@ import { Button } from '@/shared/ui/Button';
 import { useSellBoxes } from '../hooks/useSellBoxes';
 
 /** One click: the most valuable boxes go into the truck and the truck leaves. */
-export const SellBestButton = () => {
+export const SellBestButton = ({ className = '' }: { className?: string }) => {
     const t = useTranslations('hud');
     const money = useMoney();
     const snapshot = useFactory();
@@ -17,7 +17,7 @@ export const SellBestButton = () => {
     const { factory, multipliers } = snapshot;
     const amount = totalValue(pickBest(factory, multipliers, 'truck'), multipliers, 'truck');
     return (
-        <Button className="text-money" disabled={isPending} onClick={() => sell({ via: 'truck', stacks: 'best' })}>
+        <Button className={`text-money ${className}`} disabled={isPending} onClick={() => sell({ via: 'truck', stacks: 'best' })}>
             {t('sellBest', { amount: money(amount) })}
         </Button>
     );

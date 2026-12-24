@@ -125,7 +125,10 @@ export const MachineInfo = ({ machine, isConnected, onConnect, ...props }: Machi
                 </div>
                 <div className="flex min-w-0 flex-col gap-3">
                     {!choice.isBought && own}
-                    <MachineFilterCard machine={machine} factory={factory} actions={actions} choice={choice} />
+                    {/* Many shelves on a phone would push the offer far down. */}
+                    <div className={choice.isBought ? '' : 'phone:order-first'}>
+                        <MachineFilterCard machine={machine} factory={factory} actions={actions} choice={choice} />
+                    </div>
                 </div>
             </div>
             {footer}

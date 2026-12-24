@@ -5,6 +5,7 @@ import {
     bestFlip,
     COMBINER,
     isProduct,
+    keywordsOf,
     nextMachineCost,
     outputLine,
     partProblems,
@@ -23,7 +24,7 @@ import {
     type MachinePlace,
     type ProductType,
 } from '@my-app/types';
-import { useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 import { useId, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { GoodsIcon } from '@/entities/belt-event';
@@ -85,6 +86,7 @@ export const CombinerForm = ({ combiner, onBack, ...props }: Props) => {
     const nameOf = useGoodsName();
     const { textOf } = useMachineText();
     const money = useMoney();
+    const format = useFormatter();
     const id = useId();
     const factory = without(whole, combiner);
     const choices = combiner ? [] : combinerPlaces(factory, pressed);
@@ -121,6 +123,11 @@ export const CombinerForm = ({ combiner, onBack, ...props }: Props) => {
             : actions.place({ kind: 'combiner', ...place, ...settings }, onClose),
     );
 
+    /** With words in its filter the arm lets most of these boxes go by. */
+    const wordsOf = (line: number) => {
+        const filter = factory.lines.find(({ position }) => position === line)?.filter;
+        return filter ? keywordsOf(filter) : [];
+    };
     const explain = ({ type, line, reason }: PartProblem): string => {
         const name = nameOf({ type });
         if (reason === 'filter') return t('problem.filter', { line, name });
@@ -184,16 +191,19 @@ export const CombinerForm = ({ combiner, onBack, ...props }: Props) => {
                                 .toSorted((a, b) => a.line - b.line)
                                 .map(({ type, count, line }) => {
                                     const problem = problems.find((one) => one.type === type);
+                                    const words = isProduct(type) ? [] : wordsOf(line);
                                     return (
                                         <li key={type} className="flex items-start gap-3">
                                             <LineBadge line={line} />
                                             <GoodsIcon type={type} />
                                             <div className="min-w-0 flex-1">
                                                 <p className="font-semibold">{t('part', { count, name: nameOf({ type }) })}</p>
-                                                <Note kind={problem ? 'warning' : 'done'} className="text-sm">
-                                                    {problem ? explain(problem) : t(isProduct(type) ? 'isMade' : 'isCaught')}
+                                                <Note kind={problem || words.length > 0 ? 'warning' : 'done'} className="text-sm">
+                                                    {problem && explain(problem)}
+                                                    {!problem && words.length > 0 && t('isCaughtByWords', { words: format.list(words) })}
+                                                    {!problem && words.length === 0 && t(isProduct(type) ? 'isMade' : 'isCaught')}
                                                 </Note>
-                                                {combiner && problem?.reason === 'filter' && (
+                                                {combiner && (problem ? problem.reason === 'filter' : words.length > 0) && (
                                                     <Button className="mt-1.5 px-3 text-sm" onClick={() => onOpenLine(line)}>
                                                         {t('openLine', { line })}
                                                     </Button>
@@ -278,7 +288,7 @@ export const CombinerForm = ({ combiner, onBack, ...props }: Props) => {
                     {combiner ? (
                         <>
                             <MachineActions {...props} machine={combiner} />
-                            <Button type="submit" className="py-2.5 text-money max-sm:w-full" disabled={!isNew || actions.isPending}>
+                            <Button type="submit" className="ml-auto py-2.5 text-money low:py-1.5 max-sm:w-full" disabled={!isNew || actions.isPending}>
                                 {t('apply')}
                             </Button>
                         </>

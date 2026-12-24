@@ -8,6 +8,7 @@ import type { Part } from '@/shared/lib/pixi/highlight';
 import { type TextureCache, toTexture } from '@/shared/lib/pixi/texture';
 import { ARM_OFFSET, CLAW, clawAt, drawArmBase, drawArmPoses, heldBox, paintOf } from './arm';
 import { armTarget, stepArm, SWING_MS } from './arm-motion';
+import { drawLineSign, type SignPictures } from './line-sign';
 import { ARM_BASE, DROP_X, LINE_BELT, lineY, MACHINE, SIGN, type FactoryLayout } from './layout';
 import { SCAN_MS, seenInPacker, seenInTrays, type Pending, type Tray } from './work-motion';
 
@@ -30,7 +31,10 @@ export type MachineModel =
 /** What the scene shows on one line. The texts are ready to draw. */
 export interface LineModel {
     position: number;
+    /** What the arm takes, in words. */
     label: string;
+    /** Stand on the sign instead of the words. */
+    pictures: SignPictures | null;
     /** A note under the sign: why the arm takes nothing. Null when it works. */
     stopLabel: string | null;
     /** A short why, for the player who points at the note. The window of the line says more. */
@@ -217,11 +221,17 @@ export class LineView {
         const { signWidth, longSignWidth } = this.layout;
         const [first] = model.slots;
         const isTallNear = first?.kind === 'combiner' && !first.isLower;
-        const sign = (text: string, maxWidth: number, color?: string) =>
-            this.texts.get(`${color} ${maxWidth} ${text}`, () => drawSign(text, this.labelFont, { color, maxWidth }));
-        this.sign.texture = sign(`${model.position} ${model.label}`, isTallNear ? signWidth : longSignWidth);
+        const lineSignWidth = isTallNear ? signWidth : longSignWidth;
+        const signKey = JSON.stringify([model.position, model.label, model.pictures, lineSignWidth]);
+        this.sign.texture = this.texts.get(signKey, () =>
+            drawLineSign(model.position, model.label, model.pictures, this.labelFont, lineSignWidth),
+        );
         this.stopSign.visible = model.stopLabel !== null;
-        if (model.stopLabel !== null) this.stopSign.texture = sign(model.stopLabel, signWidth, model.isStopped ? '#814730' : '#4a422c');
+        if (model.stopLabel !== null) {
+            const text = model.stopLabel;
+            const color = model.isStopped ? '#814730' : '#4a422c';
+            this.stopSign.texture = this.texts.get(`${color} ${text}`, () => drawSign(text, this.labelFont, { color, maxWidth: signWidth }));
+        }
 
         model.slots.forEach((slot, index) => {
             const machine = this.machines[index]!;

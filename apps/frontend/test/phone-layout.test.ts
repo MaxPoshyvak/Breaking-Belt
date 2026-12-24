@@ -52,6 +52,22 @@ describe.each(upright)('phone %i×%i at %d', (width, height, ratio) => {
     });
 });
 
+test.each([
+    [1024, 768, 1],
+    [1180, 720, 1],
+    [960, 640, 2],
+])('small window %i×%i at %d: the buttons of the warehouse cover nothing', (width, height, ratio) => {
+    const view = fitViewport(width, height, ratio);
+    const layout = warehouseLayout(view);
+    const toArt = (px: number) => px / view.unit;
+    // The buttons are 40 CSS pixels high, and the two rows under the truck have a gap.
+    for (const { y } of [layout.safe, layout.workbench, layout.stand, layout.forklift, layout.tree])
+        expect(y).toBeGreaterThanOrEqual(layout.amount.y + toArt(40) - 4);
+    expect(layout.market.y).toBeGreaterThanOrEqual(layout.truckButtons.y + toArt(88));
+    expect(layout.van.y).toBeGreaterThanOrEqual(layout.marketButtons.y + toArt(40));
+    expect(toArt(320)).toBeLessThanOrEqual(view.width - layout.marketButtons.x);
+});
+
 test('on a big screen everything stands where it stood before phones', () => {
     const view = fitViewport(1440, 900, 2);
     const { left, top, bottom, machineX } = factoryLayout(view);

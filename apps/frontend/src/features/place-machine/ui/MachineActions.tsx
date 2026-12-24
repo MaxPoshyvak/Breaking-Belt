@@ -19,10 +19,10 @@ interface ActionProps {
 }
 
 const Action = ({ icon, name, note, ...props }: ActionProps) => (
-    <Button icon={icon} className="px-3 text-left max-sm:flex-1 max-sm:justify-start max-sm:px-2.5" {...props}>
-        <span className="flex flex-col leading-tight">
+    <Button icon={icon} className="px-3 text-left low:px-2.5 low:py-1 low:text-sm max-sm:flex-1 max-sm:justify-start max-sm:px-2.5" {...props}>
+        <span className="flex flex-col leading-tight low:flex-row low:items-baseline low:gap-2">
             {name}
-            <span className="text-sm font-normal text-rivet">{note}</span>
+            <span className="text-sm font-normal text-rivet low:text-xs">{note}</span>
         </span>
     </Button>
 );
@@ -41,8 +41,8 @@ export const MachineActions = ({ machine, factory, actions, onMove, onClose }: M
         const without = { ...factory, machines: factory.machines.filter((one) => one !== machine) };
         const again = (nextMachineCost(without, machine.kind) ?? 0) + machineUpgradesCost(machine);
         return (
-            <div role="alert" className="flex grow flex-wrap items-center gap-x-4 gap-y-2">
-                <p className="min-w-60 flex-1">
+            <div role="alert" className="flex grow flex-wrap items-center gap-x-4 gap-y-2 low:contents">
+                <p className="min-w-60 flex-1 low:basis-full low:text-sm low:leading-tight">
                     {refund > 0 ? t('removeText', { refund: money(refund), cost: money(again) }) : t('removeFreeText')}
                     {hasGoods && ` ${t('removeGoods')}`}
                 </p>
@@ -59,7 +59,8 @@ export const MachineActions = ({ machine, factory, actions, onMove, onClose }: M
     }
     const canMove = freePlaces(factory, machine).length > 0;
     return (
-        <div className="flex grow flex-col gap-2">
+        // On a phone on its side the button that saves stands in the same row, and the text goes under all of them.
+        <div className="flex grow flex-col gap-2 low:contents">
             <div className="flex gap-2">
                 <Action
                     icon="move"
@@ -75,7 +76,7 @@ export const MachineActions = ({ machine, factory, actions, onMove, onClose }: M
                     onClick={() => setIsAsking(true)}
                 />
             </div>
-            {machine.kind === 'packer' && hasGoods && canMove && <p className="text-sm">{t('movePackerText')}</p>}
+            {machine.kind === 'packer' && hasGoods && canMove && <p className="text-sm low:order-last low:basis-full">{t('movePackerText')}</p>}
         </div>
     );
 };

@@ -2,6 +2,8 @@
 
 /* A phone, held upright or on its side. The same sizes as in `shared/lib/pixi/viewport.ts`. */
 @custom-variant phone (@media (width < 40rem) or (height < 30rem));
+/* A phone on its side: there is little height, so everything around the content of a window is low. */
+@custom-variant low (@media (height < 30rem));
 
 /* Colors and sizes come from docs/style.md. */
 @theme {

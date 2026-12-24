@@ -33,14 +33,14 @@ test('plurals and numbers follow the language', () => {
     expect(t('event.grew', { bytes: 3 })).toBe('Тексту побільшало на 3 байти.');
     expect(t('event.grew', { bytes: 11 })).toBe('Тексту побільшало на 11 байтів.');
     expect(t('event.grew', { bytes: 12345 })).toBe('Тексту побільшало на 12\u00a0345 байтів.');
-    expect([1, 2, 5, 21, 1500].map((count) => t('away.caught', { count }))).toEqual([
-        'Руки зловили 1 коробку.',
-        'Руки зловили 2 коробки.',
-        'Руки зловили 5 коробок.',
-        'Руки зловили 21 коробку.',
-        'Руки зловили 1\u00a0500 коробок.',
+    expect([1, 2, 5, 21, 1500].map((count) => t.markup('away.caught', { count, big: (chunks) => chunks }))).toEqual([
+        'Руки зловили 1 коробку',
+        'Руки зловили 2 коробки',
+        'Руки зловили 5 коробок',
+        'Руки зловили 21 коробку',
+        'Руки зловили 1\u00a0500 коробок',
     ]);
     const e = createTranslator({ locale: 'en', messages: en });
-    expect([1, 5].map((count) => e('away.caught', { count }))).toEqual(['The arms caught 1 box.', 'The arms caught 5 boxes.']);
+    expect([1, 5].map((count) => e.markup('away.caught', { count, big: (chunks) => chunks }))).toEqual(['The arms caught 1 box', 'The arms caught 5 boxes']);
     expect(e('event.shrank', { bytes: 12345 })).toBe('The text shrank by 12,345 bytes.');
 });

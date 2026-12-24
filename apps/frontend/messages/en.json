@@ -14,6 +14,7 @@
         "rareCaught": "Rare box in the safe: {title}",
         "look": "Look",
         "full": "The warehouse is full, the lines have stopped",
+        "fullShort": "Warehouse is full",
         "sellBest": "Sell for {amount}",
         "gotIt": "Got it",
         "save": "Save the factory",
@@ -144,7 +145,6 @@
         "wikipedia": "Wikipedia",
         "ai": "AI",
         "earth": "Earth and space",
-        "several": "{count, plural, one {# type} other {# types}}",
         "withKeywords": "{types}: {keywords}",
         "title": "What the arm takes",
         "keywords": "Words in the title",
@@ -283,6 +283,7 @@
             "all": "All",
             "places": "Places in the truck: {used, number}/{total, number}",
             "sell": "Sell for {amount}",
+            "sum": "Total <money>{amount}</money>",
             "empty": "The warehouse is empty. The arms will bring more soon.",
             "done": "Done"
         },
@@ -353,9 +354,10 @@
     },
     "away": {
         "title": "While you were away",
-        "caught": "The arms caught {count, plural, one {# box} other {# boxes}}.",
+        "caught": "The arms caught <big>{count, plural, one {# box} other {# boxes}}</big>",
         "value": "By truck they bring about <money>{amount}</money>.",
-        "rare": "{count, plural, one {A rare one is among them:} other {Rare ones are among them:}}",
+        "rare": "{count, plural, one {A rare one is among them} other {Rare ones are among them}}",
+        "full": "The warehouse got full, and the lines have stopped. Sell something, and the arms go back to work.",
         "close": "To work"
     },
     "signIn": {
@@ -470,6 +472,7 @@
         "traysOut": "{count, plural, one {# part of the old recipe goes} other {# parts of the old recipe go}} to the warehouse.",
         "apply": "Apply",
         "isCaught": "The arm already takes it",
+        "isCaughtByWords": "The arm takes it, but only with the words in its filter: {words}. The rest ride past.",
         "isMade": "Already made and comes here",
         "twoSteps": "This takes two combiners. The first one stands further left on lines 1 and 2 and makes: {first}. It rides along line 2 to the second combiner on lines 2 and 3. There {extra} is added, and the result is: {product}.",
         "perProduct": "One product takes {count, number}.",

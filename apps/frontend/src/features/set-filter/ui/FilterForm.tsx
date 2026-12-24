@@ -97,7 +97,7 @@ export const FilterForm = ({ line, children }: Props) => {
                         {isApplied && <Note kind="done">{t('applied')}</Note>}
                         {isEmpty && <Note kind="warning">{t('noTypes')}</Note>}
                     </div>
-                    <Button type="submit" form={formId} className="py-2.5 text-money max-sm:w-full" disabled={!isValid || !isNew || isPending}>
+                    <Button type="submit" form={formId} className="py-2.5 text-money low:py-1.5 max-sm:w-full" disabled={!isValid || !isNew || isPending}>
                         {t('apply')}
                     </Button>
                 </div>

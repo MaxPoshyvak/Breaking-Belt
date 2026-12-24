@@ -176,10 +176,10 @@ export const drawCounter = (text: string, fontFamily: string): HTMLCanvasElement
 };
 
 /** The text as it is, or cut with an ellipsis so that it is not wider than `most`. */
-const drawShort = (text: string, fontFamily: string, most: number): HTMLCanvasElement => {
-    let label = drawText(text, fontFamily);
+export const drawShort = (text: string, fontFamily: string, most: number, color?: string): HTMLCanvasElement => {
+    let label = drawText(text, fontFamily, color);
     for (let kept = [...text].slice(0, -1); label.width > most && kept.length > 0; kept.pop()) {
-        label = drawText(`${kept.join('').trimEnd()}…`, fontFamily);
+        label = drawText(`${kept.join('').trimEnd()}…`, fontFamily, color);
     }
     return label;
 };
@@ -197,6 +197,13 @@ interface SignOptions {
     color?: string;
 }
 
+/** The empty steel plate of a sign. */
+export const drawSignPlate = (context: Context, color: string, width: number, height: number) => {
+    plate(context, color, 0, 0, width, height);
+    fill(context, 'rgb(255 255 255 / 0.15)', 1, 1, width - 2, 1);
+    fill(context, 'rgb(0 0 0 / 0.25)', 1, height - 2, width - 2, 1);
+};
+
 /** A steel sign. Its width follows the text, because Ukrainian is often longer. */
 export const drawSign = (
     text: string,
@@ -208,9 +215,7 @@ export const drawSign = (
     const label = drawShort(text, fontFamily, maxWidth - around);
     const width = Math.max(minWidth, label.width + around);
     const { canvas, context } = createCanvas(width, height);
-    plate(context, color, 0, 0, width, height);
-    fill(context, 'rgb(255 255 255 / 0.15)', 1, 1, width - 2, 1);
-    fill(context, 'rgb(0 0 0 / 0.25)', 1, height - 2, width - 2, 1);
+    drawSignPlate(context, color, width, height);
     const top = Math.floor((height - LABEL.height) / 2);
     context.drawImage(label, 6, top);
     if (number) context.drawImage(number, width - 5 - number.width, top);
