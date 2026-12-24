@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { BASE_MULTIPLIERS, COMBINER, HISTORY_DAYS, LINE_BELT, REFUND_PERCENT, SCANNER, settle, SLOT_MS, SLOT_SECONDS, slotTime, slotStart, stackValue, totalValue, TRUCK, type SettleBox } from '@my-app/engine';
+import { BASE_MULTIPLIERS, COMBINER, HISTORY_DAYS, LINE_BELT, MACHINE_FILTER, REFUND_PERCENT, SCANNER, settle, SLOT_MS, SLOT_SECONDS, slotTime, slotStart, stackValue, totalValue, TRUCK, type SettleBox } from '@my-app/engine';
 import {
     CLIENT_IP_HEADER,
     SERVER_SECRET_HEADER,
@@ -277,7 +277,7 @@ describe.skipIf(!databaseUrl || !redisUrl)('factory', () => {
         await prisma.line.updateMany({ data: { filterLevel: 2, armLevel: 5 } });
         await act('PATCH', '/lines/1/filter', { filter: { kind: 'type', type: 'edit' } });
         await act('PATCH', '/lines/2/filter', { filter: { kind: 'type', type: 'new_article' } });
-        const settings = { recipe: 'checked_article', isFlipped: false };
+        const settings = { recipe: 'checked_article', isFlipped: false, isOutputUp: false };
         const place = { line: 1, slot: 1 };
         expect(await act('POST', '/machines', { kind: 'combiner', ...place })).toMatchObject({ status: 400 });
         const below = await act('POST', '/machines', { kind: 'combiner', line: 2, slot: 1, ...settings });
@@ -304,7 +304,7 @@ describe.skipIf(!databaseUrl || !redisUrl)('factory', () => {
         expect((await act('GET', '')).data.factory.machines).toEqual(factory.machines);
 
         // Another recipe: what was in the trays goes to the warehouse.
-        const next: CombinerSettings = { recipe: 'digest', isFlipped: true };
+        const next: CombinerSettings = { recipe: 'digest', isFlipped: true, isOutputUp: true };
         expect(await act('PATCH', '/combiners', { place: { line: 2, slot: 2 }, settings: next })).toMatchObject({ status: 404 });
         const changed = (await act('PATCH', '/combiners', { place, settings: next })).data;
         expect(changed.factory.machines[0]).toEqual({ kind: 'combiner', ...place, ...next, trays: [0, 0] });
@@ -317,11 +317,50 @@ describe.skipIf(!databaseUrl || !redisUrl)('factory', () => {
         expect(await act('DELETE', '/machines/2/2')).toMatchObject({ status: 404, code: 'MACHINE_NOT_FOUND' });
     });
 
+    test('a scanner gets its own speed and filter, and an old one has none', async () => {
+        const { act } = await signIn();
+        await setMoney(100_000_000);
+        const place = { line: 1, slot: 1 };
+        await act('POST', '/machines', { kind: 'scanner', ...place });
+        await prisma.lineMachine.updateMany({ data: { state: { readyAt: 0 } } });
+        expect((await act('GET', '')).data.factory.machines).toEqual([{ kind: 'scanner', ...place, readyAt: 0, speedLevel: 1 }]);
+
+        const filter = { mode: 'only', types: ['digest', 'hot_topic'] };
+        const set = (body: unknown) => act('PATCH', '/machines/filter', { place, filter: body });
+        expect(await set(filter)).toMatchObject({ status: 409, code: 'NO_MACHINE_FILTER' });
+        await act('POST', '/upgrades', { kind: 'machineFilter', ...place });
+        await act('POST', '/upgrades', { kind: 'scannerSpeed', ...place });
+        expect(await set({ mode: 'only', types: [] })).toMatchObject({ status: 400 });
+        expect(await set({ mode: 'only', types: ['digest', 'digest'] })).toMatchObject({ status: 400 });
+        const { factory } = (await set(filter)).data;
+        expect(factory.machines).toEqual([{ kind: 'scanner', ...place, readyAt: 0, speedLevel: 2, filter }] as typeof factory.machines);
+        expect(factory.moneyCents).toBe(100_000_000 - SCANNER.costs[0] - SCANNER.speedCosts[0] - MACHINE_FILTER.cost);
+        expect((await act('GET', '')).data.factory.machines).toEqual(factory.machines);
+        expect(await act('POST', '/upgrades', { kind: 'machineFilter', ...place })).toMatchObject({ status: 409, code: 'MAX_LEVEL' });
+    });
+
+    test('a shelf of a packer is emptied into the warehouse, once for a repeated click', async () => {
+        const { act } = await signIn();
+        await setMoney(100_000_000);
+        await act('POST', '/upgrades', { kind: 'filter', line: 1 });
+        const place = { line: 1, slot: 3 };
+        await act('POST', '/machines', { kind: 'packer', ...place });
+        await prisma.line.updateMany({ data: { packBuffer: { digest: 4, 'digest:scanned': 2 } } });
+        const key = crypto.randomUUID();
+        const empty = () => act('PATCH', '/machines/shelf', { place, goods: 'digest' }, key);
+        const { factory } = (await empty()).data;
+        expect(factory.lines[0]!.packBuffer).toMatchObject({ 'digest:scanned': 2 });
+        expect(factory.lines[0]!.packBuffer.digest).toBeUndefined();
+        expect(factory.stacks).toContainEqual({ type: 'digest', scanned: false, packed: false, count: 4 });
+        expect((await empty()).data.factory.stacks).toEqual(factory.stacks);
+        expect(await act('PATCH', '/machines/shelf', { place, goods: 'nothing' })).toMatchObject({ status: 400 });
+    });
+
     test('a combiner that was saved with the old switch for surplus still works', async () => {
         const { act } = await signIn();
         await setMoney(100_000_000);
         await act('POST', '/lines');
-        const settings: CombinerSettings = { recipe: 'digest', isFlipped: false };
+        const settings: CombinerSettings = { recipe: 'digest', isFlipped: false, isOutputUp: false };
         await act('POST', '/machines', { kind: 'combiner', line: 1, slot: 1, ...settings });
         await prisma.lineMachine.updateMany({ data: { state: { ...settings, leavesSurplus: true, trays: [10, 0] } } });
         const { data } = await act('GET', '');

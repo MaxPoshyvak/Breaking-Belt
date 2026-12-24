@@ -20,14 +20,13 @@ export const LineDialog = ({ position, onClose }: { position: number; onClose: (
     return (
         <Dialog modal titleId={titleId} title={t('title', { position })} onClose={onClose} className="m-auto w-240 max-w-[calc(100vw-2rem)]">
             {stop && <Note kind="warning">{t(stop)}</Note>}
-            <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-[minmax(0,1fr)_24rem]">
-                <FilterForm line={line} />
+            <FilterForm line={line}>
                 <div className="flex flex-col gap-3">
                     <UpgradeRow upgrade={{ kind: 'arm', line: position }} />
                     <UpgradeRow upgrade={{ kind: 'filter', line: position }} />
                     <UpgradeRow upgrade={{ kind: 'lineBelt' }} />
                 </div>
-            </div>
+            </FilterForm>
         </Dialog>
     );
 };

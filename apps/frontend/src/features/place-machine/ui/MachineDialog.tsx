@@ -6,18 +6,16 @@ import { useId, useState } from 'react';
 import { useFactory } from '@/entities/factory';
 import { canNotify, useMe } from '@/entities/user';
 import { Dialog } from '@/shared/ui/Dialog';
-import { DialogFooter } from '@/shared/ui/DialogFooter';
 import { ErrorText } from '@/shared/ui/ErrorText';
 import { usePlaceMachine } from '../hooks/usePlaceMachine';
 import type { MachineProps } from '../model/dialog-props';
 import { CombinerForm } from './CombinerForm';
-import { MachineActions } from './MachineActions';
 import { MachineInfo } from './MachineInfo';
 import { MachineOffers } from './MachineOffers';
 
 type Props = Pick<MachineProps, 'place' | 'onConnect' | 'onOpenLine' | 'onMove' | 'onClose'>;
 
-const WIDTH = { choice: 'w-200', combiner: 'w-264', packer: 'w-200', scanner: 'w-200', notifier: 'w-200' } as const;
+const WIDTH = { choice: 'w-200', combiner: 'w-264', packer: 'w-232', scanner: 'w-232', notifier: 'w-200' } as const;
 
 /** Opens for one place on a line: offers machines for it, or shows the one that stands there. */
 export const MachineDialog = (props: Props) => {
@@ -49,15 +47,7 @@ export const MachineDialog = (props: Props) => {
                     onBack={() => setIsCombinerChosen(false)}
                 />
             )}
-            {machine && machine.kind !== 'combiner' && (
-                <>
-                    <MachineInfo {...content} machine={machine} />
-                    <DialogFooter>
-                        <MachineActions {...content} machine={machine} />
-                        <ErrorText code={actions.errorCode} />
-                    </DialogFooter>
-                </>
-            )}
+            {machine && machine.kind !== 'combiner' && <MachineInfo {...content} machine={machine} />}
             {kind === null && (
                 <>
                     <MachineOffers {...content} onChooseCombiner={() => setIsCombinerChosen(true)} />

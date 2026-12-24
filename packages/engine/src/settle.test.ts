@@ -162,10 +162,10 @@ test('a line that only a busy scanner could help is stopped, because nothing mak
     const state = makeFactory({
         ...full,
         lines: [makeLine(1, EDITS, { packBuffer: { 'edit:scanned': PACKER.boxes - 1 } })],
-        machines: [{ kind: 'scanner', line: 1, slot: 1, readyAt: START - 1 }, { kind: 'packer', line: 1, slot: 2 }],
+        machines: [{ kind: 'scanner', line: 1, slot: 1, readyAt: START - 1, speedLevel: 1 }, { kind: 'packer', line: 1, slot: 2 }],
     });
     expect(areLinesStopped(state)).toBe(true);
-    const busy = { ...state, machines: [{ kind: 'scanner' as const, line: 1, slot: 1, readyAt: START + 1 }, state.machines[1]!] };
+    const busy = { ...state, machines: [{ kind: 'scanner' as const, line: 1, slot: 1, readyAt: START + 1, speedLevel: 1 }, state.machines[1]!] };
     expect(areLinesStopped(busy)).toBe(false);
 });
 

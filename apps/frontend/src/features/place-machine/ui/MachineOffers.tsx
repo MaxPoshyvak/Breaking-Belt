@@ -87,7 +87,7 @@ export const MachineOffers = (props: MachineProps & { onChooseCombiner: () => vo
             <Offer kind="packer" text={t('short.packer', { boxes: PACKER.boxes })}>
                 {buy('packer')}
             </Offer>
-            <Offer kind="scanner" text={t('short.scanner', { seconds: scanCooldownMs / 1000 })}>
+            <Offer kind="scanner" text={t('short.scanner', { seconds: scanCooldownMs(1) / 1000 })}>
                 {buy('scanner')}
             </Offer>
             {hasTelegram && (

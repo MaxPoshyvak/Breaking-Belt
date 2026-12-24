@@ -30,6 +30,7 @@ export const errorCodeSchema = z.enum([
     'NOTIFIER_ON_LINE',
     'SCANNER_ON_LINE',
     'NO_LINE_BELOW',
+    'NO_MACHINE_FILTER',
     'WAREHOUSE_FULL',
     'NOT_ENOUGH_STOCK',
     'NOTHING_TO_SELL',

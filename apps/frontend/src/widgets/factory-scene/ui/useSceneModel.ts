@@ -36,6 +36,7 @@ const combinerModel = (factory: FactoryState, combiner: Combiner, line: number):
         state: isFull ? 'stopped' : partProblems(factory, combiner).length > 0 ? 'waiting' : 'working',
         trays: first.from < second.from ? [first, second] : [second, first],
         product: combiner.recipe,
+        isOutputUp: combiner.isOutputUp,
     };
 };
 type Tray = Extract<MachineModel, { kind: 'combiner' }>['trays'][number] & { from: number };
@@ -50,7 +51,7 @@ const machineModel = (factory: FactoryState, line: FactoryLine, slot: number, is
         case 'notifier':
             return { kind: 'notifier', isOn: isNotifierOn };
         case 'scanner':
-            return { kind: 'scanner', restMs: scanCooldownMs };
+            return { kind: 'scanner', restMs: scanCooldownMs(machine.speedLevel), readyAt: machine.readyAt };
         case 'combiner':
             return combinerModel(factory, machine, line.position);
     }

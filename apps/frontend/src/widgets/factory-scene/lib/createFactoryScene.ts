@@ -33,6 +33,7 @@ import {
     drawTargetSlot,
     drawWaves,
     LAMP,
+    SCAN_SCALE,
 } from '@/entities/factory';
 import { Meadow } from './meadow';
 import { Riders, type WorkEvents } from './riders';
@@ -159,6 +160,12 @@ export const createFactoryScene = async (options: Options): Promise<FactoryScene
     const glow = toTexture(drawRareGlow());
     const targetSlot = toTexture(drawTargetSlot());
     const beltTile = toTexture(drawBeltTile());
+    const combinerTextures = (isOutputUp: boolean) => ({
+        working: toTexture(drawCombiner(LAMP.working, isOutputUp)),
+        busy: toTexture(drawCombiner('#a8f0a0', isOutputUp)),
+        waiting: toTexture(drawCombiner(LAMP.busy, isOutputUp)),
+        stopped: toTexture(drawCombiner(LAMP.stopped, isOutputUp)),
+    });
     const lineTextures = {
         belt: toTexture(drawLineBeltTile()),
         claw: toTexture(drawClaw(false)),
@@ -175,14 +182,10 @@ export const createFactoryScene = async (options: Options): Promise<FactoryScene
         notifierOff: toTexture(drawNotifier(LAMP.stopped)),
         waves: drawWaves().map(toTexture),
         scanner: toTexture(drawScanner(true)),
-        scannerRests: toTexture(drawScanner(false)),
+        scannerRests: Array.from({ length: SCAN_SCALE + 1 }, (_, filled) => toTexture(drawScanner(false, filled))),
         beam: toTexture(drawBeam()),
-        combiner: {
-            working: toTexture(drawCombiner(LAMP.working)),
-            busy: toTexture(drawCombiner('#a8f0a0')),
-            waiting: toTexture(drawCombiner(LAMP.busy)),
-            stopped: toTexture(drawCombiner(LAMP.stopped)),
-        },
+        combiner: combinerTextures(false),
+        combinerUp: combinerTextures(true),
         gears: drawGears().map(toTexture),
     };
     const arms = new ArmTextureCache();
@@ -626,11 +629,11 @@ export const createFactoryScene = async (options: Options): Promise<FactoryScene
             meadow.clear();
             garlands?.destroy();
             snowfall?.destroy();
-            const { waves, combiner, gears, ...single } = lineTextures;
+            const { waves, combiner, combinerUp, gears, scannerRests, ...single } = lineTextures;
             goodsTextures.clear();
             const textures = [
-                ...[combiner, single, ...Object.values(particleTextures)].flatMap((group) => Object.values<Texture>(group)),
-                ...[waves, gears, flames, highFlames, fireLights, catFrames, butterflyFrames].flat(),
+                ...[combiner, combinerUp, single, ...Object.values(particleTextures)].flatMap((group) => Object.values<Texture>(group)),
+                ...[waves, gears, scannerRests, flames, highFlames, fireLights, catFrames, butterflyFrames].flat(),
             ];
             for (const texture of [...textures, catTwitch, cloudShade, glow, targetSlot, beltTile, background.texture]) texture.destroy(true);
             app.destroy({ removeView: true }, { children: true });

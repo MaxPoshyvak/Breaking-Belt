@@ -9,7 +9,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BeltHistory, PrismaClient, toRows } from '@my-app/database';
 import { createStarterFactory, HISTORY_DAYS, MAX_LINES, SLOT_MS, SLOT_SECONDS, slotStart } from '@my-app/engine';
-import type { FactoryLine, FactoryState, LineFilter } from '@my-app/types';
+import type { FactoryLine, FactoryState, LineFilter, MachineFilter } from '@my-app/types';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { readEnv } from '../config/env';
 import { FactoryService } from '../modules/factory/factory.service';
@@ -40,7 +40,8 @@ const lines = (count: number, filter: LineFilter): FactoryLine[] =>
 const EVERY_LINE = Array.from({ length: MAX_LINES }, (_, index) => index + 1);
 const ALL_TYPES: LineFilter = { kind: 'custom', types: ['edit', 'big_edit', 'new_article', 'hot_topic', 'ai_news'], keywords: [] };
 const KEYWORDS: LineFilter = { ...ALL_TYPES, keywords: ['київ', 'prague', 'opus', 'moon', 'nothing'] };
-const packers = EVERY_LINE.map((line) => ({ kind: 'packer' as const, line, slot: 3 }));
+const filter: MachineFilter = { mode: 'except', types: ['edit'] };
+const packers = EVERY_LINE.map((line) => ({ kind: 'packer' as const, line, slot: 3, filter }));
 
 const FACTORIES: Record<string, (start: FactoryState) => FactoryState> = {
     'new factory, full after 20 minutes': (start) => start,
@@ -53,9 +54,9 @@ const FACTORIES: Record<string, (start: FactoryState) => FactoryState> = {
         })),
         machines: [
             ...[1, 3, 5, 7].map((line) => ({
-                kind: 'combiner' as const, line, slot: 1, recipe: 'digest' as const, isFlipped: false, trays: [0, 0] as [number, number],
+                kind: 'combiner' as const, line, slot: 1, recipe: 'digest' as const, isFlipped: false, isOutputUp: false, trays: [0, 0] as [number, number],
             })),
-            ...EVERY_LINE.map((line) => ({ kind: 'scanner' as const, line, slot: 2, readyAt: 0 })),
+            ...EVERY_LINE.map((line) => ({ kind: 'scanner' as const, line, slot: 2, readyAt: 0, speedLevel: 4, filter })),
             ...packers,
         ],
     }),

@@ -117,6 +117,7 @@
         "MAX_LEVEL": "This is already the highest level.",
         "FILTER_LEVEL_TOO_LOW": "The filter of this line needs a higher level.",
         "SLOT_TAKEN": "This place is taken.",
+        "NO_MACHINE_FILTER": "Buy a filter for this machine first.",
         "PACKER_ON_LINE": "This line already has a packer.",
         "WAREHOUSE_FULL": "The warehouse has no room for what is inside the machine.",
         "NOT_ENOUGH_STOCK": "Some of these boxes are already sold, maybe in another tab. The warehouse now shows what is left.",
@@ -214,8 +215,6 @@
         "now": "Right now",
         "empty": "Nothing inside.",
         "stopped": "Line {line, number}. {reason}",
-        "scannerBusy": "It has just scanned something and is resting.",
-        "scannerFree": "Free, waiting for the next thing.",
         "behindPacker": "A packer stands further left, and the scanner doesn't take packs. Put the scanner before it.",
         "connected": "Telegram is connected, messages are coming.",
         "remove": "Remove",
@@ -239,9 +238,29 @@
         "store": "Inside right now",
         "inside": "{count, number}/{places, number}",
         "untilPack": "{count, number} more for a pack.",
+        "emptyShelf": "To the warehouse",
+        "emptyShelfOf": "To the warehouse: {name}",
         "moveFree": "Free",
         "refund": "You get {amount} back",
-        "removeAnyTime": "You can put it back for free"
+        "removeAnyTime": "You can put it back for free",
+        "speed": "Scanner speed",
+        "speedValue": "One thing every {seconds, number} s"
+    },
+    "machineFilter": {
+        "name": "Filter",
+        "offer": "You choose what the machine takes and what rides on.",
+        "title": {
+            "scanner": "What the scanner takes",
+            "packer": "What the packer takes"
+        },
+        "only": "Only the chosen",
+        "except": "All except the chosen",
+        "boxes": "Boxes",
+        "products": "Products from combiners",
+        "apply": "Apply",
+        "applied": "Done, the rest rides on",
+        "empty": "Choose at least one",
+        "everything": "Nothing is chosen, so it takes everything."
     },
     "warehouse": {
         "label": "Warehouse",
@@ -433,14 +452,15 @@
         "parts": "Where the parts come from",
         "problem": {
             "filter": "The arm of line {line, number} doesn't take this. Choose it in the filter: {name}.",
-            "packer": "A packer stands further left on line {line, number} and puts these into packs. Move it to the right of the combiner.",
-            "scanner": "A scanner stands further left on line {line, number}. The combiner doesn't take scanned goods, so move the scanner to the right.",
+            "packer": "A packer stands further left on line {line, number} and puts these into packs. Move it to the right of the combiner, or buy it a filter and let these pass.",
+            "scanner": "A scanner stands further left on line {line, number}. The combiner doesn't take scanned goods, so move the scanner to the right, or buy it a filter and let these pass.",
             "combiner": "Nobody makes this yet. The first combiner has to stand to the left of this one, on lines {upper, number} and {line, number}.",
             "moveRight": "This combiner then needs place 2 or 3.",
-            "firstLine": "A product can't come on line 1: products always leave on the lower line. Swap the lines."
+            "firstLine": "A product comes on line 1 only from another combiner further left, on lines 1 and 2, that sends its product up. It is easier to swap the lines.",
+            "output": "Another combiner makes this but sends it to the other line. Open it and choose line {line, number}."
         },
         "openLine": "Open line {line, number}",
-        "leaves": "The product always comes out here.",
+        "leaves": "Where the product comes out:",
         "swap": "Swap",
         "surplus": "Extra parts ride on to the warehouse. The last {percent, number}% of the warehouse is kept for products.",
         "traysOut": "{count, plural, one {# part of the old recipe goes} other {# parts of the old recipe go}} to the warehouse.",
@@ -449,7 +469,8 @@
         "isMade": "Already made and comes here",
         "twoSteps": "This takes two combiners. The first one stands further left on lines 1 and 2 and makes: {first}. It rides along line 2 to the second combiner on lines 2 and 3. There {extra} is added, and the result is: {product}.",
         "perProduct": "One product takes {count, number}.",
-        "part": "{count, number} × {name}"
+        "part": "{count, number} × {name}",
+        "outputLine": "Line {line, number}"
     },
     "product": {
         "digest": "Digest",

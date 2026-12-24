@@ -141,12 +141,23 @@ export const drawWaves = (): HTMLCanvasElement[] =>
         return canvas;
     });
 
-/** A dark screen with green bars and two lamps: the red one is on while the scanner gets its breath back. */
-export const drawScanner = (isReady: boolean): HTMLCanvasElement => {
+/** Pieces of the scale on the scanner. */
+export const SCAN_SCALE = 9;
+/**
+ * A dark screen and two lamps. Ready: green bars and the green lamp. While it gets its breath back, the red lamp is on
+ * and a yellow scale fills up: `filled` of its pieces are lit.
+ */
+export const drawScanner = (isReady: boolean, filled = 0): HTMLCanvasElement => {
     const { canvas, context } = drawBody(TEAL_PAINT);
     plate(context, '#122b2a', 7, BODY + 3, 29, 13);
     if (isReady) [3, 6, 4, 8, 5, 7, 3, 6].forEach((height, index) => fill(context, '#6bdfc4', 10 + index * 3, BODY + 14 - height, 1, height));
-    else fill(context, '#3f7d72', 10, BODY + 13, 22, 1);
+    else {
+        for (let piece = 0; piece < SCAN_SCALE; piece++) {
+            const isLit = piece < filled;
+            fill(context, isLit ? '#e5ae45' : '#24504b', 8 + piece * 3, BODY + 6, 2, 7);
+            if (isLit) fill(context, '#ffdf8a', 8 + piece * 3, BODY + 6, 2, 2);
+        }
+    }
     for (const [x, color] of [[39, isReady ? '#6e2a20' : '#e8553a'], [47, isReady ? LAMP.working : '#2c5a30']] as const) {
         plate(context, color, x, BODY + 4, 8, 7);
         fill(context, 'rgb(255 255 255 / 0.35)', x + 1, BODY + 5, 3, 1);
@@ -170,9 +181,11 @@ export const BEAM = { x: 15, y: 21 };
 
 /** Where things are drawn on the combiner, from the corner of the machine. */
 export const COMBINER_ART = { rows: [54, 74], icon: 13, count: 23, gear: { x: 43, y: 52 }, product: { x: 29, y: 95 } } as const;
+/** The same when the product leaves on the upper line: its way out is above the board. */
+export const COMBINER_UP_ART = { ...COMBINER_ART, rows: [71, 91], gear: { x: 43, y: 69 }, product: { x: 29, y: 52 } } as const;
 
 /** Stands on two lines at once: two windows, and between them a dark board that shows the recipe. */
-export const drawCombiner = (lamp: string): HTMLCanvasElement => {
+export const drawCombiner = (lamp: string, isOutputUp = false): HTMLCanvasElement => {
     const { base, top, light, dark, deep } = BRICK_PAINT;
     const { width, height } = MACHINE;
     const { canvas, context } = createCanvas(width + 5, BODY + LINE_GAP + height + 5);
@@ -191,13 +204,15 @@ export const drawCombiner = (lamp: string): HTMLCanvasElement => {
     fill(context, INK, 0, middle + long, width, 1);
     fill(context, base, 1, middle + long + 1, width - 2, 1);
 
-    plate(context, '#262523', 3, middle + 2, width - 6, 41);
-    fill(context, '#3a3835', 4, middle + 22, 34, 1);
-    // An arrow down to the place where the product comes out.
-    plate(context, deep, 16, middle + 43, 27, 19);
+    const board = middle + (isOutputUp ? 19 : 2);
+    plate(context, '#262523', 3, board, width - 6, 41);
+    fill(context, '#3a3835', 4, board + 20, 34, 1);
+    // The place where the product comes out, and arrows to its line.
+    const hatch = isOutputUp ? middle : middle + 43;
+    plate(context, deep, 16, hatch, 27, 19);
     for (const x of [6, 46]) {
-        for (let i = 0; i < 4; i++) fill(context, YELLOW, x + i, middle + 49 + i, 7 - i * 2, 1);
-        fill(context, YELLOW, x + 2, middle + 46, 3, 3);
+        for (let i = 0; i < 4; i++) fill(context, YELLOW, x + i, isOutputUp ? hatch + 9 - i : hatch + 6 + i, 7 - i * 2, 1);
+        fill(context, YELLOW, x + 2, isOutputUp ? hatch + 10 : hatch + 3, 3, 3);
     }
     // Vents and the lamp on the upper head.
     for (let i = 0; i < 4; i++) {

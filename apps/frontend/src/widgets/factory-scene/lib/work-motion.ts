@@ -12,7 +12,7 @@ export const PACK_MS = PULL_MS + DOWN_MS + HOLD_MS;
 const MIX_MS = 320;
 const COMBINE_MS = PULL_MS + MIX_MS + DOWN_MS;
 /** The box stops under the light, and in the middle of it gets its barcode. */
-const SCAN_MS = 640;
+export const SCAN_MS = 640;
 /** This high a box is hidden behind the body of a machine. */
 const HIDDEN = 21;
 /** How far the press goes down to touch a pack on the belt. */

@@ -12,6 +12,8 @@ import {
     removeMachine,
     sell,
     setCombiner,
+    emptyShelf,
+    setMachineFilter,
     setFilter,
     summarizeCatches,
     takeDown,
@@ -32,6 +34,8 @@ import {
     type PriceMultipliers,
     type SaleRequest,
     type SetCombinerRequest,
+    type EmptyShelfRequest,
+    type SetMachineFilterRequest,
     type UpgradeRequest,
 } from '@my-app/types';
 import { apiError } from '../../common/api-error';
@@ -83,6 +87,12 @@ export class FactoryService {
 
     setCombiner = (userId: string, key: string, { place, settings }: SetCombinerRequest) =>
         this.change(userId, key, (state) => setCombiner(state, place, settings));
+
+    setMachineFilter = (userId: string, key: string, { place, filter }: SetMachineFilterRequest) =>
+        this.change(userId, key, (state) => setMachineFilter(state, place, filter));
+
+    emptyShelf = (userId: string, key: string, { place, goods }: EmptyShelfRequest) =>
+        this.change(userId, key, (state) => emptyShelf(state, place, goods));
 
     sell = (userId: string, key: string, request: SaleRequest) =>
         this.change(userId, key, (state, now, multipliers) => sell(state, request, multipliers, now));

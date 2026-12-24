@@ -24,6 +24,8 @@ const SOUND_OF: Partial<Record<FactoryAction['kind'], SoundName>> = {
     moveMachine: 'clank',
     removeMachine: 'clank',
     setCombiner: 'clank',
+    setMachineFilter: 'clank',
+    emptyShelf: 'clank',
     deliverOrder: 'sale',
     refuseOrder: 'clank',
     hangUp: 'clank',

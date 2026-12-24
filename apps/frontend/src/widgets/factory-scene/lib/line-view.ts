@@ -2,19 +2,19 @@ import type { Catch } from '@my-app/engine';
 import type { GoodsType, PackBuffer, ProductType } from '@my-app/types';
 import { Container, Sprite, TilingSprite, type Texture } from 'pixi.js';
 import { LINE_ARROW_GAP, LINE_BELT_HEIGHT } from '@/entities/belt-event';
-import { ANTENNA, BEAM, COMBINER_ART as COMBINER, HOPPER, MACHINE_RISE, PRESS } from '@/entities/factory';
+import { ANTENNA, BEAM, COMBINER_ART, COMBINER_UP_ART, HOPPER, MACHINE_RISE, PRESS, SCAN_SCALE } from '@/entities/factory';
 import { drawSign, drawCounter, drawText, SIGN_HEIGHT, YELLOW } from '@/shared/lib/pixi/pixel-art';
 import type { Part } from '@/shared/lib/pixi/highlight';
 import { type TextureCache, toTexture } from '@/shared/lib/pixi/texture';
 import { ARM_OFFSET, CLAW, clawAt, drawArmBase, drawArmPoses, heldBox, paintOf } from './arm';
 import { armTarget, stepArm, SWING_MS } from './arm-motion';
 import { ARM_BASE, DROP_X, LINE_BELT, lineY, MACHINE, SIGN, type FactoryLayout } from './layout';
-import { seenInPacker, seenInTrays, type Pending, type Tray } from './work-motion';
+import { SCAN_MS, seenInPacker, seenInTrays, type Pending, type Tray } from './work-motion';
 
 export type MachineModel =
     | { kind: 'packer'; /** Goods of each kind that wait for a full pack. */ waiting: PackBuffer; size: number }
     | { kind: 'notifier'; /** It has somebody to write to. */ isOn: boolean }
-    | { kind: 'scanner'; /** It works again this long after the last box. */ restMs: number }
+    | { kind: 'scanner'; /** It works again this long after the last box. */ restMs: number; readyAt: number }
     | {
           kind: 'combiner';
           /** It stands on two lines, and both of them have this model. The upper one draws it. */
@@ -24,6 +24,7 @@ export type MachineModel =
           /** The part from the upper line goes first. */
           trays: readonly [Tray, Tray];
           product: ProductType;
+          isOutputUp: boolean;
       };
 
 /** What the scene shows on one line. The texts are ready to draw. */
@@ -44,6 +45,11 @@ export interface LineModel {
     slots: (MachineModel | null)[];
 }
 
+/** Nothing was drawn for longer than this: the tab was hidden. */
+const PAUSE_S = 2;
+
+type CombinerTextures = Record<Extract<MachineModel, { kind: 'combiner' }>['state'] | 'busy', Texture>;
+
 export interface LineTextures {
     belt: Texture;
     claw: Texture;
@@ -60,9 +66,11 @@ export interface LineTextures {
     notifierOff: Texture;
     waves: readonly Texture[];
     scanner: Texture;
-    scannerRests: Texture;
+    /** One picture for each step of the scale. */
+    scannerRests: readonly Texture[];
     beam: Texture;
-    combiner: Record<Extract<MachineModel, { kind: 'combiner' }>['state'] | 'busy', Texture>;
+    combiner: CombinerTextures;
+    combinerUp: CombinerTextures;
     gears: readonly Texture[];
 }
 
@@ -190,7 +198,6 @@ export class LineView {
                 idleFor: Infinity,
             };
             machine.beam.position.set(x + BEAM.x, this.y + MACHINE.top + BEAM.y);
-            machine.gear.position.set(x + COMBINER.gear.x, this.y + MACHINE.top + COMBINER.gear.y);
             machine.count.position.set(x + 4, this.y + MACHINE.top + 38);
             machine.press.x = x + PRESS.x;
             machine.waves.position.set(x + ANTENNA.x - 17, this.y + MACHINE.top - MACHINE_RISE - 18);
@@ -233,18 +240,20 @@ export class LineView {
         this.drawMachines(0);
     }
 
-    private drawRecipe({ x, parts, product }: Machine, model: Extract<MachineModel, { kind: 'combiner' }>) {
+    private drawRecipe({ x, parts, product, gear }: Machine, model: Extract<MachineModel, { kind: 'combiner' }>) {
+        const art = model.isOutputUp ? COMBINER_UP_ART : COMBINER_ART;
+        gear.position.set(x + art.gear.x, this.y + MACHINE.top + art.gear.y);
         const put = (sprite: Sprite, type: GoodsType, centerX: number, centerY: number) => {
             sprite.texture = this.iconOf(type);
             const { width, height } = sprite.texture;
             sprite.position.set(x + centerX - Math.floor(width / 2), this.y + MACHINE.top + centerY - Math.floor(height / 2));
         };
         model.trays.forEach(({ type }, index) => {
-            const row = COMBINER.rows[index]!;
-            put(parts[index]!.icon, type, COMBINER.icon, row);
-            parts[index]!.count.position.set(x + COMBINER.count, this.y + MACHINE.top + row - 5);
+            const row = art.rows[index]!;
+            put(parts[index]!.icon, type, art.icon, row);
+            parts[index]!.count.position.set(x + art.count, this.y + MACHINE.top + row - 5);
         });
-        put(product, model.product, COMBINER.product.x, COMBINER.product.y);
+        put(product, model.product, art.product.x, art.product.y);
     }
 
     /** The belt runs, also when the arm waits. */
@@ -313,6 +322,7 @@ export class LineView {
     /** `last` and `next`: what the arm took and will take. */
     draw(last: Catch | null, next: Catch | null, now: number, drawHeld: DrawHeld) {
         const seconds = this.drawnAt === null ? 0 : Math.max(0, now - this.drawnAt) / 1000;
+        const isBack = this.drawnAt === null || seconds > PAUSE_S;
         this.drawnAt = now;
         const { isMoving } = this;
 
@@ -323,6 +333,15 @@ export class LineView {
 
         if (isMoving) this.belt.tilePosition.x = (this.belt.tilePosition.x + seconds * this.model.speed) % LINE_ARROW_GAP;
         this.drawMachines(seconds * 1000);
+        if (isBack) this.resumeScanners(now);
+    }
+
+    /** The page has just been opened, or its tab was hidden: a busy scanner goes on from the right place of its scale. */
+    private resumeScanners(now: number) {
+        this.model.slots.forEach((slot, index) => {
+            if (slot?.kind !== 'scanner' || slot.readyAt <= now) return;
+            this.machines[index]!.idleFor = Math.max(0, slot.restMs - SCAN_MS - (slot.readyAt - now));
+        });
     }
 
     private drawArm(holds: Catch | null, now: number, drawHeld: DrawHeld) {
@@ -352,12 +371,19 @@ export class LineView {
             if (slot?.kind === 'packer') this.drawPacker(machine, slot, index + 1);
             else if (slot?.kind === 'notifier') this.drawNotifier(machine, slot.isOn);
             else if (slot?.kind === 'scanner') {
-                machine.body.texture = machine.idleFor < slot.restMs ? this.textures.scannerRests : this.textures.scanner;
+                machine.body.texture = this.scannerTexture(machine.idleFor, slot.restMs);
                 machine.beam.visible = machine.idleFor < BUSY_MS;
             } else if (slot?.kind === 'combiner' && !slot.isLower) this.drawCombiner(machine, slot, index + 1);
             machine.pressed = 0;
             machine.isPacking = false;
         });
+    }
+
+    private scannerTexture(idleFor: number, restMs: number): Texture {
+        const { scanner, scannerRests } = this.textures;
+        // The factory counts the rest from the moment when the box comes under the light, not when it leaves.
+        const rested = (idleFor + SCAN_MS) / restMs;
+        return rested >= 1 ? scanner : scannerRests[Math.floor(rested * (SCAN_SCALE + 1))]!;
     }
 
     private numbers(text: string): Texture {
@@ -390,7 +416,8 @@ export class LineView {
     }
 
     private drawCombiner(machine: Machine, model: Extract<MachineModel, { kind: 'combiner' }>, slot: number) {
-        const { combiner, gears } = this.textures;
+        const { gears } = this.textures;
+        const combiner = model.isOutputUp ? this.textures.combinerUp : this.textures.combiner;
         const isBusy = machine.idleFor < BUSY_MS;
         machine.body.texture = combiner[isBusy && model.state === 'working' ? 'busy' : model.state];
         if (isBusy && !this.calm) machine.gear.texture = gears[Math.floor((this.drawnAt ?? 0) / GEAR_MS) % gears.length]!;

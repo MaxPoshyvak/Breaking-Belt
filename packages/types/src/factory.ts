@@ -65,13 +65,32 @@ export const combinerSettingsSchema = z.object({
     recipe: productTypeSchema,
     /** Normally the first part of the recipe comes from the upper line. Flipped: from the lower one. */
     isFlipped: z.boolean(),
+    /** The product leaves on the upper line and not on the lower one. Combiners from before this choice send it down. */
+    isOutputUp: z.boolean().default(false),
 });
 export type CombinerSettings = z.infer<typeof combinerSettingsSchema>;
+/** What a form holds before it is checked. */
+export type CombinerSettingsInput = z.input<typeof combinerSettingsSchema>;
+
+/** What a scanner or a packer takes. The rest rides on as if the machine was not there. */
+export const machineFilterSchema = z
+    .object({ mode: z.enum(['only', 'except']), types: z.array(goodsTypeSchema).refine(unique, 'The same type twice') })
+    .refine(({ mode, types }) => mode === 'except' || types.length > 0, 'The machine would take nothing');
+export type MachineFilter = z.infer<typeof machineFilterSchema>;
+
+/** There is no filter until it is bought. */
+const filteredSchema = z.object({ filter: machineFilterSchema.optional() });
 
 export const factoryMachineSchema = z.discriminatedUnion('kind', [
-    machinePlaceSchema.extend({ kind: z.literal('packer') }),
+    machinePlaceSchema.extend({ kind: z.literal('packer'), ...filteredSchema.shape }),
     machinePlaceSchema.extend({ kind: z.literal('notifier') }),
-    machinePlaceSchema.extend({ kind: z.literal('scanner'), readyAt: timeSchema }),
+    machinePlaceSchema.extend({
+        kind: z.literal('scanner'),
+        readyAt: timeSchema,
+        /** Scanners from before this upgrade have the first level. */
+        speedLevel: z.number().int().min(1).default(1),
+        ...filteredSchema.shape,
+    }),
     machinePlaceSchema.extend({
         kind: z.literal('combiner'),
         ...combinerSettingsSchema.shape,
@@ -192,6 +211,9 @@ export const upgradeRequestSchema = z.discriminatedUnion('kind', [
     z.object({ kind: z.literal('warehouse') }),
     z.object({ kind: z.literal('truck') }),
     z.object({ kind: z.literal('lineBelt') }),
+    /** Every machine has its own. */
+    machinePlaceSchema.extend({ kind: z.literal('scannerSpeed') }),
+    machinePlaceSchema.extend({ kind: z.literal('machineFilter') }),
 ]);
 export type UpgradeRequest = z.infer<typeof upgradeRequestSchema>;
 
@@ -217,6 +239,13 @@ export const machinePlaceParamSchema = z.object({
 /** Changes the recipe of the combiner that stands in this place, or how it works. */
 export const setCombinerRequestSchema = z.object({ place: machinePlaceSchema, settings: combinerSettingsSchema });
 export type SetCombinerRequest = z.infer<typeof setCombinerRequestSchema>;
+
+export const setMachineFilterRequestSchema = z.object({ place: machinePlaceSchema, filter: machineFilterSchema });
+export type SetMachineFilterRequest = z.infer<typeof setMachineFilterRequestSchema>;
+
+/** One shelf of a packer goes to the warehouse. */
+export const emptyShelfRequestSchema = z.object({ place: machinePlaceSchema, goods: packKeySchema });
+export type EmptyShelfRequest = z.infer<typeof emptyShelfRequestSchema>;
 
 export const orderIdParamSchema = z.object({ id: z.coerce.number().pipe(z.number().int().positive()) });
 

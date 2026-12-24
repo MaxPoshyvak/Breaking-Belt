@@ -1,6 +1,6 @@
 import type { Combiner, FactoryMachine, FactoryState, GoodsType, PackBuffer, PackKey, Stack } from '@my-app/types';
 import { COMBINER, LINES, PACKER, SCANNER } from './balance';
-import { isProduct, machineAt, partLine, recipeOf } from './machines';
+import { isProduct, machineAt, outputLine, partLine, recipeOf, takes } from './machines';
 import { freeSlots, keptSlots } from './warehouse';
 
 /** One thing in the warehouse, or on its way there. */
@@ -23,7 +23,8 @@ export interface Trip {
     apply: () => Pick<FactoryState, 'machines' | 'lines'>;
 }
 
-export const scanCooldownMs = Math.round(60_000 / SCANNER.perMinute);
+export const scanCooldownMs = (speedLevel: number): number =>
+    Math.round(60_000 / (SCANNER.perMinute[speedLevel - 1] ?? SCANNER.perMinute[0]));
 export const packKeyOf = ({ type, scanned }: Pick<Goods, 'type' | 'scanned'>): PackKey => (scanned ? `${type}:scanned` : type);
 
 const NO_STEPS: Step[] = [];
@@ -55,8 +56,8 @@ export const travel = (
     for (let slot = 1; slot <= LINES.machineSlots && !isInside; slot++) {
         const machine = machineAt(state, { line, slot });
         const add = (did: Step['did']) => steps.push({ did, line, slot, goods });
-        if (machine?.kind === 'scanner' && !goods.scanned && !goods.packed && isReady(machine.readyAt)) {
-            changed.set(machine, { ...machine, readyAt: at + scanCooldownMs });
+        if (machine?.kind === 'scanner' && !goods.scanned && !goods.packed && takes(machine, goods.type) && isReady(machine.readyAt)) {
+            changed.set(machine, { ...machine, readyAt: at + scanCooldownMs(machine.speedLevel) });
             goods = { ...goods, scanned: true };
             add('scan');
         } else if (machine?.kind === 'combiner' && !goods.scanned && !goods.packed) {
@@ -68,8 +69,7 @@ export const travel = (
             if (trays[0] >= parts[0].count && trays[1] >= parts[1].count) {
                 changed.set(machine, { ...machine, trays: [trays[0] - parts[0].count, trays[1] - parts[1].count] });
                 goods = { type: machine.recipe, scanned: false, packed: false };
-                // The product always leaves on the lower line.
-                line = machine.line + 1;
+                line = outputLine(machine);
                 isSurplus = false;
                 add('combine');
             } else if (trays[part] <= COMBINER.trayPlaces) {
@@ -77,7 +77,7 @@ export const travel = (
                 isInside = true;
                 add('tray');
             } else isSurplus = !isProduct(goods.type);
-        } else if (machine?.kind === 'packer' && !goods.packed) {
+        } else if (machine?.kind === 'packer' && !goods.packed && takes(machine, goods.type)) {
             const key = packKeyOf(goods);
             const packLine = line;
             const { [key]: old = 0, ...others } = state.lines.find((one) => one.position === packLine)!.packBuffer;

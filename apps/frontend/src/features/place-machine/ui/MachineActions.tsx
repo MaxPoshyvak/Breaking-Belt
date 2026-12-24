@@ -1,6 +1,6 @@
 'use client';
 
-import { freePlaces, goodsInside, machineRefund, nextMachineCost } from '@my-app/engine';
+import { freePlaces, goodsInside, machineRefund, machineUpgradesCost, nextMachineCost } from '@my-app/engine';
 import type { FactoryMachine } from '@my-app/types';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
@@ -35,11 +35,11 @@ export const MachineActions = ({ machine, factory, actions, onMove, onClose }: M
     const t = useTranslations('machine');
     const money = useMoney();
     const [isAsking, setIsAsking] = useState(false);
-    const refund = machineRefund(factory, machine.kind);
+    const refund = machineRefund(factory, machine);
     const hasGoods = goodsInside(factory, machine).length > 0;
     if (isAsking) {
         const without = { ...factory, machines: factory.machines.filter((one) => one !== machine) };
-        const again = nextMachineCost(without, machine.kind) ?? 0;
+        const again = (nextMachineCost(without, machine.kind) ?? 0) + machineUpgradesCost(machine);
         return (
             <div role="alert" className="flex grow flex-wrap items-center gap-x-4 gap-y-2">
                 <p className="min-w-60 flex-1">

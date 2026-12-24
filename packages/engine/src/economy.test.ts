@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { EVENT_TYPES, PRODUCT_TYPES, type FactoryState, type LineFilter, type Stack } from '@my-app/types';
-import { ARM, BASE_PRICE_CENTS, COMBINER, EXPECTED_PER_DAY, FILTER, LINE_BELT, LINES, PACKER, PRICE_CHANGE, SCANNER, TRUCK, WAREHOUSE } from './balance';
+import { ARM, BASE_PRICE_CENTS, COMBINER, EXPECTED_PER_DAY, FILTER, LINE_BELT, LINES, MACHINE_FILTER, PACKER, PRICE_CHANGE, SCANNER, TRUCK, WAREHOUSE } from './balance';
 import { buyLine, buyMachine, buyUpgrade, createStarterFactory, moveMachine, nextMachineCost, setFilter } from './build';
 import { isFilterAllowed, matchesKeywords } from './filter';
 import { BASE_MULTIPLIERS, nextMultiplier, partsValue, priceSteps, stackValue } from './prices';
@@ -11,13 +11,14 @@ const EDITS: LineFilter = { kind: 'type', type: 'edit' };
 const stack = (count: number, packed = false) => ({ type: 'edit' as const, scanned: false, packed, count });
 const rich = (extra: Partial<FactoryState> = {}) => makeFactory({ moneyCents: 100_000_000, ...extra });
 
-test('all upgrades cost $1,615,880 together', () => {
+test('all upgrades cost $1,835,880 together', () => {
     const sum = (costs: readonly number[]) => costs.reduce((total, cost) => total + cost, 0);
     const lines = LINES.costs.length + 1;
+    // One scanner and one packer on every line, each with its filter.
     const total =
-        (sum(ARM.costs) + sum(FILTER.costs)) * lines +
+        (sum(ARM.costs) + sum(FILTER.costs) + sum(SCANNER.speedCosts) + 2 * MACHINE_FILTER.cost) * lines +
         [WAREHOUSE.costs, TRUCK.costs, LINE_BELT.costs, LINES.costs, PACKER.costs, SCANNER.costs, COMBINER.costs].reduce((all, costs) => all + sum(costs), 0);
-    expect(total).toBe(161_588_000);
+    expect(total).toBe(183_588_000);
 });
 
 test('the starter stock brings $42 by truck', () => {
