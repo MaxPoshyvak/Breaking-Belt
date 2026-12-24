@@ -124,7 +124,7 @@ describe('what is ordered', () => {
             expect(items).toHaveLength(1);
             expect(PRODUCT_TYPES.filter((type) => type !== 'digest')).toContain(items[0]!.type as 'report');
         }
-        const reports = setCombiner(digests(), { line: 1, slot: 1 }, { recipe: 'report', isFlipped: false });
+        const reports = setCombiner(digests(), { line: 1, slot: 1 }, { recipe: 'report', isFlipped: false, isOutputUp: false });
         const ready = setFilter(setFilter(reports, 1, only('big_edit')), 2, only('hot_topic'));
         const made = forecast(ready).find(({ type }) => type === 'report')!;
         expect(forecastSpecial(digests(), 'report')!.count).toBeGreaterThanOrEqual(made.count);
@@ -135,10 +135,10 @@ describe('what is ordered', () => {
 
     test('a level 1 filter can choose only a source, and special orders respect that', () => {
         const start = twoLines({ moneyCents: 1_000_000, lines: [1, 2].map((line) => makeLine(line, WIKI, { filterLevel: 1 })) });
-        const state = buyMachine(start, { kind: 'combiner', line: 1, slot: 1, recipe: 'digest', isFlipped: false });
+        const state = buyMachine(start, { kind: 'combiner', line: 1, slot: 1, recipe: 'digest', isFlipped: false, isOutputUp: false });
         // News on one line and Wikipedia on the other: two sources are enough.
         expect(forecastSpecial(state, 'exclusive')).not.toBeNull();
-        const makesReports = (factory: FactoryState) => setCombiner(factory, { line: 1, slot: 1 }, { recipe: 'report', isFlipped: false });
+        const makesReports = (factory: FactoryState) => setCombiner(factory, { line: 1, slot: 1 }, { recipe: 'report', isFlipped: false, isOutputUp: false });
         const mixed = forecastSpecial(makesReports(state), 'digest')!;
         expect(mixed.count).toBeLessThan(forecastSpecial(makesReports(digests()), 'digest')!.count);
     });

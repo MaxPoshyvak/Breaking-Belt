@@ -6,6 +6,7 @@ import {
     COMBINER,
     isProduct,
     nextMachineCost,
+    outputLine,
     partProblems,
     partsOf,
     partsValue,
@@ -18,6 +19,7 @@ import {
     PRODUCT_TYPES,
     type Combiner,
     type CombinerSettings,
+    type CombinerSettingsInput,
     type MachinePlace,
     type ProductType,
 } from '@my-app/types';
@@ -39,6 +41,7 @@ import type { MachineProps } from '../model/dialog-props';
 import { MachineActions } from './MachineActions';
 import { MachineStops } from './MachineStops';
 import { MachineStore } from './MachineStore';
+import { MachineStores } from './MachineStores';
 import { TwoStepPlan } from './TwoStepPlan';
 
 interface Props extends MachineProps {
@@ -51,7 +54,7 @@ interface Props extends MachineProps {
 /** A new combiner starts with the recipe that the lines are closest to. */
 const startSettings = (factory: Props['factory'], place: MachinePlace): CombinerSettings => {
     const [recipe] = sortRecipes(factory, place);
-    return { recipe: recipe!, isFlipped: bestFlip(factory, { ...place, recipe: recipe! }) };
+    return { recipe: recipe!, isFlipped: bestFlip(factory, { ...place, recipe: recipe! }), isOutputUp: false };
 };
 
 /** The machines without this one: it can not be in its own way. */
@@ -90,18 +93,18 @@ export const CombinerForm = ({ combiner, onBack, ...props }: Props) => {
     );
     // The order is kept while the window is open, so the cards do not jump.
     const [order] = useState(() => sortRecipes(factory, place));
-    const { control, setValue, handleSubmit, reset } = useForm<CombinerSettings>({
+    const { control, setValue, handleSubmit, reset } = useForm<CombinerSettingsInput, unknown, CombinerSettings>({
         resolver: zodResolver(combinerSettingsSchema),
         defaultValues: combiner
-            ? { recipe: combiner.recipe, isFlipped: combiner.isFlipped }
+            ? { recipe: combiner.recipe, isFlipped: combiner.isFlipped, isOutputUp: combiner.isOutputUp }
             : startSettings(factory, place),
     });
-    const [recipe, isFlipped] = useWatch({ control, name: ['recipe', 'isFlipped'] });
+    const [recipe, isFlipped, isOutputUp] = useWatch({ control, name: ['recipe', 'isFlipped', 'isOutputUp'] });
 
     const chosen = { ...place, recipe, isFlipped };
     const problems = partProblems(factory, chosen);
     const cost = nextMachineCost(factory, 'combiner');
-    const isNew = !combiner || combiner.recipe !== recipe || combiner.isFlipped !== isFlipped;
+    const isNew = !combiner || combiner.recipe !== recipe || combiner.isFlipped !== isFlipped || combiner.isOutputUp !== isOutputUp;
     const inTrays = combiner && combiner.recipe !== recipe ? combiner.trays[0] + combiner.trays[1] : 0;
 
     const pickPlace = (next: MachinePlace) => {
@@ -122,6 +125,7 @@ export const CombinerForm = ({ combiner, onBack, ...props }: Props) => {
         const name = nameOf({ type });
         if (reason === 'filter') return t('problem.filter', { line, name });
         if (reason === 'packer' || reason === 'scanner') return t(`problem.${reason}`, { line, name });
+        if (reason === 'output') return t('problem.output', { line });
         if (line === 1) return t('problem.firstLine', { name });
         // The first of two combiners in a row.
         const first = t('problem.combiner', { name, upper: line - 1, line });
@@ -136,7 +140,7 @@ export const CombinerForm = ({ combiner, onBack, ...props }: Props) => {
                 <div className="flex min-w-0 flex-col gap-3">
                     {combiner && (
                         <Card title={tMachine('store')}>
-                            <ul className="flex flex-wrap gap-2">
+                            <MachineStores>
                                 {partsOf(combiner)
                                     .map((part, index) => ({ ...part, inside: combiner.trays[index]! }))
                                     .toSorted((a, b) => a.line - b.line)
@@ -145,7 +149,7 @@ export const CombinerForm = ({ combiner, onBack, ...props }: Props) => {
                                             {t('perProduct', { count })}
                                         </MachineStore>
                                     ))}
-                            </ul>
+                            </MachineStores>
                             <p className="text-sm text-rivet">{t('surplus', { percent: COMBINER.keptPercent })}</p>
                         </Card>
                     )}
@@ -199,11 +203,25 @@ export const CombinerForm = ({ combiner, onBack, ...props }: Props) => {
                                     );
                                 })}
                             <li className="flex items-start gap-3 border-t-u border-steel-light pt-3">
-                                <LineBadge line={place.line + 1} />
                                 <GoodsIcon type={recipe} />
                                 <div className="min-w-0 flex-1">
                                     <p className="font-semibold">{nameOf({ type: recipe })}</p>
-                                    <p className="text-sm">{t('leaves')}</p>
+                                    <p id={`${id}-output`} className="mb-2 text-sm">
+                                        {t('leaves')}
+                                    </p>
+                                    <div role="group" aria-labelledby={`${id}-output`} className="flex flex-wrap gap-2">
+                                        {[true, false].map((isUp) => (
+                                            <Button
+                                                key={String(isUp)}
+                                                icon={isUp ? 'up' : 'down'}
+                                                aria-pressed={isOutputUp === isUp}
+                                                className="tile px-3 text-sm"
+                                                onClick={() => setValue('isOutputUp', isUp)}
+                                            >
+                                                {t('outputLine', { line: outputLine({ line: place.line, isOutputUp: isUp }) })}
+                                            </Button>
+                                        ))}
+                                    </div>
                                 </div>
                             </li>
                         </ul>

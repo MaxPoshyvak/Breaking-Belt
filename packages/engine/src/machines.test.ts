@@ -1,13 +1,14 @@
 import { describe, expect, test } from 'bun:test';
-import type { EventType, FactoryMachine, FactoryState, FilterType, LineFilter } from '@my-app/types';
-import { COMBINER, REFUND_PERCENT, SCANNER, WAREHOUSE } from './balance';
+import type { EventType, FactoryMachine, FactoryState, FilterType, LineFilter, MachineFilter } from '@my-app/types';
+import { COMBINER, MACHINE_FILTER, REFUND_PERCENT, SCANNER, WAREHOUSE } from './balance';
 import { SLOT_MS } from './belt';
-import { buyMachine, freePlaces, machineRefund, moveMachine, nextMachineCost, removeMachine, setCombiner } from './build';
+import { buyMachine, buyUpgrade, emptyShelf, freePlaces, goodsInside, machineRefund, moveMachine, nextMachineCost, removeMachine, setCombiner, setMachineFilter, upgradeCost } from './build';
 import type { KeywordMatches } from './filter';
 import { bestFlip, partProblems } from './machines';
 import { areLinesStopped, settle } from './settle';
 import { makeBelt, makeCombiner, makeFactory, makeLine, START } from './testing';
-import { countSlots, isLineStopped, keptSlots, lineStop } from './warehouse';
+import { scanCooldownMs } from './travel';
+import { countSlots, freeSlots, isLineStopped, keptSlots, lineStop, warehouseSlots } from './warehouse';
 
 const NONE: KeywordMatches = new Map();
 const only = (type: FilterType): LineFilter => ({ kind: 'type', type });
@@ -35,6 +36,39 @@ describe('combiner', () => {
         expect(catches[3]!.steps).toEqual([
             { did: 'combine', line: 2, slot: 1, goods: { type: 'digest', scanned: false, packed: false } },
         ]);
+    });
+
+    test('the product leaves on the upper line when the player wants it, and goes through the machines there', () => {
+        const scanner: FactoryMachine = { kind: 'scanner', line: 1, slot: 2, readyAt: 0, speedLevel: 1 };
+        const up = digest();
+        const state = { ...up, machines: [makeCombiner(1, 1, 'digest', { isOutputUp: true }), scanner] };
+        const { state: end, catches } = run(state, ['edit', 'edit', 'big_edit', 'edit']);
+        expect(end.stacks).toEqual([{ ...plain('digest', 1), scanned: true }]);
+        expect(catches.at(-1)!.steps.map(({ did, line, slot }) => [did, line, slot])).toEqual([
+            ['combine', 1, 1],
+            ['scan', 1, 2],
+        ]);
+    });
+
+    test('two combiners in a row also work upwards', () => {
+        const state = factory(
+            [only('hot_topic'), only('edit'), only('new_article')],
+            [makeCombiner(1, 2, 'front_page', { isFlipped: true }), makeCombiner(2, 1, 'checked_article', { isOutputUp: true })],
+        );
+        expect(partProblems(state, makeCombiner(1, 2, 'front_page', { isFlipped: true }))).toEqual([]);
+        expect(bestFlip(state, { line: 1, slot: 2, recipe: 'front_page' })).toBe(true);
+        expect(run(state, ['hot_topic', 'edit', 'edit', 'edit', 'new_article']).state.stacks).toEqual([plain('front_page', 1)]);
+
+        const down = { ...state, machines: [state.machines[0]!, makeCombiner(2, 1, 'checked_article')] };
+        expect(partProblems(down, makeCombiner(1, 2, 'front_page', { isFlipped: true }))).toEqual([
+            { type: 'checked_article', line: 2, reason: 'output' },
+        ]);
+    });
+
+    test('turning the product to the other line keeps the parts inside', () => {
+        const state = digest({}, { trays: [2, 0] });
+        const next = setCombiner(state, { line: 1, slot: 1 }, { recipe: 'digest', isFlipped: false, isOutputUp: true });
+        expect(next.machines).toEqual([makeCombiner(1, 1, 'digest', { trays: [2, 0], isOutputUp: true })]);
     });
 
     test('a part that comes on the wrong line rides on, and flipping helps', () => {
@@ -65,7 +99,7 @@ describe('combiner', () => {
     test('surplus is scanned and packed on its way like any other box', () => {
         const state = factory(
             [only('edit'), only('big_edit')],
-            [makeCombiner(1, 1, 'digest', { trays: [COMBINER.trayPlaces, 0] }), { kind: 'scanner', line: 1, slot: 2, readyAt: 0 }],
+            [makeCombiner(1, 1, 'digest', { trays: [COMBINER.trayPlaces, 0] }), { kind: 'scanner', line: 1, slot: 2, readyAt: 0, speedLevel: 1 }],
         );
         expect(run(state, ['edit']).state.stacks).toEqual([{ ...plain('edit', 1), scanned: true }]);
     });
@@ -99,7 +133,7 @@ describe('combiner', () => {
 
     test('scanned goods and packs pass by', () => {
         const scanned = factory([only('edit'), only('big_edit')], [
-            { kind: 'scanner', line: 2, slot: 1, readyAt: 0 },
+            { kind: 'scanner', line: 2, slot: 1, readyAt: 0, speedLevel: 1 },
             makeCombiner(1, 2, 'digest'),
         ]);
         const { state } = run(scanned, ['edit', 'edit', 'edit', 'big_edit']);
@@ -110,7 +144,7 @@ describe('combiner', () => {
     test('says what will not come and why', () => {
         const state = factory(
             [only('edit'), only('new_article'), only('big_edit')],
-            [makeCombiner(1, 1, 'checked_article'), { kind: 'scanner', line: 3, slot: 1, readyAt: 0 }],
+            [makeCombiner(1, 1, 'checked_article'), { kind: 'scanner', line: 3, slot: 1, readyAt: 0, speedLevel: 1 }],
         );
         const ask = (recipe: 'front_page' | 'sensation' | 'digest', slot: number, line = 2) =>
             partProblems(state, { line, slot, recipe, isFlipped: false });
@@ -127,15 +161,28 @@ describe('combiner', () => {
 });
 
 describe('scanner', () => {
-    const scanner: FactoryMachine = { kind: 'scanner', line: 1, slot: 1, readyAt: 0 };
+    const scanner: FactoryMachine = { kind: 'scanner', line: 1, slot: 1, readyAt: 0, speedLevel: 1 };
 
     test('works slowly, and the rest rides on without it', () => {
         const state = makeFactory({ lines: [makeLine(1, only('edit'), { armLevel: 5 })], machines: [scanner], warehouseLevel: 5 });
         const { state: end, catches } = run(state, Array.from({ length: 600 }, () => 'edit'), 1);
         const scanned = end.stacks.find((stack) => stack.scanned)!.count;
         // 10 minutes of the belt.
-        expect(Math.abs(scanned - 10 * SCANNER.perMinute)).toBeLessThanOrEqual(1);
+        expect(Math.abs(scanned - 10 * SCANNER.perMinute[0])).toBeLessThanOrEqual(1);
         expect(countSlots(end.stacks)).toBe(catches.length);
+    });
+
+    test('every step of the speed makes the rest shorter', () => {
+        const scannedOf = (speedLevel: number, seconds: number) => {
+            const lines = [makeLine(1, only('edit'), { armLevel: 5 })];
+            const { state } = run(makeFactory({ lines, machines: [{ ...scanner, speedLevel }] }), ['edit', 'edit'], seconds);
+            return state.stacks.find((stack) => stack.scanned)!.count;
+        };
+        expect([1, 2, 3, 4].map((level) => scanCooldownMs(level) / 1000)).toEqual([20, 15, 12, 10]);
+        for (const level of [1, 2, 3, 4]) {
+            const seconds = scanCooldownMs(level) / 1000;
+            expect([scannedOf(level, seconds - 1), scannedOf(level, seconds)]).toEqual([1, 2]);
+        }
     });
 
     test('scanned goods wait for the packer apart, and a pack is not scanned', () => {
@@ -159,7 +206,7 @@ describe('scanner', () => {
 describe('buying and moving', () => {
     const rich = (machines: FactoryMachine[] = [], extra: Partial<FactoryState> = {}) =>
         factory([only('edit'), only('big_edit'), only('hot_topic')], machines, { moneyCents: 100_000_000, ...extra });
-    const order = { kind: 'combiner', recipe: 'digest', isFlipped: false } as const;
+    const order = { kind: 'combiner', recipe: 'digest', isFlipped: false, isOutputUp: false } as const;
 
     test('a combiner needs the same free place on two lines', () => {
         const state = buyMachine(rich(), { ...order, line: 1, slot: 2 });
@@ -197,7 +244,7 @@ describe('buying and moving', () => {
 
     test('a new recipe sends the old parts to the warehouse', () => {
         const state = rich([makeCombiner(1, 1, 'digest', { trays: [5, 1] })]);
-        const settings = { recipe: 'report', isFlipped: true } as const;
+        const settings = { recipe: 'report', isFlipped: true, isOutputUp: false } as const;
         const place = { line: 1, slot: 1 };
         const next = setCombiner(state, place, settings);
         expect(next.machines).toEqual([makeCombiner(1, 1, 'report', { isFlipped: true })]);
@@ -211,7 +258,7 @@ describe('buying and moving', () => {
         const first = buyMachine(rich(), { kind: 'scanner', line: 1, slot: 1 });
         const second = buyMachine(first, { kind: 'scanner', line: 2, slot: 1 });
         const back = (SCANNER.costs[1] * REFUND_PERCENT) / 100;
-        expect(machineRefund(second, 'scanner')).toBe(back);
+        expect(machineRefund(second, second.machines[1]!)).toBe(back);
         const removed = removeMachine(second, { line: 1, slot: 1 });
         expect(removed.moneyCents).toBe(second.moneyCents + back);
         expect(removed.machines).toEqual([expect.objectContaining({ kind: 'scanner', line: 2 })]);
@@ -261,5 +308,103 @@ describe('buying and moving', () => {
             plain('edit', 1),
             { ...plain('digest', 3), scanned: true },
         ]);
+    });
+});
+
+describe('filters of machines', () => {
+    const place = { line: 1, slot: 1 };
+    const both: LineFilter = { kind: 'custom', types: ['edit', 'big_edit'], keywords: [] };
+    const scanner = (filter?: MachineFilter): FactoryMachine => ({ kind: 'scanner', ...place, readyAt: 0, speedLevel: 1, filter });
+    const packer = (filter?: MachineFilter): FactoryMachine => ({ kind: 'packer', ...place, filter });
+    const rich = (machine: FactoryMachine, extra: Partial<FactoryState> = {}) =>
+        factory([both], [machine], { moneyCents: 100_000_000, ...extra });
+
+    test('the scanner takes only what it should, and what it ignores does not make it busy', () => {
+        const wanted = [plain('edit', 1), { ...plain('big_edit', 1), scanned: true }];
+        for (const filter of [{ mode: 'only', types: ['big_edit'] }, { mode: 'except', types: ['edit'] }] satisfies MachineFilter[]) {
+            expect(run(rich(scanner(filter)), ['edit', 'big_edit'], 12).state.stacks).toEqual(wanted);
+        }
+    });
+
+    test('parts reach a combiner behind a scanner that ignores them', () => {
+        const parts = [only('edit'), only('big_edit')];
+        const behind = makeCombiner(1, 2, 'digest');
+        const state = factory(parts, [scanner({ mode: 'except', types: ['edit'] }), behind]);
+        expect(partProblems(state, behind)).toEqual([]);
+        expect(run(state, ['edit', 'edit', 'edit', 'big_edit']).state.stacks).toEqual([plain('digest', 1)]);
+        const wrong = factory(parts, [scanner({ mode: 'only', types: ['edit'] }), behind]);
+        expect(partProblems(wrong, behind)).toEqual([{ type: 'edit', line: 1, reason: 'scanner' }]);
+    });
+
+    test('the packer lets the rest go on one by one', () => {
+        const boxes = Array.from({ length: 20 }, (_, index): EventType => (index % 2 ? 'big_edit' : 'edit'));
+        const { state } = run(rich(packer({ mode: 'only', types: ['edit'] })), boxes);
+        expect(state.stacks).toEqual([{ ...plain('edit', 1), packed: true }, plain('big_edit', 10)]);
+    });
+
+    test('a filter is bought once for one machine and takes everything until it is set', () => {
+        const state = rich(scanner());
+        expect(() => setMachineFilter(state, place, { mode: 'except', types: [] })).toThrow('NO_MACHINE_FILTER');
+        const bought = buyUpgrade(state, { kind: 'machineFilter', ...place });
+        expect(state.moneyCents - bought.moneyCents).toBe(MACHINE_FILTER.cost);
+        expect(bought.machines).toEqual([scanner({ mode: 'except', types: [] })]);
+        expect(() => buyUpgrade(bought, { kind: 'machineFilter', ...place })).toThrow('MAX_LEVEL');
+        const filter: MachineFilter = { mode: 'only', types: ['edit'] };
+        expect(setMachineFilter(bought, place, filter)).toEqual({ ...bought, machines: [scanner(filter)] });
+
+        const others = factory([both, both], [makeCombiner(1, 1, 'digest')], { moneyCents: 100_000_000 });
+        expect(() => buyUpgrade(others, { kind: 'machineFilter', ...place })).toThrow('MACHINE_NOT_FOUND');
+        expect(() => buyUpgrade(rich(packer()), { kind: 'scannerSpeed', ...place })).toThrow('MACHINE_NOT_FOUND');
+    });
+
+    test('goods that the packer does not take any more leave it', () => {
+        const state = rich(packer({ mode: 'except', types: [] }));
+        const waiting = { ...state, lines: [{ ...state.lines[0]!, packBuffer: { edit: 3, 'edit:scanned': 2, big_edit: 4 } }] };
+        const next = setMachineFilter(waiting, place, { mode: 'except', types: ['edit'] });
+        expect(next.lines[0]!.packBuffer).toEqual({ big_edit: 4 });
+        expect(next.stacks).toEqual([plain('edit', 3), { ...plain('edit', 2), scanned: true }]);
+        expect(() => setMachineFilter({ ...waiting, stacks: full }, place, { mode: 'except', types: ['edit'] })).toThrow('WAREHOUSE_FULL');
+        expect(setMachineFilter({ ...waiting, stacks: full }, place, { mode: 'except', types: ['ai_news'] }).lines).toEqual(waiting.lines);
+    });
+
+    test('one shelf of a packer goes to the warehouse, as much as there is room for', () => {
+        const state = rich(packer());
+        const waiting = { ...state, lines: [{ ...state.lines[0]!, packBuffer: { edit: 3, 'edit:scanned': 4 } }] };
+        const mixed = { ...waiting, lines: [{ ...state.lines[0]!, packBuffer: { 'edit:scanned': 4, big_edit: 1, edit: 3 } }] };
+        expect(goodsInside(mixed, packer())).toEqual([plain('edit', 3), { ...plain('edit', 4), scanned: true }, plain('big_edit', 1)]);
+        const next = emptyShelf(waiting, place, 'edit:scanned');
+        expect(next.lines[0]!.packBuffer).toEqual({ edit: 3 });
+        expect(next.stacks).toEqual([{ ...plain('edit', 4), scanned: true }]);
+        expect(next.moneyCents).toBe(state.moneyCents);
+
+        const almostFull = { ...waiting, stacks: [plain('big_edit', warehouseSlots(state) - 3)] };
+        const part = emptyShelf(almostFull, place, 'edit:scanned');
+        expect(part.lines[0]!.packBuffer).toEqual({ edit: 3, 'edit:scanned': 1 });
+        expect(freeSlots(part)).toBe(0);
+        expect(() => emptyShelf(part, place, 'edit')).toThrow('WAREHOUSE_FULL');
+
+        expect(emptyShelf(waiting, place, 'ai_news')).toEqual(waiting);
+        expect(() => emptyShelf(rich(scanner()), place, 'edit')).toThrow('MACHINE_NOT_FOUND');
+    });
+
+    test('the speed is bought for each scanner apart, moves with it, and partly comes back', () => {
+        const second: FactoryMachine = { kind: 'scanner', line: 2, slot: 1, readyAt: 0, speedLevel: 1 };
+        let state = factory([both, both], [scanner(), second], { moneyCents: 100_000_000 });
+        const upgrade = { kind: 'scannerSpeed', ...place } as const;
+        for (const cost of SCANNER.speedCosts) {
+            expect(upgradeCost(state, upgrade)).toBe(cost);
+            state = buyUpgrade(state, upgrade);
+        }
+        expect(upgradeCost(state, upgrade)).toBeNull();
+        state = buyUpgrade(state, { kind: 'machineFilter', ...place });
+        const spent = SCANNER.speedCosts.reduce<number>((sum, cost) => sum + cost, MACHINE_FILTER.cost);
+        expect(100_000_000 - state.moneyCents).toBe(spent);
+        expect(state.machines[1]).toEqual(second);
+
+        const moved = moveMachine(state, place, { line: 1, slot: 3 });
+        expect(moved.machines[0]).toMatchObject({ slot: 3, speedLevel: 4, filter: { mode: 'except', types: [] } });
+        const back = Math.floor(((SCANNER.costs[1] + spent) * REFUND_PERCENT) / 100);
+        expect(removeMachine(moved, { line: 1, slot: 3 }).moneyCents).toBe(state.moneyCents + back);
+        expect(machineRefund(moved, second)).toBe((SCANNER.costs[1] * REFUND_PERCENT) / 100);
     });
 });

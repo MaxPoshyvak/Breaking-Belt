@@ -1,11 +1,10 @@
-import type { UpgradeRequest } from '@my-app/types';
 import { drawGoods, drawLineBeltTile, drawLineRails, LINE_BELT_HEIGHT, LINE_BELT_WITH_RAILS } from '@/entities/belt-event';
+import { UPGRADE_PICTURE, type LineOrFactoryUpgrade } from '@/entities/factory';
+import { drawFunnel } from '@/shared/lib/pixi/funnel';
 import { createCanvas, disc, drawPlanks, fill, INK, plate, type Context } from '@/shared/lib/pixi/pixel-art';
 
-export type UpgradeKind = UpgradeRequest['kind'] | 'line';
+export type UpgradeKind = LineOrFactoryUpgrade['kind'] | 'line';
 
-/** In art pixels. */
-export const UPGRADE_PICTURE = { width: 48, height: 40 };
 const { width: WIDTH, height: HEIGHT } = UPGRADE_PICTURE;
 
 const ORANGE = { base: '#bf7324', light: '#f2a03c', dark: '#834b14' };
@@ -64,15 +63,7 @@ const DRAW: Record<UpgradeKind, (context: Context) => void> = {
     filter: (context) => {
         drawFloor(context);
         for (const [type, x] of [['edit', 1], ['new_article', 32]] as const) putGoods(context, type, x, 1);
-        for (let row = 0; row < 11; row++) {
-            const half = 17 - Math.round(row * 1.2);
-            fill(context, INK, 24 - half - 1, 11 + row, half * 2 + 2, 1);
-            fill(context, '#777b7b', 24 - half, 11 + row, half * 2, 1);
-            fill(context, '#a9adac', 24 - half, 11 + row, 2, 1);
-            fill(context, '#5a5e5d', 24 + half - 2, 11 + row, 2, 1);
-        }
-        plate(context, '#a9adac', 5, 9, 38, 4);
-        plate(context, '#777b7b', 19, 21, 10, 5);
+        drawFunnel(context);
         putGoods(context, 'new_article', 17, 25);
     },
     warehouse: (context) => {

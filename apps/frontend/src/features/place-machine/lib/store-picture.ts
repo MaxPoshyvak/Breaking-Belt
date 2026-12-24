@@ -7,8 +7,9 @@ const STEP = 19;
 const POST = 4;
 const ROW = 24;
 
-/** In art pixels, together with the outline. */
-export const storeSize = (places: number) => ({ width: PER_ROW * STEP + POST * 2 + 1, height: Math.ceil(places / PER_ROW) * ROW + 1 });
+/** The narrowest rack, in art pixels, together with the outline. */
+export const STORE_WIDTH = PER_ROW * STEP + POST * 2 + 1;
+export const storeHeight = (places: number) => Math.ceil(places / PER_ROW) * ROW + 1;
 
 const drawPost = (context: Context, x: number, height: number) => {
     fill(context, '#3d5471', x, 0, 3, height);
@@ -17,8 +18,10 @@ const drawPost = (context: Context, x: number, height: number) => {
 };
 
 /** What lies inside a machine, on the same shelves as in the warehouse. A free place shows a shade of what it waits for. */
-export const drawStore = (goods: Goods, count: number, places: number): HTMLCanvasElement => {
-    const { width, height } = storeSize(places);
+export const drawStore = (goods: Goods, count: number, places: number, width: number): HTMLCanvasElement => {
+    const height = storeHeight(places);
+    // In a wide rack the things stand further apart.
+    const step = (width - POST * 2 - 1) / PER_ROW;
     const { canvas, context } = createCanvas(width, height);
     fill(context, INK, 0, 0, width, height);
     fill(context, '#26262b', POST, 0, width - POST * 2, height - 1);
@@ -31,7 +34,7 @@ export const drawStore = (goods: Goods, count: number, places: number): HTMLCanv
         fill(context, '#7e4614', POST, board + 3, width - POST * 2, 1);
         for (let column = 0; column < PER_ROW && row * PER_ROW + column < places; column++) {
             context.globalAlpha = row * PER_ROW + column < count ? 1 : 0.14;
-            const x = POST + column * STEP + Math.floor((STEP - picture.width) / 2) + 1;
+            const x = POST + Math.floor(column * step + (step - picture.width) / 2) + 1;
             context.drawImage(picture, x, board - picture.height);
             context.globalAlpha = 1;
         }

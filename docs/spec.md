@@ -226,14 +226,16 @@ Three slots per line, processed left to right.
 | Machine | Effect |
 |---|---|
 | Combiner | Joins parts from two neighbouring lines into a product that costs more than the parts |
-| Scanner | Price ×1.5. One thing every 20 seconds, the rest rides past unscanned |
+| Scanner | Price ×1.5. One thing every 20 seconds, or every 10 with upgrades. The rest rides past unscanned |
 | Packer | 10 identical things become 1 pack: price ×1.3, takes 1 slot. Needs filter level 2+ |
 | Notifier | Free. Sends a copy of matching events to Telegram. The box continues. Needs filter level 2+ |
 
 - Machines can be moved between slots and lines for free. "Move" in the window of the machine closes it, the machine follows the mouse and the places that fit light up. A click on one of them puts it there, Esc or a click elsewhere leaves it where it was. With the keyboard the same places are buttons.
-- A machine can be removed for 70% (`REFUND_PERCENT`) of what the last one of its kind cost. Buying it again costs that full price, so buying and removing never earns. What waits inside goes to the warehouse, so there must be room for it. Lines and upgrades are not given back.
+- A machine can be removed for 70% (`REFUND_PERCENT`) of what the last one of its kind cost, and for the same share of its own filter and speed. Buying it again costs the full price, so buying and removing never earns. What waits inside goes to the warehouse, so there must be room for it. Lines and their upgrades are not given back.
 - Clicking a machine opens its window: what it does, how it is doing now, what waits inside (on shelves like in the warehouse) and its settings. "Move" and "Remove" stand at the bottom of every machine window, always in sight, with what they cost or bring. "Remove" asks once more.
-- The window of the combiner has two parts: on the left what lies in it and which line brings what, on the right the recipes. It shows only its own two lines, not the whole factory.
+- The window of the combiner has two parts: on the left what lies in it and which line brings what, on the right the recipes. It shows only its own two lines, not the whole factory. Two buttons say on which of these lines the product leaves.
+- "Apply" always stands at the bottom right of a window.
+- The window of a scanner or a packer sells its upgrades and, once the filter is bought, shows its settings: the player picks pictures of boxes and products.
 - One packer, one scanner and one notifier per line. At most 4 combiners.
 - Rare boxes skip all machines.
 - A line needs a free warehouse slot only for what really comes out of its machines. A part that stays in a tray and a box that waits in a packer take no slot. If there is no room for a finished pack or product, the arm leaves the box that would finish it on the belt.
@@ -243,7 +245,7 @@ Three slots per line, processed left to right.
 
 - It stands on two neighbouring lines and takes the same slot on both.
 - It has one recipe at a time. The first part comes from the upper line, the second from the lower one; a button swaps them. A part on the wrong line rides past, so the player has to plan which line catches what.
-- The product always leaves on the lower line and goes through the machines to the right of the combiner. The upper line goes on with everything that the combiner did not take.
+- The product leaves on the lower line, or on the upper one if the player chooses so. It goes through the machines of that line to the right of the combiner. The choice is free, and the arrows on the machine show it. Both lines go on with everything that the combiner did not take.
 - It takes only plain boxes and plain products. Scanned things and packs ride past.
 - Each tray holds 10 of its part. A part that has no room is surplus: it rides on through the next machines to the warehouse and is sold as usual. The last 20% of the warehouse (`COMBINER.keptPercent`) are kept from surplus: from there on the arm leaves it on the belt, so that a long absence still has room for products. There is no setting for this. It was half at first, but then arms stood in front of a half-empty warehouse. In a simulation of 8 layouts and absences of 2, 8 and 24 hours, keeping nothing earned 81% of the best result, 20% earned 89% and half 95%. Over a night of 8 hours 20% earns 84% and half 92%.
 - Changing the recipe is free. The old parts go to the warehouse, so there must be room for them. When the combiner moves, the parts stay inside.
@@ -258,14 +260,17 @@ Three slots per line, processed left to right.
 | Sensation | `sensation` | 1 `report` + 2 `new_article` | ×2.5 | $127.50 |
 | Map of the day | `day_map` | 1 `earthquake` + 3 `new_article` | ×2.5 | $97.50 |
 
-The front page and the sensation need two combiners in a row: the first one, for example, on lines 1 and 2, the second one on lines 2 and 3, further right. The multiplier counts once, on today's prices of all the boxes inside: the multiplier of the first product is not added.
+The front page and the sensation need two combiners in a row: the first one, for example, on lines 1 and 2, the second one on lines 2 and 3, further right. A row can also go up, when the first one sends its product to the upper line. The multiplier counts once, on today's prices of all the boxes inside: the multiplier of the first product is not added.
 
 The game says what is missing: the window of the combiner lists first the recipes that the lines can already make, and shows which line has to catch what.
 
 ### Scanner and packer
 
+- While the scanner rests, a yellow scale on its screen fills up. When it is ready, the screen is green.
 - The scanner takes a plain box or product, once. It does not take packs, so it is useful only to the left of the packer.
-- The packer takes boxes, products and scanned things. Each kind waits separately, scanned and plain never share a pack. When it moves to another line, what waits in it goes to the warehouse, so there must be room for it.
+- The packer takes boxes, products and scanned things. Each kind waits separately, scanned and plain never share a pack. When it moves to another line, what waits in it goes to the warehouse, so there must be room for it. Every shelf in its window has a button that sends its goods to the warehouse, free, as unpacked things. If there is little room, as much as fits goes and the rest stays.
+- A scanner and a packer can get a filter, bought once for each machine: take only these types, or all except these. What the filter does not let in rides on as if the machine was not there, and does not make the scanner busy. Setting it is free. Goods that wait in the packer and are not let in any more go to the warehouse, so there must be room for them. Right after buying, the filter lets everything in.
+- The speed of the scanner is bought for each one apart: 20 → 15 → 12 → 10 seconds. The filter and the speed move together with the machine.
 - Order of the multipliers: parts × recipe, then ×1.5 for the scanner, ×1.3 for the pack, and ×1.3 or ×2 for an order. Do not add more multipliers.
 
 ### Notifier rules
@@ -329,10 +334,12 @@ The game says what is missing: the window of the combiner lists first the recipe
 | Packer | 1st, 2nd, 3rd, then each | $1,000, $3,000, $9,000, $20,000 |
 | Combiner | 1st to 4th | $700, $20,000, $50,000, $100,000 |
 | Scanner | 1st, 2nd, 3rd, then each | $3,000, $15,000, $40,000, $60,000 |
+| Speed of a scanner, each one apart | 20 → 15 → 12 → 10 seconds | $2,500, $7,000, $15,000 |
+| Filter of a scanner or a packer, each one apart | one | $1,500 |
 
 The speed of the line belts is only for looks: what an arm takes is counted at once, so a faster belt brings no more money, and the game says so. The main belt is the same for all players, and nobody can buy a faster one.
 
-Total: $1,615,880. All of these numbers live in `packages/engine/src/balance.ts` and nowhere else.
+Total: $1,835,880. All of these numbers live in `packages/engine/src/balance.ts` and nowhere else.
 
 Pace from a simulation with the real rules, the measured rates of events and orders. The player always picks the best layout, so real players are slower:
 
@@ -352,6 +359,8 @@ What the lines bring, everything else at the highest level, the player is here, 
 | $ a minute | 214 | 262 | 411 | about 410 | 482 | 553 |
 
 The fifth line alone brings little, the sixth completes the third pair for a combiner.
+
+Faster scanners: with all of them at 10 seconds the same layouts earn about 4–14% more, and the first step gives the most of it. Fewer than 10 seconds would add almost nothing, because a line makes 3–5 products a minute. The table of the pace above was made before the scanner speed and the filters.
 
 The same model says that no layout is the best one always. While the player is here the best last machine on a line is mostly the scanner; over a night, when the warehouse fills up, it is mostly the packer. The best recipe depends on how many hot topics there are.
 
@@ -508,12 +517,14 @@ DELETE /me/identities/:id               the last one stays
 
 GET    /factory                         settles, returns state + away report
 POST   /factory/lines
-POST   /factory/upgrades                { kind, line? }
+POST   /factory/upgrades                { kind, line?, slot? }
 PATCH  /factory/lines/:position/filter
 POST   /factory/machines                buy { kind, line, slot }, a combiner also { recipe, isFlipped }
 PATCH  /factory/machines                move { from: { line, slot }, to: { line, slot } }
 DELETE /factory/machines/:line/:slot    gives back a part of the price
-PATCH  /factory/combiners               { place: { line, slot }, settings: { recipe, isFlipped } }
+PATCH  /factory/machines/filter         { place: { line, slot }, filter: { mode, types } }
+PATCH  /factory/machines/shelf          { place: { line, slot }, goods }, empties one shelf of a packer
+PATCH  /factory/combiners               { place: { line, slot }, settings: { recipe, isFlipped, isOutputUp } }
 POST   /factory/sales                   { via: 'truck' | 'black_market', stacks | 'best', safeEventIds? }
 POST   /factory/orders/:id/delivery     the whole order at once
 DELETE /factory/orders/:id              refuses it, free

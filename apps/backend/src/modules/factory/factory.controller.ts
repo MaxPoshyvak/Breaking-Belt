@@ -21,6 +21,8 @@ import {
     SaleRequestDto,
     SetCombinerRequestDto,
     SetFilterRequestDto,
+    EmptyShelfRequestDto,
+    SetMachineFilterRequestDto,
 } from './dto/factory.dto';
 import { FactoryService } from './factory.service';
 import { IdempotencyKey } from './idempotency-key';
@@ -97,6 +99,20 @@ export class FactoryController {
     @ApiHeader(KEY_HEADER)
     setCombiner(@UserId() userId: string, @IdempotencyKey() key: string, @Body() body: SetCombinerRequestDto) {
         return this.factory.setCombiner(userId, key, body);
+    }
+
+    /** What a scanner or a packer takes. Its filter has to be bought first. */
+    @Patch('machines/filter')
+    @ApiHeader(KEY_HEADER)
+    setMachineFilter(@UserId() userId: string, @IdempotencyKey() key: string, @Body() body: SetMachineFilterRequestDto) {
+        return this.factory.setMachineFilter(userId, key, body);
+    }
+
+    /** One kind of goods leaves a packer for the warehouse, as much as there is room for. */
+    @Patch('machines/shelf')
+    @ApiHeader(KEY_HEADER)
+    emptyShelf(@UserId() userId: string, @IdempotencyKey() key: string, @Body() body: EmptyShelfRequestDto) {
+        return this.factory.emptyShelf(userId, key, body);
     }
 
     @Post('sales')

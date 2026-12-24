@@ -82,8 +82,11 @@ export const LINES = { costs: [40_000, 800_000, 2_500_000, 5_000_000, 10_000_000
 /** Each of the first ones costs more than the one before. One for every line. */
 export const PACKER = { costs: [100_000, 300_000, 900_000, 2_000_000, 2_000_000, 2_000_000, 2_000_000, 2_000_000], boxes: 10, pricePercent: 130, filterLevel: 2 } as const;
 
-/** The arm is faster than the scanner. What comes while it is busy goes on as it is. */
-export const SCANNER = { costs: [300_000, 1_500_000, 4_000_000, 6_000_000, 6_000_000, 6_000_000, 6_000_000, 6_000_000], perMinute: 3, pricePercent: 150 } as const;
+/**
+ * The arm is faster than the scanner. What comes while it is busy goes on as it is. The speed is bought for each scanner
+ * apart. More than 6 a minute would bring almost nothing: few lines make more products than that.
+ */
+export const SCANNER = { costs: [300_000, 1_500_000, 4_000_000, 6_000_000, 6_000_000, 6_000_000, 6_000_000, 6_000_000], perMinute: [3, 4, 5, 6], speedCosts: [250_000, 700_000, 1_500_000], pricePercent: 150 } as const;
 /**
  * Every tray has room for this many of its part. What does not fit is surplus and rides on to the warehouse, but the last
  * places there are kept for products: an arm leaves surplus on the belt when no more than `keptPercent` is free. Why 20: docs/spec.md §7.
@@ -110,7 +113,10 @@ export const RECIPES = {
     day_map: { parts: [{ type: 'earthquake', count: 1 }, { type: 'new_article', count: 3 }], pricePercent: 250 },
 } as const satisfies Record<ProductType, Recipe>;
 
-/** What comes back when a machine is taken away, in percent of what the last one of its kind cost. */
+/** Lets a scanner or a packer take only some of the goods. Bought once for each machine. */
+export const MACHINE_FILTER = { cost: 150_000 } as const;
+
+/** What comes back when a machine is taken away, in percent of what the last one of its kind cost and of its own upgrades. */
 export const REFUND_PERCENT = 70;
 
 /** Free. It only writes to Telegram and never earns money. */

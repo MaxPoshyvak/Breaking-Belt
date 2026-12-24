@@ -4,10 +4,11 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { isFilterAllowed, keywordsOf, MAX_KEYWORDS, typesOf } from '@my-app/engine';
 import { boxSourceSchema, setFilterRequestSchema, type FactoryLine, type LineFilter, type SetFilterRequest } from '@my-app/types';
 import { useTranslations } from 'next-intl';
-import { useId, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { Button } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
+import { DialogFooter } from '@/shared/ui/DialogFooter';
 import { ErrorText } from '@/shared/ui/ErrorText';
 import { Note } from '@/shared/ui/Note';
 import { useSetFilter } from '../hooks/useSetFilter';
@@ -20,10 +21,20 @@ const splitKeywords = (text: string) =>
         .map((word) => word.trim())
         .filter(Boolean);
 
-/** What the arm takes, picked by pictures. What can be picked depends on the level of the filter. */
-export const FilterForm = ({ line }: { line: FactoryLine }) => {
+interface Props {
+    line: FactoryLine;
+    /** Stands to the right of the choice. */
+    children: ReactNode;
+}
+
+/**
+ * What the arm takes, picked by pictures. What can be picked depends on the level of the filter.
+ * The button that saves is the footer of the window, so this has to be the last thing in the dialog.
+ */
+export const FilterForm = ({ line, children }: Props) => {
     const t = useTranslations('filter');
     const titleId = useId();
+    const formId = useId();
     const hintId = useId();
     const { setFilter, isPending, errorCode } = useSetFilter(line.position);
     const [keywordText, setKeywordText] = useState(keywordsOf(line.filter).join(', '));
@@ -44,45 +55,53 @@ export const FilterForm = ({ line }: { line: FactoryLine }) => {
     const isNew = !isSameFilter(filter, line.filter);
 
     return (
-        <form
-            aria-labelledby={titleId}
-            onSubmit={handleSubmit((values) => setFilter(values.filter, () => setIsApplied(true)))}
-        >
-            <Card title={t('title')} titleId={titleId}>
-                <p className="text-sm">{t(level < TYPE_LEVEL ? 'pickSource' : level < WORDS_LEVEL ? 'pickOne' : 'pickSeveral')}</p>
-                <div role="group" aria-labelledby={titleId} className="flex flex-wrap gap-2 *:grow">
-                    {boxSourceSchema.options.map((source) => (
-                        <SourceGroup key={source} source={source} filter={filter} level={level} onChange={change} />
-                    ))}
-                </div>
-                {level >= WORDS_LEVEL && (
-                    <label className="flex flex-col gap-1">
-                        <span className="font-semibold">{t('keywords')}</span>
-                        <input
-                            value={keywordText}
-                            aria-describedby={hintId}
-                            onChange={(event) => {
-                                setKeywordText(event.target.value);
-                                change(setWords(filter, splitKeywords(event.target.value)));
-                            }}
-                            className="border-u border-ink bg-steel px-3 py-2"
-                        />
-                        <span id={hintId} className={`text-sm ${isValid || isEmpty ? 'text-rivet' : 'text-money'}`}>
-                            {t(isValid || isEmpty ? 'keywordsHint' : 'keywordsWrong', { max: MAX_KEYWORDS })}
-                        </span>
-                    </label>
-                )}
+        <>
+            <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-[minmax(0,1fr)_24rem]">
+                <form
+                    id={formId}
+                    aria-labelledby={titleId}
+                    onSubmit={handleSubmit((values) => setFilter(values.filter, () => setIsApplied(true)))}
+                >
+                    <Card title={t('title')} titleId={titleId}>
+                        <p className="text-sm">{t(level < TYPE_LEVEL ? 'pickSource' : level < WORDS_LEVEL ? 'pickOne' : 'pickSeveral')}</p>
+                        <div role="group" aria-labelledby={titleId} className="flex flex-wrap gap-2 *:grow">
+                            {boxSourceSchema.options.map((source) => (
+                                <SourceGroup key={source} source={source} filter={filter} level={level} onChange={change} />
+                            ))}
+                        </div>
+                        {level >= WORDS_LEVEL && (
+                            <label className="flex flex-col gap-1">
+                                <span className="font-semibold">{t('keywords')}</span>
+                                <input
+                                    value={keywordText}
+                                    aria-describedby={hintId}
+                                    onChange={(event) => {
+                                        setKeywordText(event.target.value);
+                                        change(setWords(filter, splitKeywords(event.target.value)));
+                                    }}
+                                    className="border-u border-ink bg-steel px-3 py-2"
+                                />
+                                <span id={hintId} className={`text-sm ${isValid || isEmpty ? 'text-rivet' : 'text-money'}`}>
+                                    {t(isValid || isEmpty ? 'keywordsHint' : 'keywordsWrong', { max: MAX_KEYWORDS })}
+                                </span>
+                            </label>
+                        )}
+                    </Card>
+                </form>
+                {children}
+            </div>
+            <DialogFooter>
                 <ErrorText code={errorCode} />
-                <div className="flex flex-wrap items-center gap-3">
-                    <Button type="submit" className="py-2 text-money" disabled={!isValid || !isNew || isPending}>
-                        {t('apply')}
-                    </Button>
-                    <div role="status">
+                <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2 max-sm:justify-start">
+                    <div role="status" className="text-sm">
                         {isApplied && <Note kind="done">{t('applied')}</Note>}
                         {isEmpty && <Note kind="warning">{t('noTypes')}</Note>}
                     </div>
+                    <Button type="submit" form={formId} className="py-2.5 text-money max-sm:w-full" disabled={!isValid || !isNew || isPending}>
+                        {t('apply')}
+                    </Button>
                 </div>
-            </Card>
-        </form>
+            </DialogFooter>
+        </>
     );
 };

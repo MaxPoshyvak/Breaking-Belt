@@ -13,6 +13,8 @@ import {
     type PublicMuseum,
     type SaleRequest,
     type SetCombinerRequest,
+    type EmptyShelfRequest,
+    type SetMachineFilterRequest,
     type UpgradeRequest,
 } from '@my-app/types';
 import { apiClient } from '@/shared/api/apiClient';
@@ -27,6 +29,8 @@ export type FactoryAction =
     | { kind: 'moveMachine'; move: MoveMachineRequest }
     | { kind: 'removeMachine'; place: MachinePlace }
     | { kind: 'setCombiner'; combiner: SetCombinerRequest }
+    | { kind: 'setMachineFilter'; request: SetMachineFilterRequest }
+    | { kind: 'emptyShelf'; request: EmptyShelfRequest }
     | { kind: 'deliverOrder'; id: number }
     | { kind: 'refuseOrder'; id: number }
     | { kind: 'hangUp'; eventId: number }
@@ -50,6 +54,10 @@ const toRequest = (action: FactoryAction): { method: 'POST' | 'PATCH' | 'DELETE'
             return { method: 'DELETE', path: `/machines/${action.place.line}/${action.place.slot}` };
         case 'setCombiner':
             return { method: 'PATCH', path: '/combiners', body: action.combiner };
+        case 'setMachineFilter':
+            return { method: 'PATCH', path: '/machines/filter', body: action.request };
+        case 'emptyShelf':
+            return { method: 'PATCH', path: '/machines/shelf', body: action.request };
         case 'deliverOrder':
             return { method: 'POST', path: `/orders/${action.id}/delivery` };
         case 'refuseOrder':

@@ -11,10 +11,12 @@ export { usePublicMuseum } from './hooks/usePublicMuseum';
 export { useSyncFactory } from './hooks/useSyncFactory';
 export { FactoryProvider, useFactory, useFactoryStore } from './model/FactoryProvider';
 export { BuyButton } from './ui/BuyButton';
+export { UPGRADE_PICTURE, UpgradeCard, type LineOrFactoryUpgrade, type MachineUpgrade } from './ui/UpgradeCard';
 export {
     ANTENNA,
     BEAM,
     COMBINER_ART,
+    COMBINER_UP_ART,
     drawBeam,
     drawCombiner,
     drawEmptySlot,
@@ -29,6 +31,7 @@ export {
     HOPPER,
     LAMP,
     MACHINE_RISE,
+    SCAN_SCALE,
     PRESS,
 } from './ui/machine-art';
 export type { FactorySnapshot, FactoryStore } from './model/factory-store';

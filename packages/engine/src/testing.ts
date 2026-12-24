@@ -1,10 +1,12 @@
 import {
+    GOODS_TYPES,
     PRODUCT_TYPES,
     type EventType,
     type FactoryLine,
     type FactoryMachine,
     type FactoryState,
     type LineFilter,
+    type MachineFilter,
     type ProductType,
 } from '@my-app/types';
 import { LINES } from './balance';
@@ -45,6 +47,12 @@ export const createRandom = (seed: number) => () => {
     return seed / 2147483647;
 };
 
+const randomFilter = (random: () => number): MachineFilter | undefined => {
+    if (random() < 0.5) return undefined;
+    const types = GOODS_TYPES.filter(() => random() < 0.5);
+    return { mode: random() < 0.5 && types.length > 0 ? 'only' : 'except', types };
+};
+
 /** Any machines in any order, also in a senseless one. */
 export const randomMachines = (random: () => number, lines: number): FactoryMachine[] => {
     const machines: FactoryMachine[] = [];
@@ -58,9 +66,11 @@ export const randomMachines = (random: () => number, lines: number): FactoryMach
             if (roll < 0.45 && line < lines && isFree(line + 1, slot)) {
                 machines.push(makeCombiner(line, slot, PRODUCT_TYPES[Math.floor(random() * PRODUCT_TYPES.length)]!, {
                     isFlipped: random() < 0.5,
+                    isOutputUp: random() < 0.5,
                 }));
-            } else if (roll < 0.65 && !has('scanner')) machines.push({ kind: 'scanner', line, slot, readyAt: 0 });
-            else if (roll < 0.85 && !has('packer')) machines.push({ kind: 'packer', line, slot });
+            } else if (roll < 0.65 && !has('scanner')) {
+                machines.push({ kind: 'scanner', line, slot, readyAt: 0, speedLevel: 1 + Math.floor(random() * 4), filter: randomFilter(random) });
+            } else if (roll < 0.85 && !has('packer')) machines.push({ kind: 'packer', line, slot, filter: randomFilter(random) });
         }
     }
     return machines;
@@ -71,4 +81,4 @@ export const makeCombiner = (
     slot: number,
     recipe: ProductType,
     extra: Partial<Extract<FactoryMachine, { kind: 'combiner' }>> = {},
-) => ({ kind: 'combiner' as const, line, slot, recipe, isFlipped: false, trays: [0, 0] as [number, number], ...extra });
+) => ({ kind: 'combiner' as const, line, slot, recipe, isFlipped: false, isOutputUp: false, trays: [0, 0] as [number, number], ...extra });
