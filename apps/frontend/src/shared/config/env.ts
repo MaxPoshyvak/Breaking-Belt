@@ -19,9 +19,12 @@ export const env = createEnv({
     },
     client: {
         NEXT_PUBLIC_API_URL: z.url({ protocol: /^https?$/ }),
+        /** Errors go to Project Hub, see docs/deploy.md. The key can only send. Without it nothing is sent. */
+        NEXT_PUBLIC_PROJECT_HUB_API_KEY: z.string().optional(),
     },
     experimental__runtimeEnv: {
         NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL,
+        NEXT_PUBLIC_PROJECT_HUB_API_KEY: process.env.NEXT_PUBLIC_PROJECT_HUB_API_KEY,
     },
     emptyStringAsUndefined: true,
 });

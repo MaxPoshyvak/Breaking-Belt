@@ -20,6 +20,7 @@ If this file, the spec and ARCHITECTURE.md disagree — stop and ask me. Don't p
 - `packages/database` — Prisma schema & client
 - `packages/types` (`@my-app/types`) — ALL shared Zod schemas and types
 - `packages/engine` (`@my-app/engine`) — pure game rules and balance numbers
+- `packages/error-reports` (`@my-app/error-reports`) — settings of `hubsnag`: what is sent to Project Hub when something breaks
 
 Code, variable names, comments, commits and issues in English. The UI is in English **and** Ukrainian.
 

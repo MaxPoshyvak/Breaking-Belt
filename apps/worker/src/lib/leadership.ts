@@ -1,5 +1,6 @@
+import { reportProblem } from './error-reports';
 import type { LeaderLock } from './leader-lock';
-import { errorText, log } from './log';
+import { log } from './log';
 import { sleep } from './sleep';
 
 interface Options {
@@ -27,7 +28,7 @@ export const leadWhenPossible = async ({ lock, checkMs, stopping, start }: Optio
             log.info('Belt stops');
             await work.stop();
         } catch (error) {
-            log.error('Could not build the belt', { error: errorText(error) });
+            reportProblem('Could not build the belt', error);
             hasFailed = true;
         }
         await lock.release().catch(() => undefined);

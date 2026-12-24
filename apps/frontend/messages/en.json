@@ -421,6 +421,10 @@
             "title": "Your address on the internet",
             "text": "The server remembers your IP address for up to an hour to stop too many requests. We do not write it to the database. The site runs on Vercel and the server on Oracle Cloud, and they may keep their own technical logs."
         },
+        "errors": {
+            "title": "If something breaks",
+            "text": "The page sends us a report: what broke, on which page, and the name and version of your browser. There is nothing in it about you, your account or your factory. We need it only to fix the game. Reports are kept for 30 days, and a few of the latest ones about each problem for longer."
+        },
         "cookies": {
             "title": "Cookies",
             "text": "There are cookies only for signing in, for the language, the sound and the music. The page also remembers in the browser which report it has already shown."

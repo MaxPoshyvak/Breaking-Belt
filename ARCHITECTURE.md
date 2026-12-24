@@ -32,6 +32,7 @@ project-monorepo/
 │   └── frontend/                   # Next.js 14+ (App Router + FSD)
 ├── packages/
 │   ├── database/                   # Prisma Schema & Client
+│   ├── error-reports/              # What is sent to Project Hub when something breaks
 │   └── types/                      # Shared DTOs, Zod schemas, API types
 ├── package.json                    # Root workspace config
 └── turbo.json                      # Turborepo pipeline config
@@ -392,6 +393,7 @@ A running log of what changed and why — so future-you never has to ask "wait, 
 | 2026-12-22 | `BeltHistory` and the mapping of factory rows live in `packages/database` | The evening list of the worker settles a factory in memory exactly like the API does |
 | 2026-12-22 | Telegram messages have their own BullMQ queue | A slow Telegram must not hold up prices, feeds and cleanup |
 | 2026-12-22 | The leading worker asks Telegram for `/start` messages with one long request, not a webhook and not a job | No public address or extra secret is needed. Only in production: Telegram gives each message to one reader |
+| 2026-12-24 | `packages/error-reports` holds the settings of `hubsnag` for all three apps; each app starts it itself | What must never leave the app (secrets, query values, private addresses) is cut in one place |
 
 > ✍️ Add a new row every time you make an architectural decision that deviates from the current standard — this table, kept honest, is what makes the file an actual "Single Source of Truth" instead of a snapshot of good intentions.
 

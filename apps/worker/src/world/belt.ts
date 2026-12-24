@@ -1,6 +1,6 @@
 import { BELT_LEAD_MS, SLOT_MS, slotPosition, slotStart } from '@my-app/engine';
 import type { BeltSlot } from '@my-app/types';
-import { errorText, log } from '../lib/log';
+import { reportProblem } from '../lib/error-reports';
 import { sleep } from '../lib/sleep';
 import type { EventPool, WaitingEvent } from './pool';
 
@@ -62,13 +62,13 @@ export class BeltBuilder {
             } catch (error) {
                 // Players must never see a box the server does not know about, so the slot stays empty.
                 this.pool.putBack(event);
-                log.error('Could not save a box', { error: errorText(error) });
+                reportProblem('Could not save a box', error);
             }
         }
         try {
             await this.publish({ slotAt, box });
         } catch (error) {
-            log.error('Could not publish a slot', { error: errorText(error) });
+            reportProblem('Could not publish a slot', error);
         }
     }
 }

@@ -1,6 +1,8 @@
+import { captureException, flush } from 'hubsnag/node';
 import Redis from 'ioredis';
 import { readEnv } from './config/env';
 import { startJobs } from './jobs/jobs';
+import { startErrorReports } from './lib/error-reports';
 import { LeaderLock } from './lib/leader-lock';
 import { leadWhenPossible } from './lib/leadership';
 import { log } from './lib/log';
@@ -17,8 +19,16 @@ const LOCK_CHECK_MS = 5_000;
 const MINUTE_MS = 60_000;
 
 const env = readEnv();
+startErrorReports(env);
 const redis = new Redis(env.REDIS_URL);
-watchRedis(redis, log.error, log.info);
+watchRedis(
+    redis,
+    (message) => {
+        log.error(message);
+        captureException({ name: 'RedisError', message });
+    },
+    log.info,
+);
 const prisma = createPrisma(env.DATABASE_URL);
 const store = new WorldStore(prisma);
 const lock = new LeaderLock(redis, 'belt:leader', LOCK_TTL_MS);
@@ -52,8 +62,8 @@ const start = async () => {
     try {
         const jobs = await startJobs(env.REDIS_URL, 'world', [
             { name: 'poll-stories', everyMs: 5 * MINUTE_MS, run: () => world.pollStories() },
-            { name: 'poll-earthquakes', everyMs: 5 * MINUTE_MS, run: () => world.pollEarthquakes() },
-            { name: 'poll-launches', everyMs: 30 * MINUTE_MS, run: () => world.pollLaunches() },
+            { name: 'poll-earthquakes', everyMs: 5 * MINUTE_MS, source: 'usgs', run: () => world.pollEarthquakes() },
+            { name: 'poll-launches', everyMs: 30 * MINUTE_MS, source: 'launch library', run: () => world.pollLaunches() },
             // Every hour, so a worker that was off at midnight still sets the prices of the day.
             { name: 'update-prices', everyMs: 60 * MINUTE_MS, run: () => store.updatePrices(new Date()) },
             {
@@ -75,4 +85,5 @@ await leadWhenPossible({ lock, checkMs: LOCK_CHECK_MS, stopping: stopping.signal
 await prisma.$disconnect();
 redis.disconnect();
 log.info('Worker stopped');
+await flush(2000);
 process.exit(0);

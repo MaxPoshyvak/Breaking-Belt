@@ -30,6 +30,7 @@ const PrivacyPage = ({ params }: Props) => {
         { title: t('telegram.title'), text: t('telegram.text', { days: EVENT_KEEP_DAYS }) },
         { title: t('museum.title'), text: t('museum.text') },
         { title: t('address.title'), text: t('address.text') },
+        { title: t('errors.title'), text: t('errors.text') },
         { title: t('cookies.title'), text: t('cookies.text') },
         { title: t('events.title'), text: t('events.text', { days: EVENT_KEEP_DAYS }) },
         { title: t('remove.title'), text: t('remove.text') },

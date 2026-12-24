@@ -1,7 +1,8 @@
 import { BELT_CHANNEL, type NewEvent } from '@my-app/types';
 import type Redis from 'ioredis';
 import { WIKIPEDIA_STREAM_URL } from '../config/sources';
-import { errorText, log } from '../lib/log';
+import { reportProblem } from '../lib/error-reports';
+import { log } from '../lib/log';
 import { pollStories } from '../sources/ai/poll';
 import { pollEarthquakes } from '../sources/earth/earthquakes';
 import { pollLaunches } from '../sources/earth/launches';
@@ -130,7 +131,7 @@ export class World {
             this.savedPosition = (await this.store.getPosition())?.position ?? null;
         } catch (error) {
             this.counters.restore(counts);
-            log.error('Could not save the counters', { error: errorText(error) });
+            reportProblem('Could not save the counters', error);
         }
     }
 }

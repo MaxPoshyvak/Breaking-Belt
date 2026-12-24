@@ -14,6 +14,7 @@
     "dependencies": {
         "@my-app/database": "workspace:*",
         "@my-app/engine": "workspace:*",
+        "@my-app/error-reports": "workspace:*",
         "@my-app/types": "workspace:*",
         "@nestjs/common": "12.7.4",
         "@nestjs/core": "12.7.4",
@@ -23,6 +24,7 @@
         "@nestjs/throttler": "6.8.0",
         "@prisma/adapter-pg": "7.10.1",
         "dotenv": "18.0.10",
+        "hubsnag": "0.1.0",
         "ioredis": "6.2.0",
         "jose": "6.3.1",
         "nestjs-zod": "5.6.0",

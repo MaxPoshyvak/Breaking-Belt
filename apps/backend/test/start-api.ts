@@ -23,6 +23,9 @@ export const testEnv: Env = {
     GITHUB_CLIENT_ID: 'our-github',
     GITHUB_CLIENT_SECRET: 'github-secret',
     TELEGRAM_CLIENT_ID: '777',
+    PROJECT_HUB_API_KEY: undefined,
+    PROJECT_HUB_URL: undefined,
+    RELEASE: undefined,
 };
 
 /** Tests never call real providers. Without `urls` nobody can sign in. */
