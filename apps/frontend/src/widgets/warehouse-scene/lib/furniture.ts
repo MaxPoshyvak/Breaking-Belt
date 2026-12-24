@@ -202,10 +202,11 @@ export const drawYard = (width: number, height: number, season: Season | null, l
     if (!isTall || season !== 'newYear') drawForklift(context, forklift.x, forklift.y);
     // Taller windows show more of the floor, so there is something on it.
     if (height > TALL && isFloorEmpty) {
-        drawBarrel(context, 24, 372, '#3f6f86', '#6fa2b8');
-        drawBarrel(context, 42, 376, '#a4452f', '#d0705a');
-        drawCrates(context, 96, 392);
-        drawBarrel(context, 338, 370, '#3f6f86', '#6fa2b8');
+        const floorY = intake.y + 66;
+        drawBarrel(context, 24, floorY, '#3f6f86', '#6fa2b8');
+        drawBarrel(context, 42, floorY + 4, '#a4452f', '#d0705a');
+        drawCrates(context, 96, floorY + 20);
+        drawBarrel(context, 338, floorY - 2, '#3f6f86', '#6fa2b8');
     }
 
     const { y, width: length } = intake;

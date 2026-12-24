@@ -82,7 +82,7 @@ export const ApplyMachineFilter = ({ choice }: Pick<Props, 'choice'>) => {
                 {isEmpty && <Note kind="warning">{t('empty')}</Note>}
                 {!isApplied && filter.mode === 'except' && filter.types.length === 0 && <p className="text-rivet">{t('everything')}</p>}
             </div>
-            <Button type="submit" form={formId} className="py-2.5 text-money max-sm:w-full" disabled={!canSave}>
+            <Button type="submit" form={formId} className="py-2.5 text-money low:py-1.5 max-sm:w-full" disabled={!canSave}>
                 {t('apply')}
             </Button>
         </div>

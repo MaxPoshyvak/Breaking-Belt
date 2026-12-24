@@ -1,6 +1,6 @@
 export { useBeltStream } from './hooks/useBeltStream';
 export type { BeltTimeline, TimelineBox } from './model/belt-timeline';
-export { drawGoods, goodsKey, GoodsTextures } from './ui/goods-art';
+export { drawGoods, drawSmallGoods, goodsKey, GoodsTextures } from './ui/goods-art';
 export { GoodsIcon } from './ui/GoodsIcon';
 export { GOODS_TILE, GoodsTile } from './ui/GoodsTile';
 export {

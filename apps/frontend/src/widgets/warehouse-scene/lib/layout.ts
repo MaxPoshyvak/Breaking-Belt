@@ -1,4 +1,4 @@
-import type { Viewport } from '@/shared/lib/pixi/viewport';
+import { USUAL_UNIT, type Viewport } from '@/shared/lib/pixi/viewport';
 
 /**
  * Where things stand in the warehouse, in art pixels. On a wide screen goods are kept on the left and sold on the right,
@@ -94,22 +94,24 @@ const RACK = { x: 8, y: 36 };
 const TRUCK_BUTTONS_Y = 148;
 /** Heights of the buttons and the space around them, in CSS pixels. */
 const BUTTONS_PX = { amount: 44, truck: 116, market: 52 };
-/** On the short screen of a phone the texts of the buttons take two lines. */
+/** On a phone and in a small window the texts of the buttons take two lines. */
 const LOW_BUTTONS_PX = { ...BUTTONS_PX, market: 66 };
 /** Width of the column of buttons on a wide screen, in CSS pixels. */
-const BUTTONS_WIDTH_PX = { screen: 320, phone: 400 };
+const BUTTONS_WIDTH_PX = { screen: 320, small: 400 };
 
 const wideLayout = ({ width, height, unit, phone }: Viewport): WarehouseLayout => {
     const toArt = (px: number) => Math.ceil(px / unit);
     const isPhone = phone !== null;
-    const px = isPhone ? LOW_BUTTONS_PX : BUTTONS_PX;
+    // In a small window the picture is small too, but the buttons keep their size.
+    const isSmall = isPhone || unit < USUAL_UNIT;
+    const px = isSmall ? LOW_BUTTONS_PX : BUTTONS_PX;
     // The buttons over the floor of the warehouse are bigger there, so the things on it stand lower.
-    const down = isPhone ? Math.max(0, toArt(px.amount) - 19) : 0;
+    const down = isSmall ? Math.max(0, toArt(px.amount) - 19) : 0;
     const market = { x: SALES_X, y: TRUCK_BUTTONS_Y + toArt(px.truck) };
     const buttonsY = market.y + MARKET.height + 5;
     const van = { x: SALES_X, y: buttonsY + toArt(px.market) };
-    const wanted = Math.max(MARKET.width, BUTTONS_WIDTH_PX[isPhone ? 'phone' : 'screen'] / unit);
-    const buttons = { x: SALES_X, width: isPhone ? Math.min(wanted, width - SALES_X - 8) : wanted };
+    const wanted = Math.max(MARKET.width, BUTTONS_WIDTH_PX[isSmall ? 'small' : 'screen'] / unit);
+    const buttons = { x: SALES_X, width: isSmall ? Math.min(wanted, width - SALES_X - 8) : wanted };
     const intake = { y: 306 + down, width: 330 };
     return {
         isTall: false,

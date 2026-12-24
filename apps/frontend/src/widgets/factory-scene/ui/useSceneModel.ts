@@ -70,6 +70,11 @@ export const useSceneModel = (snapshot: FactorySnapshot | null, isNotifierOn: bo
         return {
             position: line.position,
             label: filterName(line.filter),
+            // Several names do not fit on a sign, so there are pictures of the boxes.
+            pictures:
+                line.filter.kind === 'custom' && line.filter.types.length > 1
+                    ? { types: line.filter.types, words: line.filter.keywords.join(', ') }
+                    : null,
             stopLabel: stop === null ? null : t(stop === 'full' ? 'stopped' : 'waiting'),
             stopReason: stop && t(stop === 'full' ? 'stoppedWhy' : 'waitingWhy'),
             isStopped: stop === 'full',

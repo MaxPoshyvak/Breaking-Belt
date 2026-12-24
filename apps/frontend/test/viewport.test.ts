@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { fitViewport } from '../src/shared/lib/pixi/viewport';
+import { fitViewport, layoutKey } from '../src/shared/lib/pixi/viewport';
 
 test.each([
     [1440, 900, 2],
@@ -29,4 +29,11 @@ test.each([
 test('a phone held upright shows the whole width of the factory', () => {
     for (const [width, ratio] of [[360, 3], [375, 2], [390, 3], [412, 2.625], [430, 3]] as const)
         expect(fitViewport(width, 700, ratio).width).toBeGreaterThanOrEqual(356);
+});
+
+test('the scene is built again when the size of its pixels moves things to other places', () => {
+    const keyOf = (width: number, height: number, ratio: number) => layoutKey(fitViewport(width, height, ratio));
+    expect(keyOf(1024, 768, 1)).not.toBe(keyOf(1440, 900, 1));
+    expect(keyOf(1024, 768, 1)).toBe(keyOf(1100, 768, 1));
+    expect(keyOf(1440, 900, 1)).toBe(keyOf(1920, 1080, 1));
 });

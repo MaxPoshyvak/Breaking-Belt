@@ -57,11 +57,11 @@ export const Dialog = ({ titleId, title, titleClass = 'text-2xl font-semibold', 
         >
             <div className={`flex min-h-0 w-full flex-col ${framed ? 'frame' : ''}`}>
                 <Plate className="flex min-h-0 flex-col">
-                    <div className="absolute top-3 right-3 z-10">
+                    <div className="absolute top-3 right-3 z-10 low:top-1 low:right-1">
                         <CloseButton label={t('close')} onClick={onClose} />
                     </div>
                     {title && (
-                        <h2 id={titleId} className={`shrink-0 pt-5 pr-16 pb-3 pl-6 max-sm:pl-4 ${titleClass}`}>
+                        <h2 id={titleId} className={`shrink-0 pt-5 pr-16 pb-3 pl-6 max-sm:pl-4 ${titleClass} low:py-2 low:text-lg`}>
                             {title}
                         </h2>
                     )}

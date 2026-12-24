@@ -150,7 +150,7 @@ const drawOne = (type: GoodsType): HTMLCanvasElement => {
 };
 
 /**
- * Columns and rows that the small picture on a pack leaves out. The rest stays pixel by pixel, so it is the same thing
+ * Columns and rows that the small picture on a pack or a sign leaves out. The rest stays pixel by pixel, so it is the same thing
  * at a glance. At most 13 columns and 13 rows are left.
  */
 const LEFT_OUT: Record<GoodsType, { columns: readonly number[]; rows: readonly number[] }> = {
@@ -184,10 +184,13 @@ const shrink = (picture: HTMLCanvasElement, { columns, rows }: (typeof LEFT_OUT)
 /** Ten of one kind in a carton. What is inside is on its side, so a pack of reports is never mixed up with another one. */
 const drawPack = (type: GoodsType): HTMLCanvasElement => {
     const pack = drawRows(PACK_ART.rows, PACK_ART.palette);
-    const small = shrink(drawOne(type), LEFT_OUT[type]);
+    const small = drawSmallGoods(type);
     pack.getContext('2d')!.drawImage(small, PACK_PICTURE.x - Math.floor(small.width / 2), PACK_PICTURE.y - Math.floor(small.height / 2));
     return pack;
 };
+
+/** A picture of a box or a product that fits a sign, at most 13×13. */
+export const drawSmallGoods = (type: GoodsType): HTMLCanvasElement => shrink(drawOne(type), LEFT_OUT[type]);
 
 /** One box, product or pack as it is seen everywhere: on a line, on a shelf, in the truck and in a window. */
 export const drawGoods = ({ type, scanned, packed }: Goods): HTMLCanvasElement => {

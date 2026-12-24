@@ -1,13 +1,17 @@
 'use client';
 
-import type { Goods } from '@my-app/engine';
+import { stackValue, type Goods } from '@my-app/engine';
+import type { SaleVia } from '@my-app/types';
 import { useTranslations } from 'next-intl';
 import { GoodsIcon, goodsKey } from '@/entities/belt-event';
 import { useGoodsName, type FactorySnapshot } from '@/entities/factory';
+import { useMoney } from '@/shared/hooks/useMoney';
 import { Button } from '@/shared/ui/Button';
 import { countIn, setCount, setSafeItem, type Load } from '../model/load';
 
 interface Props {
+    /** The prices depend on it. */
+    via: SaleVia;
     snapshot: FactorySnapshot;
     load: Load;
     /** How many places there are for the chosen boxes. */
@@ -25,9 +29,10 @@ interface Row {
 }
 
 /** Everything in stock with a counter for each kind. The way to load without dragging. */
-export const LoadPicker = ({ snapshot: { factory, safeDetails }, load, places, onChange }: Props) => {
+export const LoadPicker = ({ via, snapshot: { factory, multipliers, safeDetails }, load, places, onChange }: Props) => {
     const t = useTranslations('warehouse.sale');
     const nameOf = useGoodsName();
+    const money = useMoney();
 
     const rows: Row[] = [
         ...factory.safe.map(({ eventId, type }) => ({
@@ -50,15 +55,18 @@ export const LoadPicker = ({ snapshot: { factory, safeDetails }, load, places, o
     if (rows.length === 0) return <p>{t('empty')}</p>;
 
     return (
-        <ul className="flex max-h-[50vh] flex-col gap-1.5 overflow-y-auto pr-2 phone:max-h-none phone:shrink-0 phone:pr-0">
+        <ul className="flex flex-col gap-1.5">
             {rows.map(({ key, goods, name, has, chosen, set }) => (
-                <li key={key} className="flex items-center justify-between gap-4 bg-steel-shade px-3 py-1.5 max-sm:flex-wrap max-sm:gap-x-3 max-sm:gap-y-1.5">
+                <li key={key} className="flex items-center justify-between gap-4 bg-steel-shade px-3 py-1 max-sm:flex-wrap max-sm:gap-x-3 max-sm:gap-y-1.5">
                     <span className="flex w-10.5 shrink-0 justify-center">
                         <GoodsIcon {...goods} />
                     </span>
                     <p className="min-w-0 grow max-sm:w-[calc(100%-4rem)]">
-                        <span className="block truncate">{name}</span>
-                        <span className="text-sm text-rivet">{t('has', { count: has })}</span>
+                        <span className="block truncate leading-tight">{name}</span>
+                        <span className="flex gap-3 text-sm">
+                            <span className="text-money tabular-nums">{money(stackValue({ ...goods, count: 1 }, multipliers, via))}</span>
+                            <span className="text-rivet">{t('has', { count: has })}</span>
+                        </span>
                     </p>
                     <div className="flex shrink-0 items-center gap-1 max-sm:ml-auto">
                         <Button aria-label={t('less', { name })} disabled={chosen === 0} onClick={() => onChange(set(chosen - 1))}>

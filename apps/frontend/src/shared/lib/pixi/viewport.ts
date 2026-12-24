@@ -7,6 +7,9 @@ const PHONE_HEIGHT = 480;
 /** A phone held upright shows at least this many art pixels. Some report a few less than the 360 they really have. */
 const UPRIGHT_WIDTH = 356;
 
+/** With art pixels smaller than this, in CSS pixels, buttons next to the picture take more room in it than on a usual screen. */
+export const USUAL_UNIT = 2;
+
 export interface Viewport {
     /** Size of the scene in art pixels. It covers the whole window, so it can be larger than the base. */
     width: number;
@@ -38,4 +41,7 @@ export const fitViewport = (cssWidth: number, cssHeight: number, pixelRatio: num
 };
 
 /** Things stand in other places when this changes, so the scene has to be built again. */
-export const layoutKey = ({ phone, width, unit }: Viewport): string => (phone === 'portrait' ? `${width} ${unit}` : String(phone));
+export const layoutKey = ({ phone, width, unit }: Viewport): string => {
+    if (phone === 'portrait') return `${width} ${unit}`;
+    return phone === null && unit < USUAL_UNIT ? `small ${unit}` : String(phone);
+};

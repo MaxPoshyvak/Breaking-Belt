@@ -109,6 +109,7 @@ export const Game = () => {
                 <Hud
                     isLost={isLost}
                     isWarehouseOpen={isWarehouse}
+                    isMoving={open?.kind === 'move'}
                     onToggleWarehouse={() => look(isWarehouse ? 'left' : 'right')}
                     onOpenBox={openBox}
                     onOpenSignIn={openSignIn}

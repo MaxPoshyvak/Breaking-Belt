@@ -7,10 +7,7 @@ const { width: WIDTH, height: HEIGHT } = UPGRADE_PICTURE;
 
 const start = () => {
     const picture = createCanvas(WIDTH, HEIGHT);
-    // Moved, not drawn from a negative place: that would leave gaps between the planks.
-    picture.context.translate(-30, -1);
-    drawPlanks(picture.context, 0, 0, WIDTH + 60, HEIGHT + 2, 10);
-    picture.context.resetTransform();
+    drawPlanks(picture.context, -30, -1, WIDTH + 60, HEIGHT + 2, 10);
     return picture;
 };
 const goods = (type: Parameters<typeof drawGoods>[0]['type']) => drawGoods({ type, scanned: false, packed: false });
