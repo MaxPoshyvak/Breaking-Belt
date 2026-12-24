@@ -2,7 +2,7 @@ import type { Goods } from '@my-app/engine';
 import type { EventType, GoodsType, ProductType } from '@my-app/types';
 import { createCanvas, drawRows, fill, INK, plate, type Context } from '@/shared/lib/pixi/pixel-art';
 import { TextureCache } from '@/shared/lib/pixi/texture';
-import { BOX_ART, PACK_ART } from './box-art';
+import { BOX_ART, PACK_ART, PACK_PICTURE } from './box-art';
 
 const PAPER = { base: '#fcf5e0', shade: '#a39e91', line: '#9a9280', ink: '#433f39' };
 
@@ -142,17 +142,57 @@ const drawBarcode = (context: Context, right: number, bottom: number) => {
     for (const x of [7, 5, 4, 2]) fill(context, '#1f4946', right - x, bottom - 5, 1, 4);
 };
 
+const drawOne = (type: GoodsType): HTMLCanvasElement => {
+    if (isEvent(type)) return drawRows(BOX_ART[type].rows, BOX_ART[type].palette);
+    const { canvas, context } = createCanvas(17, 17);
+    PRODUCT_ART[type](context);
+    return canvas;
+};
+
+/**
+ * Columns and rows that the small picture on a pack leaves out. The rest stays pixel by pixel, so it is the same thing
+ * at a glance. At most 13 columns and 13 rows are left.
+ */
+const LEFT_OUT: Record<GoodsType, { columns: readonly number[]; rows: readonly number[] }> = {
+    edit: { columns: [3, 10], rows: [3, 9] },
+    big_edit: { columns: [3, 10], rows: [3, 5, 6, 9] },
+    new_article: { columns: [3, 11], rows: [3, 11] },
+    hot_topic: { columns: [2, 12], rows: [2, 9] },
+    ai_news: { columns: [0, 4, 12, 16], rows: [0, 4, 12, 16] },
+    ai_release: { columns: [2, 5, 11, 14], rows: [2, 5, 11, 14] },
+    earthquake: { columns: [2, 12], rows: [2, 12] },
+    rocket_launch: { columns: [2, 4, 12, 14], rows: [3, 8, 9, 13] },
+    digest: { columns: [2, 3, 12, 13], rows: [2, 5, 7, 14] },
+    checked_article: { columns: [2, 3, 4, 16], rows: [3, 5, 6, 16] },
+    report: { columns: [2, 6, 10, 14], rows: [0, 4, 6, 15] },
+    exclusive: { columns: [1, 4, 12, 15], rows: [1, 2, 9, 15] },
+    front_page: { columns: [3, 8, 11, 13], rows: [3, 5, 8, 13] },
+    sensation: { columns: [3, 5, 11, 13], rows: [3, 5, 11, 13] },
+    day_map: { columns: [3, 5, 13, 14], rows: [0, 3, 5, 16] },
+};
+
+/** The same picture without some of its columns and rows. */
+const shrink = (picture: HTMLCanvasElement, { columns, rows }: (typeof LEFT_OUT)[GoodsType]): HTMLCanvasElement => {
+    const keep = (length: number, out: readonly number[]) => Array.from({ length }, (_, index) => index).filter((index) => !out.includes(index));
+    const xs = keep(picture.width, columns);
+    const ys = keep(picture.height, rows);
+    const { canvas, context } = createCanvas(xs.length, ys.length);
+    ys.forEach((y, to) => xs.forEach((x, at) => context.drawImage(picture, x, y, 1, 1, at, to, 1, 1)));
+    return canvas;
+};
+
+/** Ten of one kind in a carton. What is inside is on its side, so a pack of reports is never mixed up with another one. */
+const drawPack = (type: GoodsType): HTMLCanvasElement => {
+    const pack = drawRows(PACK_ART.rows, PACK_ART.palette);
+    const small = shrink(drawOne(type), LEFT_OUT[type]);
+    pack.getContext('2d')!.drawImage(small, PACK_PICTURE.x - Math.floor(small.width / 2), PACK_PICTURE.y - Math.floor(small.height / 2));
+    return pack;
+};
+
 /** One box, product or pack as it is seen everywhere: on a line, on a shelf, in the truck and in a window. */
 export const drawGoods = ({ type, scanned, packed }: Goods): HTMLCanvasElement => {
-    let picture: HTMLCanvasElement;
-    if (packed) picture = drawRows(PACK_ART.rows, PACK_ART.palette);
-    else if (isEvent(type)) picture = drawRows(BOX_ART[type].rows, BOX_ART[type].palette);
-    else {
-        const { canvas, context } = createCanvas(17, 17);
-        PRODUCT_ART[type](context);
-        picture = canvas;
-    }
-    if (scanned) drawBarcode(picture.getContext('2d')!, packed ? 10 : picture.width, picture.height);
+    const picture = packed ? drawPack(type) : drawOne(type);
+    if (scanned) drawBarcode(picture.getContext('2d')!, packed ? 9 : picture.width, picture.height);
     return picture;
 };
 

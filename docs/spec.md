@@ -217,6 +217,8 @@ Filter levels:
 
 Changing a filter within its level is free.
 
+The player only picks pictures of boxes, grouped by source. There is no switch between kinds of filters: "all of Wikipedia", "one type" or "several types and words" follows from what is picked. The rare box of a source is shown next to the others with "always", because the arm takes it anyway.
+
 ## 7. Machines
 
 Three slots per line, processed left to right.
@@ -230,7 +232,8 @@ Three slots per line, processed left to right.
 
 - Machines can be moved between slots and lines for free. "Move" in the window of the machine closes it, the machine follows the mouse and the places that fit light up. A click on one of them puts it there, Esc or a click elsewhere leaves it where it was. With the keyboard the same places are buttons.
 - A machine can be removed for 70% (`REFUND_PERCENT`) of what the last one of its kind cost. Buying it again costs that full price, so buying and removing never earns. What waits inside goes to the warehouse, so there must be room for it. Lines and upgrades are not given back.
-- Clicking a machine opens its window: what it does, how it is doing now, what waits inside, its settings, where it can move and what comes back for it.
+- Clicking a machine opens its window: what it does, how it is doing now, what waits inside (on shelves like in the warehouse) and its settings. "Move" and "Remove" stand at the bottom of every machine window, always in sight, with what they cost or bring. "Remove" asks once more.
+- The window of the combiner has two parts: on the left what lies in it and which line brings what, on the right the recipes. It shows only its own two lines, not the whole factory.
 - One packer, one scanner and one notifier per line. At most 4 combiners.
 - Rare boxes skip all machines.
 - A line needs a free warehouse slot only for what really comes out of its machines. A part that stays in a tray and a box that waits in a packer take no slot. If there is no room for a finished pack or product, the arm leaves the box that would finish it on the belt.

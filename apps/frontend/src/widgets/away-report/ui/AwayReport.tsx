@@ -2,6 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { useId } from 'react';
+import { GoodsIcon } from '@/entities/belt-event';
 import { useMoney } from '@/shared/hooks/useMoney';
 import { Button } from '@/shared/ui/Button';
 import { Dialog } from '@/shared/ui/Dialog';
@@ -28,12 +29,13 @@ export const AwayReport = ({ isWaiting }: { isWaiting: boolean }) => {
                 </p>
             )}
             {rare.length > 0 && (
-                <section>
+                <section className="bg-steel-shade p-3">
                     <h3>{t('rare', { count: rare.length })}</h3>
-                    <ul className="mt-1 flex flex-col gap-1">
+                    <ul className="mt-2 flex flex-col gap-2">
                         {rare.map(({ eventId, type, title }) => (
-                            <li key={eventId} className="font-semibold wrap-anywhere text-money">
-                                {title || tType(type)}
+                            <li key={eventId} className="flex items-center gap-3 font-semibold text-money">
+                                <GoodsIcon type={type} />
+                                <span className="min-w-0 wrap-anywhere">{title || tType(type)}</span>
                             </li>
                         ))}
                     </ul>

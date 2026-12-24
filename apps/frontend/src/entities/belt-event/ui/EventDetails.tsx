@@ -4,6 +4,7 @@ import { namedSourceSchema, wikiLanguage, type EventCard } from '@my-app/types';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import { ApiError } from '@/shared/api/apiClient';
 import { useGetEvent } from '../hooks/useGetEvent';
+import { GoodsIcon } from './GoodsIcon';
 
 const useSourceName = () => {
     const t = useTranslations('source');
@@ -82,7 +83,10 @@ export const EventDetails = ({ id, titleId, kept }: Props) => {
 
     return (
         <>
-            <p className={`font-semibold text-money ${BESIDE_CROSS}`}>{tType(event.type)}</p>
+            <p className={`flex items-center gap-3 font-semibold text-money ${BESIDE_CROSS}`}>
+                <GoodsIcon type={event.type} />
+                {tType(event.type)}
+            </p>
             <h2 id={titleId} dir="auto" className={TITLE}>
                 {event.title}
             </h2>

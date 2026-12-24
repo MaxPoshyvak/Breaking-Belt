@@ -5,6 +5,8 @@ import { useTranslations } from 'next-intl';
 import { useSignInProviders } from '@/entities/user';
 import { Button } from '@/shared/ui/Button';
 import { ErrorText } from '@/shared/ui/ErrorText';
+import { Note } from '@/shared/ui/Note';
+import { PixelIcon } from '@/shared/ui/PixelIcon';
 import { useDisconnect } from '../hooks/useDisconnect';
 import { useSignIn } from '../hooks/useSignIn';
 
@@ -25,7 +27,10 @@ export const ConnectedAccounts = ({ me, labelId }: { me: Me; labelId: string }) 
                     const name = t(`provider.${provider}`);
                     return (
                         <li key={provider} className="flex min-h-10 items-center justify-between gap-3">
-                            <span className={identity ? '' : 'text-rivet'}>{name}</span>
+                            <span className={`flex items-center gap-3 font-semibold ${identity ? '' : 'text-rivet'}`}>
+                                <PixelIcon name={provider} className={`size-6.5 ${identity ? '' : 'opacity-50'}`} />
+                                {name}
+                            </span>
                             {!identity && (
                                 <Button
                                     aria-label={t('connectName', { name })}
@@ -35,7 +40,7 @@ export const ConnectedAccounts = ({ me, labelId }: { me: Me; labelId: string }) 
                                     {t('connect')}
                                 </Button>
                             )}
-                            {identity && isLast && <span className="text-sm text-rivet">{t('connected')}</span>}
+                            {identity && isLast && <Note kind="done" className="text-sm">{t('connected')}</Note>}
                             {identity && !isLast && (
                                 <Button
                                     aria-label={t('disconnectName', { name })}

@@ -171,26 +171,16 @@ export const BOX_ART: Record<EventType, BoxArt> = {
     },
 };
 
-/** Ten boxes from the packer. */
+/** An empty carton of the packer: a strip of tape on the left, and on the right the place for a small picture of what is inside. */
 export const PACK_ART: BoxArt = {
-    palette: { '#': INK, a: '#f0a864', b: '#b0804e', c: '#dfc085', d: '#c98f58', e: '#6b4a2c', f: '#ece4d0' },
+    palette: { '#': INK, a: '#f0a864', b: '#b0804e', c: '#dfc085', d: '#c98f58', e: '#6b4a2c' },
     rows: [
         '#####################',
-        '#aaaaaaacccccaaaaaae#',
-        '#dbbbbbbcccccbbbbbbe#',
-        '#dbbbbbbcccccbbbbbbe#',
-        '#dbbbbbbcccccbbbbbbe#',
-        '#dbbbbbbcccccbbbbbbe#',
-        '#dbbbbbbcccccbbbbbbe#',
-        '#ccccccccccccccccccc#',
-        '#ccccccccccccccccccc#',
-        '#ccccccccccccccccccc#',
-        '#dbbbbbbcccccbbbbbbe#',
-        '#dbbbbbbcccccbfffffe#',
-        '#dbbbbbbcccccbf#f#fe#',
-        '#dbbbbbbcccccbfffffe#',
-        '#dbbbbbbcccccbfffffe#',
-        '#eeeeeeecccccefffffe#',
+        '#aacccaaaaaaaaaaaaae#',
+        ...Array.from({ length: 13 }, () => '#dbcccbbbbbbbbbbbbbe#'),
+        '#eecceeeeeeeeeeeeeee#',
         '#####################',
     ],
 };
+/** Middle of the small picture on the carton. */
+export const PACK_PICTURE = { x: 13, y: 8 } as const;

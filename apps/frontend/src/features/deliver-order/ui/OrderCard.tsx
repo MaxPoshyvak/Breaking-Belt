@@ -9,6 +9,7 @@ import { useGoodsName, type FactorySnapshot } from '@/entities/factory';
 import { useMoney } from '@/shared/hooks/useMoney';
 import { Button } from '@/shared/ui/Button';
 import { ErrorText } from '@/shared/ui/ErrorText';
+import { PixelIcon } from '@/shared/ui/PixelIcon';
 import { useOrderActions } from '../hooks/useOrderActions';
 
 const MINUTE_MS = 60_000;
@@ -31,21 +32,31 @@ export const OrderCard = ({ order, snapshot: { factory, multipliers } }: { order
     const left = { hours: Math.floor(minutes / 60), minutes: minutes % 60 };
     return (
         <li className="flex flex-col gap-3 bg-steel-shade p-4">
-            <div className="flex items-baseline justify-between gap-4">
-                <h3 className={`font-semibold ${order.kind === 'special' ? 'text-money' : ''}`}>
+            <div className="flex items-center justify-between gap-4">
+                <h3 className={`text-lg leading-tight font-semibold ${order.kind === 'special' ? 'text-money' : ''}`}>
                     {t(order.kind, { times: PAY_PERCENT[order.kind] / 100 })}
                 </h3>
-                <p className="text-sm tabular-nums">{left.hours > 0 ? t('left', left) : t('leftMinutes', left)}</p>
+                <p className="flex items-center gap-2 text-sm tabular-nums">
+                    <PixelIcon name="clock" className="size-3.25" />
+                    {left.hours > 0 ? t('left', left) : t('leftMinutes', left)}
+                </p>
             </div>
-            <ul className="flex flex-col gap-1">
+            <ul className="flex flex-col gap-2.5">
                 {order.items.map((item) => {
                     const has = countSlots(stacksForOrder(factory.stacks, { items: [item] }));
                     return (
                         <li key={`${item.type} ${item.packed}`} className="flex items-center gap-3">
                             <GoodsIcon type={item.type} packed={item.packed} />
-                            <span className="min-w-0 grow">{nameOf(item)}</span>
-                            <span className={`font-semibold tabular-nums ${has === item.count ? 'text-done' : ''}`}>
-                                {t('has', { has, need: item.count })}
+                            <span className="min-w-0 grow">
+                                <span className="flex items-baseline justify-between gap-3">
+                                    {nameOf(item)}
+                                    <span className={`font-semibold tabular-nums ${has === item.count ? 'text-done' : ''}`}>
+                                        {t('has', { has, need: item.count })}
+                                    </span>
+                                </span>
+                                <span aria-hidden className="mt-1 block h-2 border-u border-ink bg-steel">
+                                    <span className={`block h-full ${has === item.count ? 'bg-done' : 'bg-money'}`} style={{ width: `${(has / item.count) * 100}%` }} />
+                                </span>
                             </span>
                         </li>
                     );
@@ -63,7 +74,7 @@ export const OrderCard = ({ order, snapshot: { factory, multipliers } }: { order
                 </div>
             ) : (
                 <div className="flex flex-wrap gap-2">
-                    <Button className="grow text-money" disabled={!isReady || isPending} onClick={() => deliver(order.id)}>
+                    <Button icon="truck" className="grow text-money" disabled={!isReady || isPending} onClick={() => deliver(order.id)}>
                         {t('deliver', { amount: money(orderValue(factory, order, multipliers)) })}
                     </Button>
                     <Button onClick={() => setIsRefusing(true)}>{t('refuse')}</Button>

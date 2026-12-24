@@ -1,76 +1,63 @@
 'use client';
 
-import { goodsInside, hasMachine, lineStop, NOTIFIER, PACKER, placesOf, recipeOf } from '@my-app/engine';
-import type { FactoryMachine, FactoryState, Stack } from '@my-app/types';
+import { goodsInside, hasMachine, NOTIFIER, PACKER } from '@my-app/engine';
+import type { FactoryMachine, FactoryState } from '@my-app/types';
 import { useFormatter, useTranslations } from 'next-intl';
-import { GoodsIcon } from '@/entities/belt-event';
-import { useGoodsName } from '@/entities/factory';
 import { Button } from '@/shared/ui/Button';
+import { Card } from '@/shared/ui/Card';
+import { Note } from '@/shared/ui/Note';
 import { useMachineText } from '../hooks/useMachineText';
 import type { MachineProps } from '../model/dialog-props';
+import { MachineBanner } from './MachineBanner';
+import { MachineStops } from './MachineStops';
+import { MachineStore } from './MachineStore';
 
-/** How many of these the machine needs before something comes out. */
-const neededOf = (machine: FactoryMachine, { type }: Stack): number =>
-    machine.kind === 'combiner' ? recipeOf(machine.recipe).parts.find((part) => part.type === type)!.count : PACKER.boxes;
+type SimpleMachine = Exclude<FactoryMachine, { kind: 'combiner' }>;
 
 /** A packer further left has already closed everything into packs, and the scanner does not take them. */
-const isBehindPacker = (factory: FactoryState, { kind, line, slot }: FactoryMachine): boolean =>
+const isBehindPacker = (factory: FactoryState, { kind, line, slot }: SimpleMachine): boolean =>
     kind === 'scanner' &&
     hasMachine(factory, 'packer', line) &&
     factory.machines.some((one) => one.kind === 'packer' && one.line === line && one.slot < slot);
 
-/** A bought machine: what it does, how it is doing now and what waits in it. */
-export const MachineInfo = ({ machine, factory, isConnected, onConnect }: MachineProps & { machine: FactoryMachine }) => {
+/** A machine without settings: what it does on the left, how it is doing now and what waits in it on the right. */
+export const MachineInfo = ({ machine, factory, isConnected, onConnect }: MachineProps & { machine: SimpleMachine }) => {
     const t = useTranslations('machine');
-    const tLine = useTranslations('line');
-    const textOf = useMachineText();
-    const nameOf = useGoodsName();
+    const { textOf } = useMachineText();
     const format = useFormatter();
     const { kind } = machine;
     const time = format.dateTime(Date.UTC(2000, 0, 1, NOTIFIER.digestHour), { timeStyle: 'short', timeZone: 'UTC' });
     const inside = goodsInside(factory, machine);
-    const stops = placesOf(machine).flatMap(({ line }) => {
-        const under = factory.lines.find(({ position }) => position === line);
-        const reason = under && lineStop(factory, under);
-        return reason ? [{ line, reason }] : [];
-    });
     return (
-        <>
-            <p>{textOf(kind)}</p>
-            {kind === 'notifier' && <p className="text-sm">{t('notifierLimits', { max: NOTIFIER.instantPerDay, time })}</p>}
-            <div className="flex flex-col gap-2 bg-steel-shade p-3">
-                <h3 className="font-semibold">{t('now')}</h3>
-                {stops.map(({ line, reason }) => (
-                    <p key={line} className="text-money">
-                        {t('stopped', { line, reason: tLine(reason) })}
-                    </p>
-                ))}
-                {(kind === 'packer' || kind === 'combiner') &&
-                    (inside.length === 0 ? (
-                        <p>{t('empty')}</p>
-                    ) : (
-                        <ul className="flex flex-col gap-1">
-                            {inside.map((stack) => (
-                                <li key={`${stack.type} ${stack.scanned}`} className="flex items-center gap-3">
-                                    <GoodsIcon type={stack.type} scanned={stack.scanned} />
-                                    {t(kind === 'packer' ? 'waiting' : 'inTray', {
-                                        name: nameOf(stack),
-                                        count: stack.count,
-                                        boxes: neededOf(machine, stack),
-                                    })}
-                                </li>
-                            ))}
-                        </ul>
-                    ))}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Card>
+                <MachineBanner kind={kind} />
+                <p>{textOf(kind)}</p>
+                {kind === 'notifier' && <p className="text-sm">{t('notifierLimits', { max: NOTIFIER.instantPerDay, time })}</p>}
+            </Card>
+            <Card title={t(kind === 'packer' ? 'store' : 'now')}>
+                <MachineStops machine={machine} factory={factory} />
+                {kind === 'packer' && inside.length === 0 && <p>{t('empty')}</p>}
+                {kind === 'packer' && inside.length > 0 && (
+                    <ul className="flex flex-wrap gap-3">
+                        {inside.map(({ type, scanned, count }) => (
+                            <MachineStore key={`${type} ${scanned}`} type={type} scanned={scanned} count={count} places={PACKER.boxes}>
+                                {t('untilPack', { count: PACKER.boxes - count })}
+                            </MachineStore>
+                        ))}
+                    </ul>
+                )}
                 {machine.kind === 'scanner' && <p>{t(machine.readyAt > factory.settledAt ? 'scannerBusy' : 'scannerFree')}</p>}
-                {isBehindPacker(factory, machine) && <p className="text-money">{t('behindPacker')}</p>}
-                {kind === 'notifier' && <p className={isConnected ? '' : 'text-money'}>{t(isConnected ? 'connected' : 'notConnected')}</p>}
+                {isBehindPacker(factory, machine) && <Note kind="warning">{t('behindPacker')}</Note>}
+                {kind === 'notifier' && (
+                    <Note kind={isConnected ? 'done' : 'warning'}>{t(isConnected ? 'connected' : 'notConnected')}</Note>
+                )}
                 {kind === 'notifier' && !isConnected && (
-                    <Button className="self-start" onClick={onConnect}>
+                    <Button icon="telegram" className="self-start" onClick={onConnect}>
                         {t('connect')}
                     </Button>
                 )}
-            </div>
-        </>
+            </Card>
+        </div>
     );
 };

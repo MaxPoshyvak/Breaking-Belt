@@ -4,6 +4,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useId, useState } from 'react';
 import { getPathname } from '@/shared/i18n/navigation';
 import { Button } from '@/shared/ui/Button';
+import { Card } from '@/shared/ui/Card';
 import { ErrorText } from '@/shared/ui/ErrorText';
 import { useShareMuseum } from '../hooks/useShareMuseum';
 
@@ -24,28 +25,28 @@ export const ShareMuseum = ({ museumKey, isGuest, onSignIn }: Props) => {
 
     if (isGuest) {
         return (
-            <div className="flex flex-col items-start gap-2">
+            <Card className="items-start">
                 <p>{t('guest')}</p>
                 <Button onClick={onSignIn}>{t('signIn')}</Button>
-            </div>
+            </Card>
         );
     }
     if (museumKey === null) {
         return (
-            <div className="flex flex-col items-start gap-2">
+            <Card className="items-start">
                 <p>{t('closed')}</p>
                 <p className="text-sm">{t('shows')}</p>
                 <Button disabled={isPending} onClick={() => share(true)}>
                     {t('open')}
                 </Button>
                 <ErrorText code={errorCode} />
-            </div>
+            </Card>
         );
     }
     const path = getPathname({ href: `/museum/${museumKey}`, locale });
     const link = `${window.location.origin}${path}`;
     return (
-        <div className="flex flex-col items-start gap-2">
+        <Card className="items-start">
             <label htmlFor={linkId}>{t('opened')}</label>
             <div className="flex w-full flex-wrap gap-2">
                 <input
@@ -53,7 +54,7 @@ export const ShareMuseum = ({ museumKey, isGuest, onSignIn }: Props) => {
                     readOnly
                     value={link}
                     onFocus={(event) => event.target.select()}
-                    className="min-w-60 grow border-2 border-ink bg-steel-shade px-3 py-1.5"
+                    className="min-w-60 grow border-u border-ink bg-steel px-3 py-1.5"
                 />
                 <Button onClick={() => void navigator.clipboard.writeText(link).then(() => setCopied(link), () => setCopied(null))}>
                     {t('copy')}
@@ -72,6 +73,6 @@ export const ShareMuseum = ({ museumKey, isGuest, onSignIn }: Props) => {
             </div>
             <p className="text-sm">{t('closeHint')}</p>
             <ErrorText code={errorCode} />
-        </div>
+        </Card>
     );
 };

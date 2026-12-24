@@ -50,10 +50,12 @@ export const LoadPicker = ({ snapshot: { factory, safeDetails }, load, places, o
     if (rows.length === 0) return <p>{t('empty')}</p>;
 
     return (
-        <ul className="flex max-h-[50vh] flex-col gap-3 overflow-y-auto pr-2 phone:max-h-none phone:shrink-0 phone:pr-0">
+        <ul className="flex max-h-[50vh] flex-col gap-1.5 overflow-y-auto pr-2 phone:max-h-none phone:shrink-0 phone:pr-0">
             {rows.map(({ key, goods, name, has, chosen, set }) => (
-                <li key={key} className="flex items-center justify-between gap-4 max-sm:flex-wrap max-sm:gap-x-3 max-sm:gap-y-1.5">
-                    <GoodsIcon {...goods} />
+                <li key={key} className="flex items-center justify-between gap-4 bg-steel-shade px-3 py-1.5 max-sm:flex-wrap max-sm:gap-x-3 max-sm:gap-y-1.5">
+                    <span className="flex w-10.5 shrink-0 justify-center">
+                        <GoodsIcon {...goods} />
+                    </span>
                     <p className="min-w-0 grow max-sm:w-[calc(100%-4rem)]">
                         <span className="block truncate">{name}</span>
                         <span className="text-sm text-rivet">{t('has', { count: has })}</span>
@@ -70,7 +72,7 @@ export const LoadPicker = ({ snapshot: { factory, safeDetails }, load, places, o
                             aria-label={t('count', { name })}
                             value={chosen}
                             onChange={(event) => onChange(set(Math.floor(event.target.valueAsNumber || 0)))}
-                            className="w-14 appearance-none bg-steel-shade [-moz-appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none py-1.5 text-center text-money"
+                            className="w-14 appearance-none bg-steel [-moz-appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none py-1.5 text-center text-money"
                         />
                         <Button aria-label={t('more', { name })} disabled={chosen === has} onClick={() => onChange(set(chosen + 1))}>
                             +

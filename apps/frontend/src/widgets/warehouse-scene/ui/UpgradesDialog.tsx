@@ -9,7 +9,7 @@ export const UpgradesDialog = ({ onClose }: { onClose: () => void }) => {
     const t = useTranslations('warehouse');
     const titleId = useId();
     return (
-        <Dialog modal titleId={titleId} title={t('upgrades')} onClose={onClose} className="m-auto w-112 max-w-[calc(100vw-2rem)]">
+        <Dialog modal titleId={titleId} title={t('upgrades')} onClose={onClose} className="m-auto w-120 max-w-[calc(100vw-2rem)]">
             <UpgradeRow upgrade={{ kind: 'warehouse' }} />
             <UpgradeRow upgrade={{ kind: 'truck' }} />
         </Dialog>
