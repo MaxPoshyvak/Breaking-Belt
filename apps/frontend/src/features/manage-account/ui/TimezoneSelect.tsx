@@ -5,6 +5,7 @@ import type { Me } from '@my-app/types';
 import { useFormatter, useTranslations } from 'next-intl';
 import { useId } from 'react';
 import { ErrorText } from '@/shared/ui/ErrorText';
+import { PixelIcon } from '@/shared/ui/PixelIcon';
 import { useUpdateMe } from '../hooks/useUpdateMe';
 
 export const TimezoneSelect = ({ me }: { me: Me }) => {
@@ -18,7 +19,10 @@ export const TimezoneSelect = ({ me }: { me: Me }) => {
     const time = format.dateTime(Date.UTC(2000, 0, 1, NOTIFIER.digestHour), { timeStyle: 'short', timeZone: 'UTC' });
     return (
         <>
-            <label htmlFor={id}>{t('timezone')}</label>
+            <label htmlFor={id} className="flex items-center gap-3 font-semibold">
+                <PixelIcon name="clock" />
+                {t('timezone')}
+            </label>
             <select
                 id={id}
                 className="plate w-full px-3 py-2"

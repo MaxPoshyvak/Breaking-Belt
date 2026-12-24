@@ -27,10 +27,10 @@ export const LeaveButtons = () => {
                 </div>
             ) : (
                 <div className="flex flex-wrap gap-2">
-                    <Button disabled={isPending} onClick={() => leave('signOut')}>
+                    <Button icon="leave" disabled={isPending} onClick={() => leave('signOut')}>
                         {t('signOut')}
                     </Button>
-                    <Button className="text-alarm" disabled={isPending} onClick={() => setIsAsking(true)}>
+                    <Button icon="remove" className="text-alarm" disabled={isPending} onClick={() => setIsAsking(true)}>
                         {t('remove')}
                     </Button>
                 </div>

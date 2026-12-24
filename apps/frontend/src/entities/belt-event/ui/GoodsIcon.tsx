@@ -1,6 +1,7 @@
 'use client';
 
-import type { Goods } from '@my-app/engine';
+import { PACKER, type Goods } from '@my-app/engine';
+import { useFormatter } from 'next-intl';
 import { useEffect, useRef } from 'react';
 import { drawGoods } from './goods-art';
 
@@ -13,8 +14,9 @@ interface Props extends Partial<Omit<Goods, 'type'>> {
     className?: string;
 }
 
-/** The same picture as in the scene, for windows. The text next to it says what it is. */
+/** The same picture as in the scene, for windows. A pack also says how many are in it. The text next to it says what it is. */
 export const GoodsIcon = ({ type, scanned = false, packed = false, scale = 2, className = '' }: Props) => {
+    const format = useFormatter();
     const ref = useRef<HTMLCanvasElement>(null);
     useEffect(() => {
         const canvas = ref.current;
@@ -27,8 +29,13 @@ export const GoodsIcon = ({ type, scanned = false, packed = false, scale = 2, cl
         canvas.getContext('2d')?.drawImage(picture, 0, 0);
     }, [type, scanned, packed, scale]);
     return (
-        <span aria-hidden className={`flex shrink-0 items-center justify-center ${packed ? 'h-8.5 w-10.5' : PLACE[scale]} ${className}`}>
+        <span aria-hidden className={`relative flex shrink-0 items-center justify-center ${packed ? 'h-8.5 w-10.5' : PLACE[scale]} ${className}`}>
             <canvas ref={ref} width={17} height={17} className="[image-rendering:pixelated]" />
+            {packed && (
+                <span className="absolute -top-1.5 -left-1.5 border-2 border-ink bg-steel-shade px-0.5 text-[0.6875rem] leading-none font-bold text-money">
+                    {`×${format.number(PACKER.boxes)}`}
+                </span>
+            )}
         </span>
     );
 };

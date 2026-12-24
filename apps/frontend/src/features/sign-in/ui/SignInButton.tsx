@@ -19,7 +19,7 @@ const COLORS: Record<SignInProvider, string> = {
 export const SignInButton = ({ provider, isPending, onSignIn }: Props) => {
     const t = useTranslations('signIn');
     return (
-        <Button className={`w-full py-2.5 ${COLORS[provider]}`} disabled={isPending} onClick={() => onSignIn(provider)}>
+        <Button icon={provider} className={`w-full py-2.5 ${COLORS[provider]}`} disabled={isPending} onClick={() => onSignIn(provider)}>
             {t(`with.${provider}`)}
         </Button>
     );

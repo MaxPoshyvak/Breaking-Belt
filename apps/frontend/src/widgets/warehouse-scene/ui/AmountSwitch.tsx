@@ -15,7 +15,7 @@ export const AmountSwitch = ({ amount, onChange }: { amount: Amount; onChange: (
                 {t('amount')}
             </span>
             {AMOUNTS.map((one) => (
-                <Button key={one} aria-pressed={one === amount} onClick={() => onChange(one)}>
+                <Button key={one} className="tile" aria-pressed={one === amount} onClick={() => onChange(one)}>
                     {one === 'all' ? t('sale.all') : one}
                 </Button>
             ))}

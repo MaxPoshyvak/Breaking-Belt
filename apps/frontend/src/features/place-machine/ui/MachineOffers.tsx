@@ -1,7 +1,7 @@
 'use client';
 
-import { machineFilterLevel, nextMachineCost, PACKER, placeProblem, scanCooldownMs, SCANNER } from '@my-app/engine';
-import { PRODUCT_TYPES, type MachineKind } from '@my-app/types';
+import { machineFilterLevel, nextMachineCost, PACKER, placeProblem, scanCooldownMs } from '@my-app/engine';
+import type { MachineKind } from '@my-app/types';
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import { BuyButton } from '@/entities/factory';
@@ -10,24 +10,19 @@ import { useMoney } from '@/shared/hooks/useMoney';
 import { Button } from '@/shared/ui/Button';
 import { combinerPlaces } from '../model/combiner-places';
 import type { MachineProps } from '../model/dialog-props';
-import { MachinePicture } from './MachinePicture';
+import { MachineBanner } from './MachineBanner';
 
 interface OfferProps {
     kind: MachineKind;
-    /** The main thing it does, in a word or a number. */
-    effect: string;
     text: string;
     children: ReactNode;
 }
 
-const Offer = ({ kind, effect, text, children }: OfferProps) => {
+const Offer = ({ kind, text, children }: OfferProps) => {
     const t = useTranslations('machine');
     return (
         <li className="flex flex-col gap-1.5 bg-steel-shade p-3">
-            <div className="relative">
-                <MachinePicture kind={kind} />
-                <p className="plate absolute right-0 bottom-0 px-2.5 py-1.5 text-lg leading-none font-semibold text-money">{effect}</p>
-            </div>
+            <MachineBanner kind={kind} />
             <h3 className="mt-0.5 text-lg leading-tight font-semibold">{t(kind)}</h3>
             <p className="text-sm">{text}</p>
             <div className="mt-auto flex min-h-10 items-center justify-end pt-1">{children}</div>
@@ -82,29 +77,21 @@ export const MachineOffers = (props: MachineProps & { onChooseCombiner: () => vo
 
     return (
         <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Offer kind="combiner" effect={t('effect.combiner', { count: PRODUCT_TYPES.length })} text={t('short.combiner')}>
+            <Offer kind="combiner" text={t('short.combiner')}>
                 {combinerObstacle ? (
                     <p className="text-sm text-money">{combinerObstacle}</p>
                 ) : (
                     <Button onClick={onChooseCombiner}>{t('chooseRecipe', { cost: money(combinerCost ?? 0) })}</Button>
                 )}
             </Offer>
-            <Offer
-                kind="packer"
-                effect={t('effect.price', { times: PACKER.pricePercent / 100 })}
-                text={t('short.packer', { boxes: PACKER.boxes })}
-            >
+            <Offer kind="packer" text={t('short.packer', { boxes: PACKER.boxes })}>
                 {buy('packer')}
             </Offer>
-            <Offer
-                kind="scanner"
-                effect={t('effect.price', { times: SCANNER.pricePercent / 100 })}
-                text={t('short.scanner', { seconds: scanCooldownMs / 1000 })}
-            >
+            <Offer kind="scanner" text={t('short.scanner', { seconds: scanCooldownMs / 1000 })}>
                 {buy('scanner')}
             </Offer>
             {hasTelegram && (
-                <Offer kind="notifier" effect={t('effect.notifier')} text={t('short.notifier')}>
+                <Offer kind="notifier" text={t('short.notifier')}>
                     {notifierObstacle ? (
                         <p className="text-sm text-money">{notifierObstacle}</p>
                     ) : (

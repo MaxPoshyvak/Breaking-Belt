@@ -20,6 +20,7 @@ export const LanguageSwitch = ({ labelId, onSwitch }: Props) => {
                 <Button
                     key={locale}
                     lang={locale}
+                    className="tile"
                     aria-pressed={locale === current}
                     onClick={() => {
                         void switchLocale(locale);

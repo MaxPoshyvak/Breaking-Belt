@@ -9,7 +9,6 @@ import {
     partProblems,
     partsOf,
     partsValue,
-    placesOf,
     recipeOf,
     stackValue,
     type PartProblem,
@@ -29,14 +28,24 @@ import { GoodsIcon } from '@/entities/belt-event';
 import { BuyButton, useGoodsName } from '@/entities/factory';
 import { useMoney } from '@/shared/hooks/useMoney';
 import { Button } from '@/shared/ui/Button';
+import { Card } from '@/shared/ui/Card';
+import { DialogFooter } from '@/shared/ui/DialogFooter';
+import { ErrorText } from '@/shared/ui/ErrorText';
+import { Note } from '@/shared/ui/Note';
+import { PixelIcon } from '@/shared/ui/PixelIcon';
 import { combinerPlaces } from '../model/combiner-places';
+import { useMachineText } from '../hooks/useMachineText';
 import type { MachineProps } from '../model/dialog-props';
-import { FactoryPlan } from './FactoryPlan';
+import { MachineActions } from './MachineActions';
+import { MachineStops } from './MachineStops';
+import { MachineStore } from './MachineStore';
 import { TwoStepPlan } from './TwoStepPlan';
 
 interface Props extends MachineProps {
     /** Null when it is not bought yet. */
     combiner: Combiner | null;
+    /** From a new combiner back to the other machines. */
+    onBack: () => void;
 }
 
 /** A new combiner starts with the recipe that the lines are closest to. */
@@ -60,11 +69,18 @@ const sortRecipes = (factory: Props['factory'], place: MachinePlace): ProductTyp
     return [...PRODUCT_TYPES].sort((a, b) => missing.get(a)! - missing.get(b)!);
 };
 
-/** Which two lines, which recipe, and what each line has to bring. */
-export const CombinerForm = ({ combiner, factory: whole, multipliers, place: pressed, actions, onOpenLine, onClose }: Props) => {
+/** The number of a line, as on its sign. */
+const LineBadge = ({ line }: { line: number }) => (
+    <span className="plate shrink-0 px-2.5 py-1 text-sm font-semibold whitespace-nowrap">{useTranslations('line')('title', { position: line })}</span>
+);
+
+/** On the left the machine itself: what lies in it and what each line brings. On the right what it can make. */
+export const CombinerForm = ({ combiner, onBack, ...props }: Props) => {
+    const { factory: whole, multipliers, place: pressed, actions, onOpenLine, onClose } = props;
     const t = useTranslations('combiner');
     const tMachine = useTranslations('machine');
     const nameOf = useGoodsName();
+    const { textOf } = useMachineText();
     const money = useMoney();
     const id = useId();
     const factory = without(whole, combiner);
@@ -113,116 +129,150 @@ export const CombinerForm = ({ combiner, factory: whole, multipliers, place: pre
     };
 
     return (
-        <form className="flex flex-col gap-4" onSubmit={save}>
-            {choices.length > 0 && (
-                <div role="group" aria-labelledby={`${id}-place`} className="flex flex-col gap-2">
-                    <h3 id={`${id}-place`} className="font-semibold">
-                        {t('whichLine', { line: pressed.line })}
-                    </h3>
-                    <div className="flex flex-wrap gap-2">
-                        {choices.map(({ neighbour, place: to, isFree }) => (
-                            <Button
-                                key={neighbour}
-                                aria-pressed={place.line === to.line}
-                                disabled={!isFree}
-                                title={isFree ? undefined : t('taken')}
-                                onClick={() => pickPlace(to)}
-                            >
-                                {t(neighbour < pressed.line ? 'withUpper' : 'withLower', { line: neighbour })}
-                            </Button>
-                        ))}
-                    </div>
-                </div>
-            )}
-            <FactoryPlan factory={factory} marked={placesOf({ kind: 'combiner', ...place })} />
-
-            <div role="group" aria-labelledby={`${id}-recipe`} className="flex flex-col gap-2">
-                <h3 id={`${id}-recipe`} className="font-semibold">
-                    {t('recipe')}
-                </h3>
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    {order.map((product) => {
-                        const missing = problemsOf(factory, place, product).length;
-                        return (
-                            <Button
-                                key={product}
-                                aria-pressed={recipe === product}
-                                className="flex flex-col items-start gap-1 px-3 py-2 text-left"
-                                onClick={() => pickRecipe(product)}
-                            >
-                                <span className="flex w-full items-center gap-1.5">
-                                    {recipeOf(product).parts.map(({ type, count }, index) => (
-                                        <span key={type} className="flex items-center gap-1 text-cream">
-                                            {index > 0 && <span className="mx-0.5 text-rivet">+</span>}
-                                            <span>{count}</span>
-                                            <span className="sr-only">{nameOf({ type })}</span>
-                                            <GoodsIcon type={type} />
-                                        </span>
+        <form className="flex flex-col gap-3" onSubmit={save}>
+            <p>{textOf('combiner')}</p>
+            {combiner && <MachineStops machine={combiner} factory={whole} />}
+            <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-[28rem_minmax(0,1fr)]">
+                <div className="flex min-w-0 flex-col gap-3">
+                    {combiner && (
+                        <Card title={tMachine('store')}>
+                            <ul className="flex flex-wrap gap-2">
+                                {partsOf(combiner)
+                                    .map((part, index) => ({ ...part, inside: combiner.trays[index]! }))
+                                    .toSorted((a, b) => a.line - b.line)
+                                    .map(({ type, count, inside }) => (
+                                        <MachineStore key={type} type={type} count={inside} places={COMBINER.trayPlaces}>
+                                            {t('perProduct', { count })}
+                                        </MachineStore>
                                     ))}
-                                    <span className="mx-1 text-rivet">=</span>
-                                    <GoodsIcon type={product} />
-                                </span>
-                                <span>{nameOf({ type: product })}</span>
-                                <span className="text-sm font-normal text-cream">
-                                    {t('price', {
-                                        parts: money(partsValue(product, multipliers)),
-                                        price: money(
-                                            stackValue({ type: product, scanned: false, packed: false, count: 1 }, multipliers, 'truck'),
-                                        ),
-                                    })}
-                                </span>
-                                <span className={`text-sm font-normal ${missing === 0 ? 'text-done' : 'text-rivet'}`}>
-                                    {missing === 0 ? t('ready') : t('missing', { count: missing })}
-                                </span>
+                            </ul>
+                            <p className="text-sm text-rivet">{t('surplus', { percent: COMBINER.keptPercent })}</p>
+                        </Card>
+                    )}
+                    {choices.length > 0 && (
+                        <Card title={t('whichLine', { line: pressed.line })} titleId={`${id}-place`}>
+                            <div role="group" aria-labelledby={`${id}-place`} className="flex flex-wrap gap-2">
+                                {choices.map(({ neighbour, place: to, isFree }) => (
+                                    <Button
+                                        key={neighbour}
+                                        aria-pressed={place.line === to.line}
+                                        disabled={!isFree}
+                                        title={isFree ? undefined : t('taken')}
+                                        className="tile"
+                                        onClick={() => pickPlace(to)}
+                                    >
+                                        {t(neighbour < pressed.line ? 'withUpper' : 'withLower', { line: neighbour })}
+                                    </Button>
+                                ))}
+                            </div>
+                        </Card>
+                    )}
+                    <Card
+                        title={t('parts')}
+                        aside={
+                            <Button icon="swap" className="px-3 text-sm" onClick={() => setValue('isFlipped', !isFlipped)}>
+                                {t('swap')}
                             </Button>
-                        );
-                    })}
+                        }
+                    >
+                        <ul className="flex flex-col gap-3">
+                            {partsOf(chosen)
+                                .toSorted((a, b) => a.line - b.line)
+                                .map(({ type, count, line }) => {
+                                    const problem = problems.find((one) => one.type === type);
+                                    return (
+                                        <li key={type} className="flex items-start gap-3">
+                                            <LineBadge line={line} />
+                                            <GoodsIcon type={type} />
+                                            <div className="min-w-0 flex-1">
+                                                <p className="font-semibold">{t('part', { count, name: nameOf({ type }) })}</p>
+                                                <Note kind={problem ? 'warning' : 'done'} className="text-sm">
+                                                    {problem ? explain(problem) : t(isProduct(type) ? 'isMade' : 'isCaught')}
+                                                </Note>
+                                                {combiner && problem?.reason === 'filter' && (
+                                                    <Button className="mt-1.5 px-3 text-sm" onClick={() => onOpenLine(line)}>
+                                                        {t('openLine', { line })}
+                                                    </Button>
+                                                )}
+                                            </div>
+                                        </li>
+                                    );
+                                })}
+                            <li className="flex items-start gap-3 border-t-u border-steel-light pt-3">
+                                <LineBadge line={place.line + 1} />
+                                <GoodsIcon type={recipe} />
+                                <div className="min-w-0 flex-1">
+                                    <p className="font-semibold">{nameOf({ type: recipe })}</p>
+                                    <p className="text-sm">{t('leaves')}</p>
+                                </div>
+                            </li>
+                        </ul>
+                    </Card>
+                    {problems.some(({ reason }) => reason === 'combiner') && <TwoStepPlan product={recipe} />}
                 </div>
-            </div>
 
-            <div className="flex flex-col gap-2">
-                {problems.some(({ reason }) => reason === 'combiner') && <TwoStepPlan product={recipe} />}
-                <h3 className="mt-1 font-semibold">{t('parts')}</h3>
-                <ul className="flex flex-col gap-2">
-                    {partsOf(chosen)
-                        .toSorted((a, b) => a.line - b.line)
-                        .map(({ type, count, line }) => {
-                            const problem = problems.find((one) => one.type === type);
+                <Card title={t('recipe')} titleId={`${id}-recipe`}>
+                    <div role="group" aria-labelledby={`${id}-recipe`} className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        {order.map((product) => {
+                            const missing = problemsOf(factory, place, product).length;
                             return (
-                                <li key={type} className="flex items-start gap-3">
-                                    <GoodsIcon type={type} />
-                                    <div>
-                                        <p>{t(isProduct(type) ? 'fromCombiner' : 'fromLine', { line, count, name: nameOf({ type }) })}</p>
-                                        <p className={`text-sm ${problem ? 'text-money' : 'text-done'}`}>
-                                            {problem ? explain(problem) : t(isProduct(type) ? 'isMade' : 'isCaught')}
-                                        </p>
-                                        {combiner && problem?.reason === 'filter' && (
-                                            <Button className="mt-1" onClick={() => onOpenLine(line)}>
-                                                {t('openLine', { line })}
-                                            </Button>
-                                        )}
-                                    </div>
-                                </li>
+                                <Button
+                                    key={product}
+                                    aria-pressed={recipe === product}
+                                    className="tile flex flex-col items-start gap-0.5 px-3 py-2 text-left"
+                                    onClick={() => pickRecipe(product)}
+                                >
+                                    <span className="flex w-full items-center gap-1.5">
+                                        {recipeOf(product).parts.map(({ type, count }, index) => (
+                                            <span key={type} className="flex items-center gap-1 text-cream">
+                                                {index > 0 && <span className="mx-0.5 text-rivet">+</span>}
+                                                <span>{count}</span>
+                                                <span className="sr-only">{nameOf({ type })}</span>
+                                                <GoodsIcon type={type} />
+                                            </span>
+                                        ))}
+                                        <span className="mx-1 text-rivet">=</span>
+                                        <GoodsIcon type={product} />
+                                    </span>
+                                    <span>{nameOf({ type: product })}</span>
+                                    <span className="text-sm font-normal text-cream">
+                                        {t('price', {
+                                            parts: money(partsValue(product, multipliers)),
+                                            price: money(
+                                                stackValue({ type: product, scanned: false, packed: false, count: 1 }, multipliers, 'truck'),
+                                            ),
+                                        })}
+                                    </span>
+                                    <span className={`flex items-center gap-1.5 text-sm font-normal ${missing === 0 ? 'text-done' : 'text-rivet'}`}>
+                                        {missing === 0 && <PixelIcon name="done" className="size-3.25" />}
+                                        {missing === 0 ? t('ready') : t('missing', { count: missing })}
+                                    </span>
+                                </Button>
                             );
                         })}
-                </ul>
-                <p className="text-sm">{t('leaves', { line: place.line + 1 })}</p>
-                <Button className="self-start" onClick={() => setValue('isFlipped', !isFlipped)}>
-                    {t('swap')}
-                </Button>
+                    </div>
+                </Card>
             </div>
 
-            <p className="text-sm">{t('surplus', { places: COMBINER.trayPlaces, percent: COMBINER.keptPercent })}</p>
-            {inTrays > 0 && <p className="text-sm">{t('traysOut', { count: inTrays })}</p>}
-            <div className="self-end">
-                {combiner ? (
-                    <Button type="submit" disabled={!isNew || actions.isPending}>
-                        {t('apply')}
-                    </Button>
-                ) : (
-                    <BuyButton cost={cost} isPending={actions.isPending} onBuy={() => void save()} label={tMachine('combiner')} />
-                )}
-            </div>
+            <DialogFooter>
+                {inTrays > 0 && <p className="text-sm">{t('traysOut', { count: inTrays })}</p>}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    {combiner ? (
+                        <>
+                            <MachineActions {...props} machine={combiner} />
+                            <Button type="submit" className="py-2.5 text-money max-sm:w-full" disabled={!isNew || actions.isPending}>
+                                {t('apply')}
+                            </Button>
+                        </>
+                    ) : (
+                        <>
+                            <Button onClick={onBack}>{tMachine('back')}</Button>
+                            <BuyButton cost={cost} isPending={actions.isPending} onBuy={() => void save()} label={tMachine('combiner')} isRow />
+                        </>
+                    )}
+                </div>
+                <ErrorText code={actions.errorCode} />
+            </DialogFooter>
         </form>
     );
 };

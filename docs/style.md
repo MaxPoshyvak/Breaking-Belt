@@ -85,7 +85,7 @@ Each type is recognised by shape and color together, never by color alone.
 | `hot_topic` | red box with a flame | `#983624`, flame `#f07c2c` |
 | `ai_news` | a teal chip with cream pins | `#2d6561`, pins `#c8b87c` |
 | `ai_release` | a gold gift with a ribbon and a glow | `#e4ac30`, ribbon `#976317` |
-| pack | a cardboard box with tape and a small label | light brown |
+| pack | a cardboard box with tape, and on its side a small picture of what is inside: the same picture with a few rows and columns left out. In windows it also has a yellow ×10 | light brown |
 | scanned | the same thing with a small barcode | black on white |
 | `earthquake` | a grey box with a crack, no glow and no sparks | `#7f7973` |
 | `rocket_launch` | a rocket in the night sky in a gold frame, with the glow of a rare box | `#2d3a68`, frame `#ffc936` |
@@ -122,6 +122,11 @@ Products of the combiner. The PDF has no pictures of them, these are our own:
 - Sign-in buttons: Google orange, GitHub grey, Telegram blue, on a steel plate in a wooden frame.
 - The cross that closes a window is a steel button at the top right. It turns red under the mouse and in focus.
 - The sign with a price: the name in cream, the price in yellow, and under a thin line every step in grey, what a machine has added in green.
+- A window is made of dark plates (`Card`), one for each thing it is about. Wide windows have two columns. The main buttons stand at the bottom and do not scroll away.
+- What can be chosen is a tile with a picture and a name. The chosen one has a yellow frame, not only a yellow text.
+- Icons are 13×13 pixels in the colors of the factory (`shared/ui/pixel-icons.ts`), shown at two CSS pixels for one, small ones at one. An icon always has a text next to it. The marks of Google, GitHub and Telegram are drawn the same way in one color.
+- An upgrade has a picture of the thing and one lamp for every level.
+- What lies inside a machine stands on the shelves of the warehouse, with a shade in every free place.
 - Pictures of machines in the picker are drawn by the same code as in the factory, on the same deck and belt.
 - Fonts and where they are used: `docs/spec.md` §4.
 - The screen stays calm. No glassmorphism, purple gradients, glow blobs, emoji icons or rounded SaaS cards.

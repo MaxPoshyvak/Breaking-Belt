@@ -146,20 +146,18 @@
         "several": "{count, plural, one {# type} other {# types}}",
         "withKeywords": "{types}: {keywords}",
         "title": "What the arm takes",
-        "kind": {
-            "source": "A source",
-            "type": "One type",
-            "custom": "Types and words"
-        },
-        "locked": "From filter level {level, number}",
         "keywords": "Words in the title",
         "keywordsHint": "Up to {max, number}, separated by commas. Empty means any title.",
         "keywordsWrong": "Each word needs 2 to 40 letters, {max, number} words at most, no repeats.",
         "noTypes": "Pick at least one type.",
-        "rare": "New AI models are taken by any line that catches AI, whatever its other settings.",
-        "rareEarth": "Rocket launches are taken by any line that catches earthquakes, whatever its other settings.",
         "apply": "Apply",
-        "applied": "Done, the arm knows"
+        "applied": "Done, the arm knows",
+        "pickSource": "For now only everything from one source. Filter level 2 lets you pick an exact type.",
+        "pickOne": "One thing, or everything from one source.",
+        "pickSeveral": "As many as you like, in any mix.",
+        "whole": "All",
+        "wholeSource": "{source}: all",
+        "always": "always"
     },
     "line": {
         "title": "Line {position, number}",
@@ -186,7 +184,8 @@
         "newLineText": "One more arm and belt under the last line. It starts at level 1.",
         "lineBelt": "Belt speed",
         "lineBeltValue": "×{times, number}",
-        "lineBeltText": "All your lines at once. It is only for looks: it brings no more boxes or money, that is what the arm does."
+        "lineBeltText": "All your lines at once. It is only for looks: it brings no more boxes or money, that is what the arm does.",
+        "level": "Level {level, number} of {max, number}"
     },
     "machine": {
         "title": "A machine for this place",
@@ -194,7 +193,6 @@
         "packerText": "Puts {boxes, number} identical boxes or products into a pack. A pack is worth {percent, number}% of what is in it and takes one place in the warehouse.",
         "needsFilter": "This line needs filter level {level, number} first.",
         "allBought": "You own all of these machines. Press any of them to move or remove it.",
-        "waiting": "{name}: waiting for a full pack, {count, number}/{boxes, number}.",
         "notifier": "Notifier",
         "notifierText": "Tells you in Telegram about boxes that fit the filter of this line. The boxes go on as usual.",
         "notifierLimits": "At most {max, number} messages a day, the rest come in one list at {time}. Edits, small and big, new articles and earthquakes come right away only if the filter has words. Without words the list only counts them.",
@@ -210,14 +208,11 @@
         "needsTwoLines": "A combiner needs two lines. Buy one more first.",
         "neighbourTaken": "This place is taken on the line next to it.",
         "move": "Move",
-        "movePackerText": "Free. You pick the new place right in the factory. If the packer leaves its line, the boxes inside go to the warehouse.",
-        "moveText": "Free. You pick the new place right in the factory.",
-        "nowhere": "There is nowhere to move it: the other places are taken or don't fit.",
-        "planLine": "{position, number}. {filter}",
+        "movePackerText": "If it moves to another line, the things inside go to the warehouse.",
+        "nowhere": "No free place",
         "back": "Back",
         "now": "Right now",
         "empty": "Nothing inside.",
-        "inTray": "{name}: {count, number} inside, one product takes {boxes, number}.",
         "stopped": "Line {line, number}. {reason}",
         "scannerBusy": "It has just scanned something and is resting.",
         "scannerFree": "Free, waiting for the next thing.",
@@ -240,7 +235,13 @@
             "packer": "Puts {boxes, number} identical things into a pack. It takes one place in the warehouse.",
             "scanner": "One thing every {seconds, number} seconds, the rest pass by. It doesn't take packs, so put it before the packer.",
             "notifier": "Tells you about boxes that fit the filter of this line."
-        }
+        },
+        "store": "Inside right now",
+        "inside": "{count, number}/{places, number}",
+        "untilPack": "{count, number} more for a pack.",
+        "moveFree": "Free",
+        "refund": "You get {amount} back",
+        "removeAnyTime": "You can put it back for free"
     },
     "warehouse": {
         "label": "Warehouse",
@@ -430,8 +431,6 @@
         "ready": "Can be made right now",
         "missing": "{count, plural, one {# part is missing} other {# parts are missing}}",
         "parts": "Where the parts come from",
-        "fromLine": "Line {line, number} brings {count, number} × {name}",
-        "fromCombiner": "Line {line, number} brings {count, number} × {name} from another combiner",
         "problem": {
             "filter": "The arm of line {line, number} doesn't take this. Choose it in the filter: {name}.",
             "packer": "A packer stands further left on line {line, number} and puts these into packs. Move it to the right of the combiner.",
@@ -441,14 +440,16 @@
             "firstLine": "A product can't come on line 1: products always leave on the lower line. Swap the lines."
         },
         "openLine": "Open line {line, number}",
-        "leaves": "The product always comes out on line {line, number}.",
-        "swap": "Swap the lines",
-        "surplus": "The machine keeps up to {places, number} parts of each kind. The extra ones ride on to the warehouse and are sold as usual. The last {percent, number}% of the warehouse is kept for products.",
+        "leaves": "The product always comes out here.",
+        "swap": "Swap",
+        "surplus": "Extra parts ride on to the warehouse. The last {percent, number}% of the warehouse is kept for products.",
         "traysOut": "{count, plural, one {# part of the old recipe goes} other {# parts of the old recipe go}} to the warehouse.",
         "apply": "Apply",
         "isCaught": "The arm already takes it",
         "isMade": "Already made and comes here",
-        "twoSteps": "This takes two combiners. The first one stands further left on lines 1 and 2 and makes: {first}. It rides along line 2 to the second combiner on lines 2 and 3. There {extra} is added, and the result is: {product}."
+        "twoSteps": "This takes two combiners. The first one stands further left on lines 1 and 2 and makes: {first}. It rides along line 2 to the second combiner on lines 2 and 3. There {extra} is added, and the result is: {product}.",
+        "perProduct": "One product takes {count, number}.",
+        "part": "{count, number} × {name}"
     },
     "product": {
         "digest": "Digest",

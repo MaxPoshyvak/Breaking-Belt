@@ -12,7 +12,7 @@ export const OnOffSwitch = ({ labelId, isOn, onChange }: Props) => {
     return (
         <div role="group" aria-labelledby={labelId} className="flex gap-2">
             {[false, true].map((value) => (
-                <Button key={String(value)} aria-pressed={value === isOn} onClick={() => onChange(value)}>
+                <Button key={String(value)} className="tile" aria-pressed={value === isOn} onClick={() => onChange(value)}>
                     {t(value ? 'on' : 'off')}
                 </Button>
             ))}
