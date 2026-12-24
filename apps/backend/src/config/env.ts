@@ -22,6 +22,11 @@ const envSchema = z.object({
     GITHUB_CLIENT_ID: optional,
     GITHUB_CLIENT_SECRET: optional,
     TELEGRAM_CLIENT_ID: optional,
+    /** Errors go to Project Hub, see docs/deploy.md. Without the key nothing is sent. */
+    PROJECT_HUB_API_KEY: optional,
+    PROJECT_HUB_URL: optional.pipe(z.url({ protocol: /^https?$/ }).optional()),
+    /** The version of this deploy. */
+    RELEASE: optional,
 });
 
 export type Env = z.infer<typeof envSchema>;

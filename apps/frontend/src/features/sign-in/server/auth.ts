@@ -8,10 +8,12 @@ import {
     type ErrorCode,
     type SuccessResponse,
 } from '@my-app/types';
-import NextAuth, { CredentialsSignin, type Account } from 'next-auth';
+import NextAuth, { AuthError, CredentialsSignin, type Account } from 'next-auth';
 import Credentials from 'next-auth/providers/credentials';
 import { cookies, headers } from 'next/headers';
+import { after } from 'next/server';
 import { env } from '@/shared/config/env';
+import { reportServerError } from '@/shared/lib/error-reports/report-server-error';
 import { oauthProviders } from './oauth-providers';
 import { readStarted, STARTED_COOKIE } from './started-cookie';
 
@@ -74,6 +76,17 @@ const enterWith = async (account: Account): Promise<AuthTokens> => {
     );
 };
 
+const logError = (error: Error) => {
+    // Expected refusals already reach the player as a code.
+    if (error instanceof CredentialsSignin) return;
+    console.error(error.name);
+    // The provider did not accept our keys or answered nonsense. Other errors come from what a visitor does.
+    // Only the name goes out: the rest can hold what the provider has sent.
+    if (!(error instanceof AuthError) || error.type !== 'CallbackRouteError') return;
+    const problem = { name: error.type, message: 'Signing in through a provider does not work' };
+    after(() => reportServerError(problem, {}));
+};
+
 /**
  * Tokens follow ARCHITECTURE.md §5: both live in the encrypted server-side cookie,
  * the browser sees only the short-lived access token.
@@ -82,8 +95,7 @@ export const { handlers, auth, signIn } = NextAuth({
     secret: env.AUTH_SECRET,
     trustHost: true,
     session: { strategy: 'jwt', maxAge: SESSION_SECONDS },
-    // Expected refusals already reach the player as a code.
-    logger: { error: (error) => (error instanceof CredentialsSignin ? undefined : console.error(error.name)) },
+    logger: { error: logError },
     pages: { signIn: '/', error: '/' },
     providers: [
         ...oauthProviders,

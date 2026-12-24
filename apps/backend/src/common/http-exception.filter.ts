@@ -1,6 +1,7 @@
 import { ArgumentsHost, Catch, ExceptionFilter, HttpException, Logger } from '@nestjs/common';
 import { errorCodeSchema, type ErrorCode, type ErrorResponse } from '@my-app/types';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
+import { captureException } from 'hubsnag/node';
 import { ZodValidationException } from 'nestjs-zod';
 import { z } from 'zod';
 
@@ -15,6 +16,13 @@ const CODE_BY_STATUS: Record<number, ErrorCode> = {
 
 const bodySchema = z.object({ code: errorCodeSchema.optional().catch(undefined), message: z.string() });
 
+/** Refusals are answers, not errors. A request that Express could not read has a 4xx status of its own. */
+const isOurFault = (exception: unknown): boolean => {
+    if (exception instanceof HttpException) return false;
+    const { status } = z.object({ status: z.number() }).safeParse(exception).data ?? { status: 500 };
+    return status >= 500;
+};
+
 /** Turns every error into the one format of the API. */
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
@@ -23,6 +31,11 @@ export class HttpExceptionFilter implements ExceptionFilter {
     catch(exception: unknown, host: ArgumentsHost) {
         const response = host.switchToHttp().getResponse<Response>();
         const body = this.toBody(exception);
+        if (isOurFault(exception)) {
+            const { method, route } = host.switchToHttp().getRequest<Request>();
+            // The pattern of the address, without the ids in it.
+            captureException(exception, { method, route: route?.path });
+        }
         // An event stream has already sent its headers, there is nothing to answer any more.
         if (response.headersSent) {
             response.end();

@@ -5,11 +5,13 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { cleanupOpenApiDoc } from 'nestjs-zod';
 import { AppModule } from './app.module';
+import { startErrorReports } from './common/error-reports';
 import { readEnv } from './config/env';
 import { setupApp } from './setup-app';
 
 const bootstrap = async () => {
     const env = readEnv();
+    startErrorReports(env);
     // Server-sent events never end by themselves, so open connections are cut on shutdown.
     const app = await NestFactory.create<NestExpressApplication>(AppModule.forRoot(env), { forceCloseConnections: true });
     setupApp(app, env);

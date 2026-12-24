@@ -8,6 +8,7 @@ import { env } from '@/shared/config/env';
 import { LocaleProvider } from '@/shared/i18n/LocaleProvider';
 import { loadMessages } from '@/shared/i18n/messages';
 import { routing } from '@/shared/i18n/routing';
+import { ErrorReporter } from '@/shared/lib/error-reports/ErrorReporter';
 import '../globals.css';
 import { onest, pressStart, galmuri } from './fonts';
 
@@ -53,6 +54,7 @@ const LocaleLayout = async ({ params, children }: Props & { children: ReactNode 
             suppressHydrationWarning
         >
             <body>
+                <ErrorReporter />
                 <LocaleProvider locale={locale} messages={await loadMessages(locale)}>
                     <QueryProvider>{children}</QueryProvider>
                 </LocaleProvider>

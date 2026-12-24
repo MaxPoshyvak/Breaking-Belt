@@ -1,5 +1,7 @@
 import type { TelegramUpdate } from '@my-app/types';
-import { errorText, log } from '../lib/log';
+import { reportProblem } from '../lib/error-reports';
+import { log } from '../lib/log';
+import { outages } from '../lib/outages';
 import { sleep } from '../lib/sleep';
 import type { NoticeStore } from './notice-store';
 import type { TelegramBot } from './telegram-bot';
@@ -44,13 +46,15 @@ export class StartReplies {
             if (!updates) {
                 if (!isBroken) log.warn('Telegram does not give messages to the bot');
                 isBroken = true;
+                outages.failed('messages to the Telegram bot', 'no answer, or the token is wrong');
                 await sleep(retryMs, signal);
                 continue;
             }
             isBroken = false;
+            outages.worked('messages to the Telegram bot');
             // Moves on first: a message that cannot be answered must not come back forever.
             this.offset = updates.reduce((next, { update_id }) => Math.max(next, update_id + 1), this.offset);
-            await this.reply(updates).catch((error) => log.error('Could not answer /start', { error: errorText(error) }));
+            await this.reply(updates).catch((error) => reportProblem('Could not answer /start', error));
         }
     }
 

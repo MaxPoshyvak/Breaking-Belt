@@ -66,6 +66,7 @@ services:
             redis: { condition: service_healthy }
         environment:
             NODE_ENV: production
+            RELEASE: ${TAG}
             PORT: 4000
             REDIS_URL: redis://redis:6379
         mem_limit: 512m
@@ -91,6 +92,7 @@ services:
             redis: { condition: service_healthy }
         environment:
             NODE_ENV: production
+            RELEASE: ${TAG}
             REDIS_URL: redis://redis:6379
         mem_limit: 512m
         cpus: 0.2

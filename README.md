@@ -151,6 +151,7 @@ apps/
 packages/
   engine/      the rules and all balance numbers, pure code
   types/       shared Zod schemas and types
+  error-reports/  what is sent to Max when something breaks
   database/    Prisma schema and client
 ```
 

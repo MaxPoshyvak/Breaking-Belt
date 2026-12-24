@@ -1,5 +1,6 @@
 import { createParser } from 'eventsource-parser';
 import { errorText, log } from '../../lib/log';
+import { outages } from '../../lib/outages';
 import { sleep } from '../../lib/sleep';
 
 export interface StreamOptions {
@@ -40,14 +41,18 @@ export class WikipediaStream {
         let wait = first;
         while (!this.stopped.signal.aborted) {
             let received: number;
+            let reason: unknown = 'no messages';
             try {
                 received = await this.read();
                 log.info('Wikipedia stream closed', { received });
             } catch (error) {
                 if (this.stopped.signal.aborted) return;
                 received = error instanceof BrokenStream ? error.received : 0;
+                reason = error;
                 log.warn('Wikipedia stream broke', { received, error: errorText(error) });
             }
+            if (received > 0) outages.worked('wikipedia');
+            else outages.failed('wikipedia', reason);
             wait = received > 0 ? first : Math.min(wait * 2, MAX_BACKOFF_MS);
             // A little randomness, so many clients do not come back in the same moment.
             await sleep(wait * (0.75 + Math.random() / 2), this.stopped.signal);

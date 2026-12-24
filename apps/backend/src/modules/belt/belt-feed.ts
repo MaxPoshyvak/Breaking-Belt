@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { BELT_CHANNEL, beltSlotSchema, type BeltSlot } from '@my-app/types';
+import { captureException } from 'hubsnag/node';
 import Redis from 'ioredis';
 import { Observable, Subject } from 'rxjs';
 import { watchRedis } from '../../common/watch-redis';
@@ -18,7 +19,10 @@ export class BeltFeed implements OnModuleInit, OnModuleDestroy {
         this.redis = new Redis(env.REDIS_URL, { maxRetriesPerRequest: null });
         watchRedis(
             this.redis,
-            (line) => this.logger.error(line),
+            (line) => {
+                this.logger.error(line);
+                captureException({ name: 'RedisError', message: line });
+            },
             (line) => this.logger.log(line),
         );
         this.redis.on('message', (_channel, message) => this.receive(message));

@@ -1,5 +1,6 @@
 'use client';
 
+import { captureException } from 'hubsnag/browser';
 import { NextIntlClientProvider } from 'next-intl';
 import { createContext, use, useCallback, useState, type ReactNode } from 'react';
 import { loadMessages, type Messages } from './messages';
@@ -14,6 +15,12 @@ const localizedPath = (path: string, locale: Locale): string => {
     const [first, ...rest] = path.split('/').filter(Boolean);
     const segments = routing.locales.some((known) => known === first) ? rest : [first, ...rest].filter(Boolean);
     return `/${(locale === routing.defaultLocale ? segments : [locale, ...segments]).join('/')}`;
+};
+
+/** A missing or broken text. The player sees its key instead, and nothing else would tell us. */
+const onTextError = (error: Error) => {
+    console.error(error);
+    captureException(error);
 };
 
 interface Props {
@@ -45,6 +52,7 @@ export const LocaleProvider = ({ locale: initialLocale, messages: initialMessage
             <NextIntlClientProvider
                 locale={current.locale}
                 messages={current.messages}
+                onError={onTextError}
                 timeZone={typeof window === 'undefined' ? 'UTC' : Intl.DateTimeFormat().resolvedOptions().timeZone}
             >
                 {children}

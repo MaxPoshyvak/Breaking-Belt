@@ -1,5 +1,6 @@
 import { digestTypes, isRare, isWorthNotice, NOTIFIER } from '@my-app/engine';
-import { errorText, log } from '../lib/log';
+import { reportProblem } from '../lib/error-reports';
+import { log } from '../lib/log';
 import { localTime } from './local-time';
 import type { NoticeStore, Watcher } from './notice-store';
 import type { TelegramBot } from './telegram-bot';
@@ -84,7 +85,7 @@ export class Notifier {
                 if (!(await this.sendDigest(watcher, now))) return;
             } catch (error) {
                 await this.store.returnDigest(watcher);
-                log.error('Could not send an evening list', { error: errorText(error) });
+                reportProblem('Could not send an evening list', error);
             }
         }
     }

@@ -49,6 +49,22 @@ The address a provider sends the player back to is `<site>/api/auth/callback/<go
 - **GitHub** (Settings, Developer settings, OAuth Apps): one app with both return addresses (**Add callback URL**).
 - **Telegram** (@BotFather, the bot, Login Widget): add the site and the return address to Allowed URLs, then copy Client ID and Client Secret. Telegram does not say whether `localhost` is allowed. The bot token must be of the same bot.
 
+## Reports of errors
+
+The site, the API and the worker send their errors to Max's Project Hub with its package `hubsnag`, and Project Hub writes to Telegram. Without a key nothing is sent, and on your own computer nothing is sent even with it.
+
+| Variable | Where |
+|---|---|
+| `NEXT_PUBLIC_PROJECT_HUB_API_KEY` | Vercel, Production only |
+| `PROJECT_HUB_API_KEY` | `app.env` on the machine |
+
+Both hold the same key of one project in Project Hub (Max, 2026-12-24). Everybody can see it in the code of the site. It can only send, but somebody could send junk with it and use up the limit of 60 requests a minute. If that happens, give the machine a key of its own. `PROJECT_HUB_URL` in `app.env` is only for an address other than the public one.
+
+- What is sent: the error, its stack, the page or the route, the version and the browser. Secrets, queries of addresses, museum keys and values from Prisma queries are cut out first, see `packages/error-reports`.
+- The same error is sent once a minute at most, and there are at most 20 reports a minute from each part of the game.
+- Refusals such as "not enough money" are not errors. Another site that does not answer is reported after an hour.
+- Project Hub writes about a **new** error once. It writes again only when the error comes back after "Resolved", so close an error there after fixing it.
+
 ## Every deploy
 
 A push to `main` updates everything by itself: Vercel builds the site, and the `deploy` job in `.github/workflows/checks.yml` updates the machine after green checks.
@@ -86,5 +102,7 @@ A push to `main` deploys by itself. Set new variables here and on the machine be
 
 ## Alerts
 
-Point a free uptime monitor at `https://breaking-belt.88-96-34-23.sslip.io/api/health`. It answers 503 when the worker has been silent for a minute,
-and does not answer at all when the machine is gone.
+`https://breaking-belt.88-96-34-23.sslip.io/api/health` answers 503 when the worker has been silent for a minute, and does not answer at all when the machine is gone.
+
+1. Project Hub checks this address and the site, as two monitored links of the project, and writes to Telegram after two failed checks in a row.
+2. Project Hub lives on the same machine, so it is silent when the whole machine is down. Nothing outside watches that for now (Max, 2026-12-24). A free monitor could check the same address.

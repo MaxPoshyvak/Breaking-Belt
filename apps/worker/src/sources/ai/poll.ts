@@ -8,6 +8,7 @@ import {
 import { FEEDS, HACKER_NEWS_MIN_POINTS, HACKER_NEWS_URL, STORY_MAX_AGE_HOURS, type Feed } from '../../config/sources';
 import { fetchText } from '../../lib/fetch-text';
 import { errorText, log } from '../../lib/log';
+import { outages } from '../../lib/outages';
 import type { FoundStories, Story } from '../story';
 import { classifyStory, isAboutAi } from './classify';
 import { parseFeed } from './parse-feed';
@@ -89,10 +90,12 @@ export const pollStories = async (userAgent: string, now: number): Promise<Story
         sources.map(async ({ name, read }) => {
             try {
                 const { stories, bad } = await read();
+                outages.worked(name);
                 if (bad > 0) log.warn('Skipped bad stories', { source: name, bad });
                 return stories;
             } catch (error) {
                 log.warn('Could not read a source', { source: name, error: errorText(error) });
+                outages.failed(name, error);
                 return [];
             }
         }),
