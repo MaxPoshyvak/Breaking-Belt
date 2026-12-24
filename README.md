@@ -11,7 +11,7 @@ Moments later it rides past your robot arm. Catch it, turn it into something dea
 ![English and Ukrainian](https://img.shields.io/badge/languages-English_%7C_Українська-5f8a3c?style=flat-square)
 [![Checks](https://github.com/MaxPoshyvak/Breaking-Belt/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/MaxPoshyvak/Breaking-Belt/actions/workflows/checks.yml)
 
-<a href="https://breaking-belt.vercel.app"><img src="docs/images/game.gif" width="100%" alt="Three arms catch boxes from the belt, machines work on them, then the best goods are loaded into a truck and sold for $4,473"></a>
+<a href="https://breaking-belt.vercel.app"><img src="docs/images/game.gif" width="100%" alt="Three arms catch boxes from the belt, machines work on them, then the best goods are loaded into a truck and sold for $6,982.75"></a>
 
 **[Play in the browser](https://breaking-belt.vercel.app)**. Free, no sign-up, works on a phone too.
 
@@ -42,7 +42,14 @@ These are base prices. Most of them move once a day: the fewer such events there
 
 **1. Catch.** The belt never stops, and what nobody takes burns in the furnace. Every line has an arm with a filter: a source, one type of box, or your own words in the title.
 
-**2. Plan.** Raw boxes are cheap. A combiner joins boxes from two neighbouring lines into a product, a scanner adds 50% to the price, a packer presses ten things into one pack for 30% more. The order of the machines matters.
+**2. Plan.** Raw boxes are cheap, machines make them dearer. Every line has three places for them, and the order matters.
+
+| Machine | What it does | What you can set |
+|---|---|---|
+| **Combiner** | Joins boxes from two neighbouring lines into a product | The recipe, and which of the two lines the product leaves on |
+| **Scanner** | Adds 50% to the price, one thing at a time | What it takes, and its speed: from 20 seconds a scan down to 10 |
+| **Packer** | Presses ten of the same into one pack for 30% more | What it takes. A shelf that never fills up can be emptied into the warehouse |
+| **Notifier** | Writes to you in Telegram about the events on its line | The types and the words you care about |
 
 <p><img src="docs/images/combine.gif" width="100%" alt="Small edits from the first line and a big edit from the second one become a digest, which rides on to the scanner and the packer"></p>
 
@@ -64,15 +71,17 @@ The front page and the sensation need two combiners in a row.
 
 </details>
 
-**3. Rebuild.** Lift a machine and put it in another place, for free, as often as you like.
+<p><img src="docs/images/scanner.gif" width="100%" alt="The window of a scanner: it gets a filter that lets small edits ride past, and then a higher speed"></p>
+
+**3. Rebuild.** Lift a machine and put it in another place, for free, as often as you like. Remove one, and 70% of its price comes back.
 
 <p><img src="docs/images/move.gif" width="100%" alt="A scanner is lifted from the first line, the free places light up, and it is put on the second line behind the combiner"></p>
 
-**4. Sell.** The truck pays the full price but needs five minutes to come back. The black market takes everything at once for 70%. Orders pay up to double, if you can put the whole order together in time.
+**4. Sell.** The truck pays the full price but needs five minutes to come back. The black market takes everything at once for 70%. Orders pay up to double, if you can put the whole order together in time. They start with the second line.
 
 <p><img src="docs/images/order.gif" width="100%" alt="A special order for five reports and three front pages is delivered for $1,332, and the green truck drives away"></p>
 
-**5. Leave.** The factory works while you sleep. When you are back, a report says what the arms have caught, up to seven days of it. A notifier on a line can write to you in Telegram about the events you care about.
+**5. Leave.** The factory works while you sleep. When you are back, a report says what the arms have caught, up to seven days of it.
 
 <table>
 <tr>
@@ -110,6 +119,7 @@ The parts that were interesting to build:
 - **Money that can't be doubled.** Only the server decides about money and stock. Every change locks the factory and carries an idempotency key, so two open tabs can't sell the same box, and a repeated request changes nothing.
 - **No picture or sound files in the game.** Code draws every sprite pixel by pixel, and the browser computes every sound and all the music.
 - **Two complete languages.** English and Ukrainian, down to the signs in the scene and the Telegram messages. A test fails when one of them lacks a text.
+- **It tells when it breaks.** Errors from the browser, the API and the worker come to the author's Telegram, with secrets cut out of them first.
 - **Respect for people behind the events.** Names of Wikipedia editors are never stored or shown, and an earthquake costs the same however strong it is.
 
 | Part | Built with |
@@ -151,7 +161,7 @@ apps/
 packages/
   engine/      the rules and all balance numbers, pure code
   types/       shared Zod schemas and types
-  error-reports/  what is sent to Max when something breaks
+  error-reports/  what the author hears when something breaks
   database/    Prisma schema and client
 ```
 
