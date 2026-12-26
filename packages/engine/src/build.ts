@@ -15,9 +15,9 @@ import type {
 import { ARM, COMBINER, FILTER, LINE_BELT, LINES, MACHINE_FILTER, NOTIFIER, PACKER, REFUND_PERCENT, SCANNER, STARTER_STACKS, TRUCK, WAREHOUSE } from './balance';
 import { isFilterAllowed } from './filter';
 import { GameError } from './game-error';
-import { canFilter, hasMachine, isSamePlace, machineAt, placesOf, recipeOf, takes, type FilteredMachine } from './machines';
-import type { Goods } from './travel';
-import { byKind, changeStack, countSlots, freeSlots } from './warehouse';
+import { canFilter, hasMachine, isSamePlace, machineAt, partLine, placesOf, recipeOf, takes, type FilteredMachine } from './machines';
+import { travel, type Goods, type Step } from './travel';
+import { byKind, changeStack, countSlots, freeSlots, isSameStack } from './warehouse';
 
 const newLine = (position: number, now: number): FactoryLine => ({
     position,
@@ -280,4 +280,64 @@ export const emptyShelf = (state: FactoryState, place: MachinePlace, key: PackKe
     if (count <= 0) throw new GameError('WAREHOUSE_FULL');
     const packBuffer = count < waiting ? { ...others, [key]: waiting - count } : others;
     return store(withLine(state, { ...line, packBuffer }), [{ ...goodsOf(key), count }]);
+};
+
+/**
+ * Free. The player puts one plain thing from the warehouse into a tray of a combiner. When that completes the recipe,
+ * the product leaves at once and goes through the machines to the right, as after a box from the belt.
+ * `steps` says what the machines have done, for the picture.
+ */
+export const feedByHand = (state: FactoryState, place: MachinePlace, part: 0 | 1, now: number): { state: FactoryState; steps: Step[] } => {
+    const machine = machineAt(state, place);
+    if (machine?.kind !== 'combiner') throw new GameError('MACHINE_NOT_FOUND');
+    const plain = { type: recipeOf(machine.recipe).parts[part].type, scanned: false, packed: false };
+    if (!state.stacks.some((stack) => isSameStack(stack, plain))) throw new GameError('NOT_ENOUGH_STOCK');
+    const taken = { ...state, stacks: changeStack(state.stacks, { ...plain, count: -1 }) };
+    const trip = travel(taken, partLine(machine, part), plain.type, now, undefined, machine.slot);
+    const did = trip?.steps[0]?.did;
+    if (!trip || (did !== 'tray' && did !== 'combine')) throw new GameError('TRAY_FULL');
+    const stacks = trip.stored ? changeStack(taken.stacks, { ...trip.stored, count: 1 }) : taken.stacks;
+    return { state: { ...taken, ...trip.apply(), stacks }, steps: trip.steps };
+};
+
+export const feedCombiner = (state: FactoryState, place: MachinePlace, part: 0 | 1, now: number): FactoryState =>
+    feedByHand(state, place, part, now).state;
+
+/** Free. The whole tray of one part leaves a combiner for the warehouse, as much as there is room for. */
+export const emptyTray = (state: FactoryState, place: MachinePlace, part: 0 | 1): FactoryState => {
+    const machine = machineAt(state, place);
+    if (machine?.kind !== 'combiner') throw new GameError('MACHINE_NOT_FOUND');
+    const waiting = machine.trays[part];
+    if (waiting === 0) return state;
+    const count = Math.min(waiting, freeSlots(state));
+    if (count <= 0) throw new GameError('WAREHOUSE_FULL');
+    const trays: [number, number] = [...machine.trays];
+    trays[part] -= count;
+    const plain = { type: recipeOf(machine.recipe).parts[part].type, scanned: false, packed: false, count };
+    return store(withMachine(state, machine, { ...machine, trays }), [plain]);
+};
+
+/**
+ * Free. The player puts one thing from the warehouse on a shelf of a packer. Only on a shelf where something waits
+ * already: the player helps a pack to get full, and does not start one. `steps` says what happened, for the picture.
+ */
+export const packByHand = (state: FactoryState, place: MachinePlace, key: PackKey): { state: FactoryState; steps: Step[] } => {
+    const machine = findMachine(state, place);
+    if (machine.kind !== 'packer') throw new GameError('MACHINE_NOT_FOUND');
+    const line = findLine(state, machine.line);
+    const { [key]: waiting = 0, ...others } = line.packBuffer;
+    // The pack has just been made or the shelf sent away, so there is nothing to add to.
+    if (waiting === 0) return { state, steps: [] };
+    const goods = goodsOf(key);
+    if (!state.stacks.some((stack) => isSameStack(stack, goods))) throw new GameError('NOT_ENOUGH_STOCK');
+    const isFull = waiting + 1 >= PACKER.boxes;
+    const taken = changeStack(state.stacks, { ...goods, count: -1 });
+    const made = { ...goods, packed: isFull };
+    return {
+        state: {
+            ...withLine(state, { ...line, packBuffer: isFull ? others : { ...others, [key]: waiting + 1 } }),
+            stacks: isFull ? changeStack(taken, { ...made, count: 1 }) : taken,
+        },
+        steps: [{ did: isFull ? 'pack' : 'buffer', line: machine.line, slot: machine.slot, goods: made }],
+    };
 };

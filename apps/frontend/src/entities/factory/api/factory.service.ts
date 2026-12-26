@@ -14,6 +14,7 @@ import {
     type SaleRequest,
     type SetCombinerRequest,
     type EmptyShelfRequest,
+    type FeedCombinerRequest,
     type SetMachineFilterRequest,
     type UpgradeRequest,
 } from '@my-app/types';
@@ -29,6 +30,9 @@ export type FactoryAction =
     | { kind: 'moveMachine'; move: MoveMachineRequest }
     | { kind: 'removeMachine'; place: MachinePlace }
     | { kind: 'setCombiner'; combiner: SetCombinerRequest }
+    | { kind: 'feedCombiner'; request: FeedCombinerRequest }
+    | { kind: 'emptyTray'; request: FeedCombinerRequest }
+    | { kind: 'feedShelf'; request: EmptyShelfRequest }
     | { kind: 'setMachineFilter'; request: SetMachineFilterRequest }
     | { kind: 'emptyShelf'; request: EmptyShelfRequest }
     | { kind: 'deliverOrder'; id: number }
@@ -54,6 +58,12 @@ const toRequest = (action: FactoryAction): { method: 'POST' | 'PATCH' | 'DELETE'
             return { method: 'DELETE', path: `/machines/${action.place.line}/${action.place.slot}` };
         case 'setCombiner':
             return { method: 'PATCH', path: '/combiners', body: action.combiner };
+        case 'feedCombiner':
+            return { method: 'POST', path: '/combiners/parts', body: action.request };
+        case 'emptyTray':
+            return { method: 'PATCH', path: '/combiners/parts', body: action.request };
+        case 'feedShelf':
+            return { method: 'POST', path: '/machines/shelf', body: action.request };
         case 'setMachineFilter':
             return { method: 'PATCH', path: '/machines/filter', body: action.request };
         case 'emptyShelf':

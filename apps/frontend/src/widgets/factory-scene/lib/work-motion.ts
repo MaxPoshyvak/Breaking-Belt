@@ -29,6 +29,9 @@ export interface Work {
 const pull = (ms: number) => Math.round((ms / PULL_MS) ** 2 * HIDDEN);
 const lower = (ms: number) => Math.round((1 - Math.min(1, ms / DOWN_MS) ** 2) * HIDDEN);
 
+/** How high a product is while it comes down out of a combiner, `ms` after it was made. */
+export const emergeLift = (ms: number): number => lower(ms);
+
 /** What a machine has done with a box after `ms`. A box in a tray or a buffer stays inside for good. */
 export const workAt = (did: Step['did'], ms: number): Work => {
     if (did === 'scan') return { lift: 0, isChanged: ms >= SCAN_MS / 2, isDone: ms >= SCAN_MS };

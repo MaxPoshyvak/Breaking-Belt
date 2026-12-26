@@ -32,6 +32,7 @@ const NO_STEPS: Step[] = [];
 /**
  * Takes a box through the machines of its line, from left to right. Null when it has nowhere to go: the warehouse is
  * full, or it is surplus of a combiner and the last places are kept for products. `isReady` says whether the scanner of a line can work now.
+ * A part put into a combiner by hand starts at its slot, so `firstSlot` skips the machines before it.
  */
 export const travel = (
     state: FactoryState,
@@ -39,6 +40,7 @@ export const travel = (
     type: GoodsType,
     at: number,
     isReady = (readyAt: number) => readyAt <= at,
+    firstSlot = 1,
 ): Trip | null => {
     if (state.machines.length === 0) {
         const stored = { type, scanned: false, packed: false };
@@ -53,7 +55,7 @@ export const travel = (
     let isInside = false;
     let isSurplus = false;
 
-    for (let slot = 1; slot <= LINES.machineSlots && !isInside; slot++) {
+    for (let slot = firstSlot; slot <= LINES.machineSlots && !isInside; slot++) {
         const machine = machineAt(state, { line, slot });
         const add = (did: Step['did']) => steps.push({ did, line, slot, goods });
         if (machine?.kind === 'scanner' && !goods.scanned && !goods.packed && takes(machine, goods.type) && isReady(machine.readyAt)) {

@@ -55,7 +55,7 @@ export const MachineStore = ({ type, scanned = false, count, places, children, a
                 style={{ width: width * SCALE, height: height * SCALE }}
                 className="[image-rendering:pixelated]"
             />
-            <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-sm">
+            <div className="mt-1.5 flex flex-col gap-1.5 text-sm">
                 <p>{children}</p>
                 {action}
             </div>

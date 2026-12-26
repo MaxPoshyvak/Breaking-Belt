@@ -356,6 +356,41 @@ describe.skipIf(!databaseUrl || !redisUrl)('factory', () => {
         expect(await act('PATCH', '/machines/shelf', { place, goods: 'nothing' })).toMatchObject({ status: 400 });
     });
 
+    test('a part is put into a combiner by hand, once for a repeated click', async () => {
+        const { act } = await signIn();
+        await setMoney(100_000_000);
+        await act('POST', '/lines');
+        const place = { line: 1, slot: 1 };
+        await act('POST', '/machines', { kind: 'combiner', ...place, recipe: 'digest', isFlipped: false, isOutputUp: false });
+        const edits = (factory: FactoryView['factory']) => factory.stacks.find(({ type }) => type === 'edit')?.count ?? 0;
+        const before = edits((await act('GET', '')).data.factory);
+        const key = randomUUID();
+        const feed = () => act('POST', '/combiners/parts', { place, part: 0 }, key);
+        const { factory } = (await feed()).data;
+        expect(factory.machines[0]).toMatchObject({ trays: [1, 0] });
+        expect(edits(factory)).toBe(before - 1);
+        expect(edits((await feed()).data.factory)).toBe(before - 1);
+        expect(await act('POST', '/combiners/parts', { place, part: 2 })).toMatchObject({ status: 400 });
+    });
+
+    test('a tray and a shelf trade with the warehouse in both directions', async () => {
+        const { act } = await signIn();
+        await setMoney(100_000_000);
+        await act('POST', '/lines');
+        await act('POST', '/upgrades', { kind: 'filter', line: 1 });
+        const place = { line: 1, slot: 1 };
+        await act('POST', '/machines', { kind: 'combiner', ...place, recipe: 'digest', isFlipped: false, isOutputUp: false });
+        await act('POST', '/combiners/parts', { place, part: 0 });
+        const back = (await act('PATCH', '/combiners/parts', { place, part: 0 })).data.factory;
+        expect(back.machines[0]).toMatchObject({ trays: [0, 0] });
+
+        const packer = { line: 1, slot: 3 };
+        await act('POST', '/machines', { kind: 'packer', ...packer });
+        await prisma.line.updateMany({ where: { position: 1 }, data: { packBuffer: { edit: 1 } } });
+        const added = (await act('POST', '/machines/shelf', { place: packer, goods: 'edit' })).data.factory;
+        expect(added.lines[0]!.packBuffer).toMatchObject({ edit: 2 });
+    });
+
     test('a combiner that was saved with the old switch for surplus still works', async () => {
         const { act } = await signIn();
         await setMoney(100_000_000);

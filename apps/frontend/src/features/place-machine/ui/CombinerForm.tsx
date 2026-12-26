@@ -5,6 +5,7 @@ import {
     bestFlip,
     COMBINER,
     isProduct,
+    isSameStack,
     keywordsOf,
     nextMachineCost,
     outputLine,
@@ -43,6 +44,7 @@ import { MachineActions } from './MachineActions';
 import { MachineStops } from './MachineStops';
 import { MachineStore } from './MachineStore';
 import { MachineStores } from './MachineStores';
+import { StoreActions } from './StoreActions';
 import { TwoStepPlan } from './TwoStepPlan';
 
 interface Props extends MachineProps {
@@ -149,13 +151,32 @@ export const CombinerForm = ({ combiner, onBack, ...props }: Props) => {
                         <Card title={tMachine('store')}>
                             <MachineStores>
                                 {partsOf(combiner)
-                                    .map((part, index) => ({ ...part, inside: combiner.trays[index]! }))
+                                    .map((part, index) => ({ ...part, index: index === 0 ? (0 as const) : (1 as const) }))
                                     .toSorted((a, b) => a.line - b.line)
-                                    .map(({ type, count, inside }) => (
-                                        <MachineStore key={type} type={type} count={inside} places={COMBINER.trayPlaces}>
-                                            {t('perProduct', { count })}
-                                        </MachineStore>
-                                    ))}
+                                    .map(({ type, count, index }) => {
+                                        const inside = combiner.trays[index];
+                                        const stock = whole.stacks.find((one) => isSameStack(one, { type, scanned: false, packed: false }))?.count ?? 0;
+                                        return (
+                                            <MachineStore
+                                                key={type}
+                                                type={type}
+                                                count={inside}
+                                                places={COMBINER.trayPlaces}
+                                                action={
+                                                    <StoreActions
+                                                        type={type}
+                                                        canAdd={!actions.isPending && stock > 0 && inside < COMBINER.trayPlaces}
+                                                        canTake={!actions.isPending && inside > 0}
+                                                        onAdd={() => actions.feed(place, index)}
+                                                        onTake={() => actions.emptyTray(place, index)}
+                                                    />
+                                                }
+                                            >
+                                                <span className="block">{t('perProduct', { count })}</span>
+                                                <span className="block text-rivet">{tMachine('inWarehouse', { count: stock })}</span>
+                                            </MachineStore>
+                                        );
+                                    })}
                             </MachineStores>
                             <p className="text-sm text-rivet">{t('surplus', { percent: COMBINER.keptPercent })}</p>
                         </Card>

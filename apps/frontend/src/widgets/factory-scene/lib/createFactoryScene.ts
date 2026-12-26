@@ -1,6 +1,7 @@
 import { isRare, type Catch, type Goods } from '@my-app/engine';
 import type { GoodsType, MachinePlace } from '@my-app/types';
 import { Container, Sprite, Texture, TilingSprite } from 'pixi.js';
+import type { HandMade } from '@/entities/factory';
 import { drawLineBeltTile, goodsKey, GoodsTextures, type BeltTimeline, type TimelineBox } from '@/entities/belt-event';
 import { createPixiApp, resizePixiApp } from '@/shared/lib/pixi/createPixiApp';
 import { drawSign } from '@/shared/lib/pixi/pixel-art';
@@ -53,6 +54,7 @@ export interface SceneModel {
 export interface CatchSource {
     readonly catches: ReadonlyMap<number, Catch>;
     readonly upcoming: readonly Catch[];
+    readonly handMade: readonly HandMade[];
 }
 
 interface Options {
@@ -472,7 +474,7 @@ export const createFactoryScene = async (options: Options): Promise<FactoryScene
         const seconds = linesDrawnAt === null ? 0 : Math.max(0, now - linesDrawnAt) / 1000;
         linesDrawnAt = now;
         // The boxes go first: they tell the machines what to show.
-        riders.draw(catches, lines, now, seconds, rightEdge(), drawGoods);
+        riders.draw(catches, source.handMade, lines, now, seconds, rightEdge(), drawGoods);
         for (const line of lines) {
             const { position } = line;
             line.draw(

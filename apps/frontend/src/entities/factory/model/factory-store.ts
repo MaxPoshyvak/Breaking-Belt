@@ -2,15 +2,18 @@ import {
     BASE_MULTIPLIERS,
     BELT_LEAD_MS,
     createStarterFactory,
+    feedByHand,
     firstNeededSlot,
+    packByHand,
     keywordsOf,
     matchesKeywords,
     settle,
     settleBelt,
     type Catch,
     type KeywordMatches,
+    type Step,
 } from '@my-app/engine';
-import type { EventType, FactoryState, FactoryView, PriceMultipliers } from '@my-app/types';
+import type { EventType, FactoryState, FactoryView, MachinePlace, PackKey, PriceMultipliers } from '@my-app/types';
 
 /** The part of the belt that the factory needs. */
 export interface BeltSource {
@@ -27,6 +30,17 @@ export interface FactorySnapshot extends FactoryView {
 
 /** Boxes this old have left the screen on every line. */
 const KEEP_MS = 3 * 60_000;
+/** Products made by hand leave one after another, so each of them is seen. */
+const HAND_GAP_MS = 1_200;
+
+/** A product or a pack that the player has finished by hand. The first step is its machine, the rest come after it. */
+export interface HandMade {
+    /** Differs from every belt slot, which is a whole number of seconds. */
+    key: number;
+    /** When it comes out, in belt time. */
+    at: number;
+    steps: readonly Step[];
+}
 
 /**
  * The factory in the browser. Between two answers of the server it runs the same `settle`,
@@ -37,6 +51,9 @@ export class FactoryStore {
     private readonly listeners = new Set<() => void>();
     private readonly caught = new Map<number, Catch>();
     private next: Catch[] = [];
+    /** Made while the window of the combiner is open, so nobody can see them come out yet. */
+    private held: (readonly Step[])[] = [];
+    private released: HandMade[] = [];
     /** Belt time when a new guest saw the factory for the first time. */
     openedAt: number | null = null;
 
@@ -57,6 +74,47 @@ export class FactoryStore {
     /** What the arms will take if nothing changes, soonest first. */
     get upcoming(): readonly Catch[] {
         return this.next;
+    }
+
+    /** The products made by hand that have left their combiner or are about to. */
+    get handMade(): readonly HandMade[] {
+        return this.released;
+    }
+
+    /**
+     * Looks what one thing put into a machine by hand will do, before the server is asked. The answer is called once the
+     * server has agreed. A product or a pack then waits for `releaseHandMade`.
+     */
+    prepareFeed(place: MachinePlace, part: 0 | 1, clock: number): () => void {
+        return this.prepare(clock, (factory, now) => feedByHand(factory, place, part, now).steps);
+    }
+
+    preparePack(place: MachinePlace, goods: PackKey, clock: number): () => void {
+        return this.prepare(clock, (factory) => packByHand(factory, place, goods).steps);
+    }
+
+    private prepare(clock: number, look: (factory: FactoryState, now: number) => readonly Step[]): () => void {
+        const now = this.belt.now(clock);
+        if (now === null || !this.snapshot) return () => {};
+        try {
+            const steps = look(this.snapshot.factory, Math.floor(now));
+            return () => {
+                const did = steps[0]?.did;
+                if (did === 'combine' || did === 'pack') this.held.push(steps);
+            };
+        } catch {
+            // The server will say what is wrong.
+            return () => {};
+        }
+    }
+
+    /** The window is closed: what was made can ride out. */
+    releaseHandMade(clock: number) {
+        const now = this.belt.now(clock);
+        if (now === null || this.held.length === 0) return;
+        const first = Math.floor(now);
+        this.released.push(...this.held.map((steps, index) => ({ key: first + index * HAND_GAP_MS + 0.5, at: first + index * HAND_GAP_MS, steps })));
+        this.held = [];
     }
 
     /** Shows the starter factory to somebody new. False while the belt is not known yet. */
@@ -104,6 +162,7 @@ export class FactoryStore {
         this.next = settleBelt(state, boxes, matches, Math.min(state.settledAt + BELT_LEAD_MS, knownUntil)).catches;
 
         for (const slotAt of this.caught.keys()) if (slotAt < now - KEEP_MS) this.caught.delete(slotAt);
+        this.released = this.released.filter(({ at }) => at >= now - KEEP_MS);
         this.belt.forgetBefore(Math.min(firstNeededSlot(state, until), now - KEEP_MS));
         if (state !== factory) this.set({ ...this.snapshot, factory: state });
     }
