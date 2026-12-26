@@ -10,6 +10,7 @@ export { usePriceTag } from './hooks/usePriceTag';
 export { usePublicMuseum } from './hooks/usePublicMuseum';
 export { useSyncFactory } from './hooks/useSyncFactory';
 export { FactoryProvider, useFactory, useFactoryStore } from './model/FactoryProvider';
+export type { HandMade } from './model/factory-store';
 export { BuyButton } from './ui/BuyButton';
 export { UPGRADE_PICTURE, UpgradeCard, type LineOrFactoryUpgrade, type MachineUpgrade } from './ui/UpgradeCard';
 export {

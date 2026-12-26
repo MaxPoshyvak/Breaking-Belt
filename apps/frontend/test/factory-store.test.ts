@@ -77,3 +77,37 @@ test('an answer older than the last one changes nothing', () => {
     store.applyServer(view, START + 1000 + SKEW);
     expect(store.getSnapshot()!.factory.moneyCents).toBe(500);
 });
+
+test('a product made by hand waits until the window is closed, then rides out one after another', () => {
+    const { store } = open();
+    const factory: FactoryState = {
+        ...FACTORY,
+        machines: [{ kind: 'combiner', line: 1, slot: 1, recipe: 'digest', isFlipped: false, isOutputUp: false, trays: [10, 0] }],
+        stacks: [{ type: 'big_edit', scanned: false, packed: false, count: 3 }],
+    };
+    store.applyServer({ ...view, factory }, START + SKEW);
+    const place = { line: 1, slot: 1 };
+    const agreed = store.prepareFeed(place, 1, START + SKEW);
+    expect(store.handMade).toEqual([]);
+    agreed();
+    store.prepareFeed(place, 1, START + SKEW)();
+    store.releaseHandMade(START + SKEW);
+    const [first, second] = store.handMade;
+    expect(first!.steps[0]).toMatchObject({ did: 'combine', line: 2, goods: { type: 'digest' } });
+    expect(second!.at - first!.at).toBeGreaterThan(SLOT_MS);
+    store.releaseHandMade(START + SKEW);
+    expect(store.handMade).toHaveLength(2);
+});
+
+test('a part that only fills a tray brings nothing to the line', () => {
+    const { store } = open();
+    const factory: FactoryState = {
+        ...FACTORY,
+        machines: [{ kind: 'combiner', line: 1, slot: 1, recipe: 'digest', isFlipped: false, isOutputUp: false, trays: [0, 0] }],
+        stacks: [{ type: 'big_edit', scanned: false, packed: false, count: 1 }],
+    };
+    store.applyServer({ ...view, factory }, START + SKEW);
+    store.prepareFeed({ line: 1, slot: 1 }, 1, START + SKEW)();
+    store.releaseHandMade(START + SKEW);
+    expect(store.handMade).toEqual([]);
+});

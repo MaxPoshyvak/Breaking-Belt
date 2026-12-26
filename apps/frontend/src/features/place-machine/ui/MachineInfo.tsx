@@ -1,9 +1,8 @@
 'use client';
 
-import { canFilter, goodsInside, NOTIFIER, PACKER, packKeyOf } from '@my-app/engine';
+import { canFilter, goodsInside, isSameStack, NOTIFIER, PACKER, packKeyOf } from '@my-app/engine';
 import type { FactoryMachine, FactoryState } from '@my-app/types';
 import { useFormatter, useTranslations } from 'next-intl';
-import { useGoodsName } from '@/entities/factory';
 import { Button } from '@/shared/ui/Button';
 import { Card } from '@/shared/ui/Card';
 import { DialogFooter } from '@/shared/ui/DialogFooter';
@@ -19,6 +18,7 @@ import { MachineStops } from './MachineStops';
 import { MachineStore } from './MachineStore';
 import { MachineStores } from './MachineStores';
 import { ScannerSpeed } from './ScannerSpeed';
+import { StoreActions } from './StoreActions';
 
 type SimpleMachine = Exclude<FactoryMachine, { kind: 'combiner' }>;
 
@@ -30,34 +30,39 @@ const isBehindPacker = (factory: FactoryState, { kind, line, slot }: SimpleMachi
 /** What waits in a packer. A shelf that has stopped filling can be sent to the warehouse. */
 const PackerStore = ({ packer, factory, actions }: Pick<MachineProps, 'factory' | 'actions'> & { packer: SimpleMachine }) => {
     const t = useTranslations('machine');
-    const nameOf = useGoodsName();
     const inside = goodsInside(factory, packer);
     return (
         <Card title={t('store')}>
             {inside.length === 0 && <p>{t('empty')}</p>}
             {inside.length > 0 && (
                 <MachineStores>
-                    {inside.map(({ type, scanned, count }) => (
-                        <MachineStore
-                            key={packKeyOf({ type, scanned })}
-                            type={type}
-                            scanned={scanned}
-                            count={count}
-                            places={PACKER.boxes}
-                            action={
-                                <Button
-                                    className="px-3 py-1 text-sm"
-                                    aria-label={t('emptyShelfOf', { name: nameOf({ type, scanned }) })}
-                                    disabled={actions.isPending}
-                                    onClick={() => actions.emptyShelf({ line: packer.line, slot: packer.slot }, packKeyOf({ type, scanned }))}
-                                >
-                                    {t('emptyShelf')}
-                                </Button>
-                            }
-                        >
-                            {t('untilPack', { count: PACKER.boxes - count })}
-                        </MachineStore>
-                    ))}
+                    {inside.map(({ type, scanned, count }) => {
+                        const goods = packKeyOf({ type, scanned });
+                        const place = { line: packer.line, slot: packer.slot };
+                        const stock = factory.stacks.find((one) => isSameStack(one, { type, scanned, packed: false }))?.count ?? 0;
+                        return (
+                            <MachineStore
+                                key={goods}
+                                type={type}
+                                scanned={scanned}
+                                count={count}
+                                places={PACKER.boxes}
+                                action={
+                                    <StoreActions
+                                        type={type}
+                                        scanned={scanned}
+                                        canAdd={!actions.isPending && stock > 0}
+                                        canTake={!actions.isPending}
+                                        onAdd={() => actions.feedShelf(place, goods)}
+                                        onTake={() => actions.emptyShelf(place, goods)}
+                                    />
+                                }
+                            >
+                                <span className="block">{t('untilPack', { count: PACKER.boxes - count })}</span>
+                                <span className="block text-rivet">{t('inWarehouse', { count: stock })}</span>
+                            </MachineStore>
+                        );
+                    })}
                 </MachineStores>
             )}
         </Card>

@@ -1,18 +1,52 @@
 import type { Catch, Goods, Step } from '@my-app/engine';
+import type { HandMade } from '@/entities/factory';
 import { SWING_MS } from './arm-motion';
 import { DROP_X, MACHINE, type FactoryLayout } from './layout';
 import type { LineView, Machine } from './line-view';
-import { isPressed, pressDepth, workAt, type Pending } from './work-motion';
+import { emergeLift, isPressed, pressDepth, workAt, type Pending } from './work-motion';
+
+/** What a box brings to the line: from the arm, or out of a machine that was filled by hand. */
+interface Trip {
+    key: number;
+    eventId: number;
+    /** What it was when it came to the line. */
+    goods: Goods;
+    line: number;
+    /** When it came. */
+    at: number;
+    steps: readonly Step[];
+    /** The machine it comes out of. Null for a box from the arm. */
+    from: Step | null;
+}
+
+const fromArm = ({ slotAt, eventId, type, line, at, steps }: Catch): Trip => ({
+    key: slotAt,
+    eventId,
+    goods: { type, scanned: false, packed: false },
+    line,
+    at: at + SWING_MS,
+    steps,
+    from: null,
+});
+const fromHand = ({ key, at, steps: [made, ...steps] }: HandMade): Trip => ({
+    key,
+    eventId: 0,
+    goods: made!.goods,
+    line: made!.line,
+    at,
+    steps,
+    from: made!,
+});
 
 interface Rider {
-    caught: Catch;
+    trip: Trip;
     /** What it is now. A machine can change it. */
     goods: Goods;
     /** A product of a combiner goes on along the lower line. */
     line: number;
     /** How far it has moved since the arm put it down. */
     way: number;
-    /** The next thing that happens to it, from `caught.steps`. */
+    /** The next thing that happens to it, from `trip.steps`. */
     step: number;
     /** How long the machine has been working on it, in milliseconds. */
     workedFor: number;
@@ -59,33 +93,45 @@ export class Riders {
         return this.machineX(slot) + Math.floor(MACHINE.width / 2) - DROP_X;
     }
 
-    /** `catches` are everything the arms took until `now`. */
-    draw(catches: readonly Catch[], lines: readonly LineView[], now: number, seconds: number, width: number, drawGoods: DrawGoods) {
+    /** `catches` are everything the arms took until `now`, `handMade` what the player has finished. */
+    draw(
+        catches: readonly Catch[],
+        handMade: readonly HandMade[],
+        lines: readonly LineView[],
+        now: number,
+        seconds: number,
+        width: number,
+        drawGoods: DrawGoods,
+    ) {
+        const trips = [...catches.map(fromArm), ...handMade.map(fromHand)];
         const known = new Set<number>();
-        for (const caught of catches) {
-            known.add(caught.slotAt);
-            const age = now - caught.at - SWING_MS;
+        for (const trip of trips) {
+            known.add(trip.key);
+            const age = now - trip.at;
             if (age < 0) continue;
-            let rider = this.riders.get(caught.slotAt);
+            let rider = this.riders.get(trip.key);
             if (rider) this.move(rider, lines, seconds);
-            else this.riders.set(caught.slotAt, (rider = this.start(caught, age, lines)));
+            else this.riders.set(trip.key, (rider = this.start(trip, age, lines)));
 
-            const lift = this.work(rider, lines, seconds);
+            const emerge = trip.from ? emergeLift(age) : 0;
+            const work = this.work(rider, lines, seconds);
+            const lift = work === null ? null : work + emerge;
             const line = lines[rider.line - 1];
             const x = DROP_X + Math.round(rider.way);
-            const hop = this.calm ? 0 : (HOP[Math.floor(age / HOP_MS)] ?? 0);
-            if (lift !== null && line && x < width + 12) drawGoods(rider.goods, caught.eventId, x, line.y + hop - lift);
+            const hop = this.calm || trip.from ? 0 : (HOP[Math.floor(age / HOP_MS)] ?? 0);
+            if (lift !== null && line && x < width + 12) drawGoods(rider.goods, trip.eventId, x, line.y + hop - lift);
         }
-        for (const slotAt of this.riders.keys()) if (!known.has(slotAt)) this.riders.delete(slotAt);
-        lines.forEach((line) => line.setPending((slot) => this.pendingAt(catches, lines, line.position, slot)));
+        for (const key of this.riders.keys()) if (!known.has(key)) this.riders.delete(key);
+        lines.forEach((line) => line.setPending((slot) => this.pendingAt(trips, lines, line.position, slot)));
     }
 
     /** A box from before the tab was opened again is already on its way. */
-    private start(caught: Catch, age: number, lines: readonly LineView[]): Rider {
-        const goods = { type: caught.type, scanned: false, packed: false };
-        const speed = lines[caught.line - 1]?.speed ?? 0;
-        const rider: Rider = { caught, goods, line: caught.line, way: (age / 1000) * speed, step: 0, workedFor: 0, behind: 0, hasPassedNotifier: false };
-        for (let step = caught.steps[0]; step && rider.way > this.wayTo(step.slot); step = caught.steps[rider.step]) {
+    private start(trip: Trip, age: number, lines: readonly LineView[]): Rider {
+        const speed = lines[trip.line - 1]?.speed ?? 0;
+        const first = trip.from ? this.wayTo(trip.from.slot) : 0;
+        const way = first + (age / 1000) * speed;
+        const rider: Rider = { trip, goods: trip.goods, line: trip.line, way, step: 0, workedFor: 0, behind: 0, hasPassedNotifier: false };
+        for (let step = trip.steps[0]; step && rider.way > this.wayTo(step.slot); step = trip.steps[rider.step]) {
             if (staysInside(step.did)) {
                 rider.workedFor = Infinity;
                 break;
@@ -93,6 +139,11 @@ export class Riders {
             this.finish(rider, step);
         }
         rider.hasPassedNotifier = rider.way > this.wayToNotifier(lines, rider);
+        const line = lines[trip.line - 1];
+        if (trip.from && line && age < 500) {
+            const report = trip.from.did === 'pack' ? this.events.onPress : this.events.onCombine;
+            report(DROP_X + Math.round(first), line.y);
+        }
         return rider;
     }
 
@@ -121,7 +172,7 @@ export class Riders {
 
     /** Lets the machine under the box do its part. Returns how high the box is, or null when it is not seen. */
     private work(rider: Rider, lines: readonly LineView[], seconds: number): number | null {
-        const step = rider.caught.steps[rider.step];
+        const step = rider.trip.steps[rider.step];
         if (!step || rider.way < this.wayTo(step.slot)) return 0;
         const machine = this.machineOf(lines, step);
         if (!machine) {
@@ -175,15 +226,15 @@ export class Riders {
     }
 
     /** What is counted in a machine but has not come to it yet, oldest first. */
-    private pendingAt(catches: readonly Catch[], lines: readonly LineView[], line: number, slot: number): Pending[] {
+    private pendingAt(trips: readonly Trip[], lines: readonly LineView[], line: number, slot: number): Pending[] {
         const isCombiner = lines[line - 1]?.slotAt(slot)?.kind === 'combiner';
-        return catches.flatMap((caught) => {
-            const rider = this.riders.get(caught.slotAt);
+        return trips.flatMap((trip) => {
+            const rider = this.riders.get(trip.key);
             const from = rider ? rider.step + (rider.workedFor > 0 ? 1 : 0) : 0;
-            return caught.steps.flatMap((step, index) => {
+            return trip.steps.flatMap((step, index) => {
                 const isHere = step.slot === slot && (step.line === line || (isCombiner && step.line === line + 1));
                 if (index < from || !isHere) return [];
-                const goods = caught.steps[index - 1]?.goods ?? { type: caught.type, scanned: false, packed: false };
+                const goods = trip.steps[index - 1]?.goods ?? trip.goods;
                 return { did: step.did, goods };
             });
         });

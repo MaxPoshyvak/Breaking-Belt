@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import type { EventType, FactoryMachine, FactoryState, FilterType, LineFilter, MachineFilter } from '@my-app/types';
 import { COMBINER, MACHINE_FILTER, REFUND_PERCENT, SCANNER, WAREHOUSE } from './balance';
 import { SLOT_MS } from './belt';
-import { buyMachine, buyUpgrade, emptyShelf, freePlaces, goodsInside, machineRefund, moveMachine, nextMachineCost, removeMachine, setCombiner, setMachineFilter, upgradeCost } from './build';
+import { buyMachine, buyUpgrade, emptyShelf, emptyTray, feedCombiner, packByHand, freePlaces, goodsInside, machineRefund, moveMachine, nextMachineCost, removeMachine, setCombiner, setMachineFilter, upgradeCost } from './build';
 import type { KeywordMatches } from './filter';
 import { bestFlip, partProblems } from './machines';
 import { areLinesStopped, settle } from './settle';
@@ -406,5 +406,78 @@ describe('filters of machines', () => {
         const back = Math.floor(((SCANNER.costs[1] + spent) * REFUND_PERCENT) / 100);
         expect(removeMachine(moved, { line: 1, slot: 3 }).moneyCents).toBe(state.moneyCents + back);
         expect(machineRefund(moved, second)).toBe((SCANNER.costs[1] * REFUND_PERCENT) / 100);
+    });
+});
+
+describe('a part put into a combiner by hand', () => {
+    const place = { line: 1, slot: 1 };
+    const two = (machines: FactoryMachine[], stacks: FactoryState['stacks'], extra: Partial<FactoryState> = {}) =>
+        factory([only('edit'), only('big_edit')], machines, { stacks, ...extra });
+
+    test('goes from the warehouse into its tray, one thing for one click', () => {
+        const next = feedCombiner(two([makeCombiner(1, 1, 'digest')], [plain('edit', 2)]), place, 0, START);
+        expect(next.machines[0]).toMatchObject({ trays: [1, 0] });
+        expect(next.stacks).toEqual([plain('edit', 1)]);
+    });
+
+    test('the last missing part makes the product, which goes through the machines to the right', () => {
+        const scanner: FactoryMachine = { kind: 'scanner', line: 2, slot: 2, readyAt: 0, speedLevel: 1 };
+        const start = two([makeCombiner(1, 1, 'digest', { trays: [10, 0] }), scanner], [plain('big_edit', 1)]);
+        const next = feedCombiner(start, place, 1, START);
+        expect(next.machines[0]).toMatchObject({ trays: [7, 0] });
+        expect(next.machines[1]).toMatchObject({ readyAt: START + scanCooldownMs(1) });
+        expect(next.stacks).toEqual([{ type: 'digest', scanned: true, packed: false, count: 1 }]);
+    });
+
+    test('a full warehouse has room for the product, the part has just left it', () => {
+        const stacks = [plain('big_edit', 1), plain('hot_topic', WAREHOUSE.slots[0] - 1)];
+        const next = feedCombiner(two([makeCombiner(1, 1, 'digest', { trays: [3, 0] })], stacks), place, 1, START);
+        expect(countSlots(next.stacks)).toBe(WAREHOUSE.slots[0]);
+    });
+
+    test('takes only plain goods, never fills a tray over its size and needs a combiner', () => {
+        const scanned = [{ type: 'edit' as const, scanned: true, packed: false, count: 5 }];
+        expect(() => feedCombiner(two([makeCombiner(1, 1, 'digest')], scanned), place, 0, START)).toThrow('NOT_ENOUGH_STOCK');
+        const full = two([makeCombiner(1, 1, 'digest', { trays: [COMBINER.trayPlaces, 0] })], [plain('edit', 1)]);
+        expect(() => feedCombiner(full, place, 0, START)).toThrow('TRAY_FULL');
+        expect(() => feedCombiner(two([], [plain('edit', 1)]), place, 0, START)).toThrow('MACHINE_NOT_FOUND');
+    });
+});
+
+describe('between a machine and the warehouse by hand', () => {
+    const place = { line: 1, slot: 1 };
+
+    test('a tray of a combiner goes back, as much as there is room for', () => {
+        const start = factory([only('edit'), only('big_edit')], [makeCombiner(1, 1, 'digest', { trays: [5, 0] })], {
+            stacks: [plain('hot_topic', WAREHOUSE.slots[0] - 3)],
+        });
+        const next = emptyTray(start, place, 0);
+        expect(next.machines[0]).toMatchObject({ trays: [2, 0] });
+        expect(next.stacks).toContainEqual(plain('edit', 3));
+        expect(() => emptyTray(next, place, 0)).toThrow('WAREHOUSE_FULL');
+        expect(emptyTray(next, place, 1)).toBe(next);
+    });
+
+    const packer = (waiting: number, stock: number) =>
+        factory([only('edit')], [{ kind: 'packer', ...place }], {
+            lines: [makeLine(1, only('edit'), { packBuffer: waiting ? { edit: waiting } : {} })],
+            stacks: stock ? [plain('edit', stock)] : [],
+        });
+
+    test('one thing goes to a shelf where something waits, and the last one makes the pack', () => {
+        const one = packByHand(packer(8, 2), place, 'edit');
+        expect(one.state.lines[0]!.packBuffer).toEqual({ edit: 9 });
+        expect(one.state.stacks).toEqual([plain('edit', 1)]);
+        const full = packByHand(one.state, place, 'edit');
+        expect(full.state.lines[0]!.packBuffer).toEqual({});
+        expect(full.state.stacks).toEqual([{ type: 'edit', scanned: false, packed: true, count: 1 }]);
+        expect(full.steps[0]).toMatchObject({ did: 'pack', goods: { type: 'edit', packed: true } });
+    });
+
+    test('a shelf is not started by hand, and needs the same goods in stock', () => {
+        const empty = packer(0, 2);
+        expect(packByHand(empty, place, 'edit').state).toBe(empty);
+        expect(() => packByHand(packer(3, 0), place, 'edit')).toThrow('NOT_ENOUGH_STOCK');
+        expect(() => packByHand(packer(3, 2), { line: 1, slot: 2 }, 'edit')).toThrow('MACHINE_NOT_FOUND');
     });
 });

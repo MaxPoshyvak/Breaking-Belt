@@ -2,8 +2,8 @@
 
 import { machineAt } from '@my-app/engine';
 import { useTranslations } from 'next-intl';
-import { useId, useState } from 'react';
-import { useFactory } from '@/entities/factory';
+import { useEffect, useId, useState } from 'react';
+import { useFactory, useFactoryStore } from '@/entities/factory';
 import { canNotify, useMe } from '@/entities/user';
 import { Dialog } from '@/shared/ui/Dialog';
 import { ErrorText } from '@/shared/ui/ErrorText';
@@ -26,6 +26,9 @@ export const MachineDialog = (props: Props) => {
     const me = useMe(snapshot?.isSaved ?? false);
     // Here and not in the parts below: they change places as soon as the machine stands, before the action ends.
     const actions = usePlaceMachine();
+    const store = useFactoryStore();
+    // Whatever closes the window, the products made by hand ride out then, where they can be seen.
+    useEffect(() => () => store.releaseHandMade(Date.now()), [store]);
     if (!snapshot) return null;
     const { factory, multipliers } = snapshot;
     const machine = machineAt(factory, props.place);

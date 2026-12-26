@@ -243,6 +243,10 @@ export type SetCombinerRequest = z.infer<typeof setCombinerRequestSchema>;
 export const setMachineFilterRequestSchema = z.object({ place: machinePlaceSchema, filter: machineFilterSchema });
 export type SetMachineFilterRequest = z.infer<typeof setMachineFilterRequestSchema>;
 
+/** One part of the recipe goes from the warehouse into its tray, by the number of the part. */
+export const feedCombinerRequestSchema = z.object({ place: machinePlaceSchema, part: z.union([z.literal(0), z.literal(1)]) });
+export type FeedCombinerRequest = z.infer<typeof feedCombinerRequestSchema>;
+
 /** One shelf of a packer goes to the warehouse. */
 export const emptyShelfRequestSchema = z.object({ place: machinePlaceSchema, goods: packKeySchema });
 export type EmptyShelfRequest = z.infer<typeof emptyShelfRequestSchema>;

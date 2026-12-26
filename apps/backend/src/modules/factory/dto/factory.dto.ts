@@ -2,6 +2,7 @@ import {
     factoryViewSchema,
     linePositionParamSchema,
     emptyShelfRequestSchema,
+    feedCombinerRequestSchema,
     machinePlaceParamSchema,
     moveMachineRequestSchema,
     orderIdParamSchema,
@@ -20,5 +21,6 @@ export class MoveMachineRequestDto extends createZodDto(moveMachineRequestSchema
 export class OrderIdParamDto extends createZodDto(orderIdParamSchema) {}
 export class SetCombinerRequestDto extends createZodDto(setCombinerRequestSchema) {}
 export class SetMachineFilterRequestDto extends createZodDto(setMachineFilterRequestSchema) {}
+export class FeedCombinerRequestDto extends createZodDto(feedCombinerRequestSchema) {}
 export class EmptyShelfRequestDto extends createZodDto(emptyShelfRequestSchema) {}
 export class SaleRequestDto extends createZodDto(saleRequestSchema) {}

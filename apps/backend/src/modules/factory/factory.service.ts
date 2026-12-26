@@ -5,6 +5,7 @@ import {
     buyMachine,
     buyUpgrade,
     deliverOrder,
+    feedCombiner,
     GameError,
     hangUp,
     moveMachine,
@@ -13,6 +14,8 @@ import {
     sell,
     setCombiner,
     emptyShelf,
+    emptyTray,
+    packByHand,
     setMachineFilter,
     setFilter,
     summarizeCatches,
@@ -35,6 +38,7 @@ import {
     type SaleRequest,
     type SetCombinerRequest,
     type EmptyShelfRequest,
+    type FeedCombinerRequest,
     type SetMachineFilterRequest,
     type UpgradeRequest,
 } from '@my-app/types';
@@ -87,6 +91,15 @@ export class FactoryService {
 
     setCombiner = (userId: string, key: string, { place, settings }: SetCombinerRequest) =>
         this.change(userId, key, (state) => setCombiner(state, place, settings));
+
+    feedCombiner = (userId: string, key: string, { place, part }: FeedCombinerRequest) =>
+        this.change(userId, key, (state, now) => feedCombiner(state, place, part, now));
+
+    emptyTray = (userId: string, key: string, { place, part }: FeedCombinerRequest) =>
+        this.change(userId, key, (state) => emptyTray(state, place, part));
+
+    feedShelf = (userId: string, key: string, { place, goods }: EmptyShelfRequest) =>
+        this.change(userId, key, (state) => packByHand(state, place, goods).state);
 
     setMachineFilter = (userId: string, key: string, { place, filter }: SetMachineFilterRequest) =>
         this.change(userId, key, (state) => setMachineFilter(state, place, filter));

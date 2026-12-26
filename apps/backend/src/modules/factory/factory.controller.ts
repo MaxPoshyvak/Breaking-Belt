@@ -22,6 +22,7 @@ import {
     SetCombinerRequestDto,
     SetFilterRequestDto,
     EmptyShelfRequestDto,
+    FeedCombinerRequestDto,
     SetMachineFilterRequestDto,
 } from './dto/factory.dto';
 import { FactoryService } from './factory.service';
@@ -99,6 +100,29 @@ export class FactoryController {
     @ApiHeader(KEY_HEADER)
     setCombiner(@UserId() userId: string, @IdempotencyKey() key: string, @Body() body: SetCombinerRequestDto) {
         return this.factory.setCombiner(userId, key, body);
+    }
+
+    /** One part goes by hand from the warehouse into a tray of a combiner. */
+    @Post('combiners/parts')
+    @HttpCode(200)
+    @ApiHeader(KEY_HEADER)
+    feedCombiner(@UserId() userId: string, @IdempotencyKey() key: string, @Body() body: FeedCombinerRequestDto) {
+        return this.factory.feedCombiner(userId, key, body);
+    }
+
+    /** A whole tray of a combiner goes back to the warehouse, as much as there is room for. */
+    @Patch('combiners/parts')
+    @ApiHeader(KEY_HEADER)
+    emptyTray(@UserId() userId: string, @IdempotencyKey() key: string, @Body() body: FeedCombinerRequestDto) {
+        return this.factory.emptyTray(userId, key, body);
+    }
+
+    /** One thing goes by hand from the warehouse to a shelf of a packer. */
+    @Post('machines/shelf')
+    @HttpCode(200)
+    @ApiHeader(KEY_HEADER)
+    feedShelf(@UserId() userId: string, @IdempotencyKey() key: string, @Body() body: EmptyShelfRequestDto) {
+        return this.factory.feedShelf(userId, key, body);
     }
 
     /** What a scanner or a packer takes. Its filter has to be bought first. */

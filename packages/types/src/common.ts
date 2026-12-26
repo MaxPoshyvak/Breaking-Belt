@@ -32,6 +32,7 @@ export const errorCodeSchema = z.enum([
     'NO_LINE_BELOW',
     'NO_MACHINE_FILTER',
     'WAREHOUSE_FULL',
+    'TRAY_FULL',
     'NOT_ENOUGH_STOCK',
     'NOTHING_TO_SELL',
     'TRUCK_AWAY',
